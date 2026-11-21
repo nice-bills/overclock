@@ -38,14 +38,17 @@ const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/scr
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 // The runner's index (docs/runs-schema.md). The page also fetches a fresh copy when it is served over HTTP.
 const runs = existsSync('web/runs.json') ? json('web/runs.json') : 'null';
-// Where "Run a job" posts: the testnet playground (scripts/deploy-stack.js), whose hosted MCP server runs an
-// operator. The CPU's starting state (the Fibonacci program in ROM) is computed here from src/cpu4.js.
+// Where "Run a job" posts, always the v2 contract: mainnet (196) when deployments/196.json has `v2Overclock`, else the
+// testnet playground (scripts/deploy-stack.js), whose address is set in ONE place: `v2Overclock` in deployments/1952.json.
+// The page reads bond, bondBps, feeBps and window from the contract itself. The CPU's starting state (the Fibonacci program in ROM) is computed here from src/cpu4.js.
 const { toState, fibonacciMachine } = await import('../src/cpu4.js');
 const { pack, bytesToHex } = await import('../src/tap02.js');
 const t = JSON.parse(readFileSync('deployments/1952.json', 'utf8'));
+const m = JSON.parse(readFileSync('deployments/196.json', 'utf8'));
 const OKB = { name: 'OKB', symbol: 'OKB', decimals: 18 };
 const runConfig = JSON.stringify({
-  default: 'testnet',
+  // Add `v2Overclock` to deployments/1952.json when the v2 testnet deployment is ready.
+  default: m.v2Overclock ? 'mainnet' : 'testnet',
   cpuState: bytesToHex(pack(toState(fibonacciMachine()))),
   networks: {
     testnet: {
@@ -53,8 +56,16 @@ const runConfig = JSON.stringify({
       chain: { chainId: '0x7a0', chainName: 'X Layer Testnet', nativeCurrency: OKB, rpcUrls: ['https://testrpc.xlayer.tech'], blockExplorerUrls: ['https://www.oklink.com/x-layer-testnet'] },
       explorer: 'https://www.oklink.com/x-layer-testnet', faucet: 'https://www.okx.com/xlayer/faucet',
       operatorUrl: 'https://overclock-mcp-testnet.onrender.com/',
-      overclock: t.overclock, processor: t.machines.life.processor,
+      overclock: t.v2Overclock || null, processor: t.machines.life.processor,
       machines: { life: t.machines.life.circuitId, cpu: t.machines.cpu.circuitId },
+    },
+    mainnet: {
+      name: 'X Layer', chainId: 196, rpc: ['https://rpc.xlayer.tech'],
+      chain: { chainId: '0xc4', chainName: 'X Layer', nativeCurrency: OKB, rpcUrls: ['https://rpc.xlayer.tech'], blockExplorerUrls: ['https://www.oklink.com/x-layer'] },
+      explorer: 'https://www.oklink.com/x-layer', faucet: '', operatorUrl: '',
+      // Single deployment slot: set deployments/196.json:v2Overclock when deployed.
+      overclock: m.v2Overclock || null, processor: m.machines?.life?.processor || t.machines.life.processor,
+      machines: m.machines || t.machines,
     },
   },
 });

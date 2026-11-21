@@ -460,6 +460,7 @@ footer a:hover { color: var(--ink); }
 .steps li { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 14px; }
 .steps li::before { content: ""; width: 10px; height: 10px; margin: 6px; border-radius: 50%; border: 1.5px solid currentColor; grid-row: span 2; }
 .steps li b { font-weight: 500; }
+.steps li button { grid-column: 2; justify-self: start; margin-top: 6px; }
 .steps li span { grid-column: 2; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .steps li.done { color: var(--ink); }
 .steps li.done::before { background: var(--accent); border-color: var(--accent); }
@@ -775,6 +776,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       <p class="label" id="tryCut" hidden></p>
       <div class="card">
         <h3>Run it on-chain, checkable by anyone</h3>
+        <p class="muted" id="tryTerms"></p>
         <p class="muted">Ask Claude with the Overclock connector (<code>https://overclock-mcp-mainnet.onrender.com/mcp</code>), which sends you to your own wallet to approve:</p>
         <div class="row"><pre id="tryPrompt" class="grow"></pre><button type="button" id="tryCopyPrompt">Copy</button></div>
         <p class="muted">Or from a checkout of the repository, with <code>RPC_URL</code> and <code>PRIVATE_KEY</code> set:</p>
@@ -788,7 +790,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     <div class="intro">
       <h1>Run a job on X Layer</h1>
       <p>Pick a machine, approve one transaction in your wallet, and watch it happen: an operator runs it off-chain and claims the result with a bond, anyone gets a window to prove it wrong, and the result becomes final on-chain. Then this page checks it, gate by gate.</p>
-      <p class="label">On <b id="runNet"></b> with free test OKB · <a id="runContract" href="#">Overclock contract</a> · mainnet opens after the redeploy</p>
+      <p class="label">On <b id="runNet"></b> · <a id="runContract" href="#">Overclock contract</a><span id="runNote"></span></p>
     </div>
 
     <div class="runapp">
@@ -805,7 +807,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <div class="runopts" id="opts-cpu" hidden>
           <label>Passes of the program (16 beats each)<input id="runPasses" type="number" min="1" max="100000" value="100"></label>
         </div>
-        <label class="runfee">Fee to the operator, in test OKB<input id="runFee" value="0.0001" inputmode="decimal"></label>
+        <label class="runfee">Fee to the operator, in OKB<input id="runFee" value="0.0001" inputmode="decimal"></label>
         <div id="runStart" class="runstart"></div>
         <p class="label" id="runSummary"></p>
       </section>
@@ -821,7 +823,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <ol class="steps">
           <li id="st-posted"><b>Posted</b><span id="sd-posted"></span></li>
           <li id="st-claimed"><b>Run off-chain and claimed</b><span id="sd-claimed"></span></li>
-          <li id="st-window"><b>Challenge window</b><span id="sd-window"></span></li>
+          <li id="st-window"><b>Challenge window</b><span id="sd-window"></span><button type="button" id="runFinalize" hidden>Finalize now</button></li>
           <li id="st-finalized"><b>Final on-chain</b><span id="sd-finalized"></span></li>
           <li id="st-checked"><b>Checked in your browser</b><span id="sd-checked"></span></li>
         </ol>

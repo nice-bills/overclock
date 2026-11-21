@@ -8,8 +8,11 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import ganache from 'ganache';
 import { BrowserProvider, ContractFactory, parseEther, AbiCoder } from 'ethers';
-import { load, hexToBytes, bytesToHex, pack } from '../src/tap02.js';
+import { load, hexToBytes, bytesToHex, pack, unpack } from '../src/tap02.js';
 import { Operator, Challenger } from '../src/agents.js';
+import { createCPU, mint, burnCost, tapeout } from '../src/tapeout.js';
+import { cellCircuit, boardCircuit, lifeStep, board } from '../src/life.js';
+import { cpuCircuit, cpuRun, fibonacciMachine, toState } from '../src/cpu4.js';
 
 const vectors = JSON.parse(readFileSync(new URL('../vendor-tap02/vectors.json', import.meta.url)));
 const out = join(mkdtempSync(join(tmpdir(), 'overclock-web-')), 'page.html');
@@ -46,12 +49,15 @@ test('web: the census is inlined with the circuits the page lists', () => {
   for (const c of census.featured) assert.match(c.processor, /^0x[0-9a-fA-F]{40}$/);
 });
 
-test('web: "Run a job" is inlined with the testnet playground and the CPU program', () => {
+test('web: run network config is deployment-driven and leaves a v2 address slot', () => {
   const m = html.match(/<script id="run-config" type="application\/json">([\s\S]*?)<\/script>/);
   const cfg = JSON.parse(m[1]);
   const net = cfg.networks[cfg.default];
   assert.equal(net.chainId, 1952);
-  assert.match(net.overclock, /^0x[0-9a-fA-F]{40}$/);
+  assert.equal(net.overclock, null);
+  assert.equal(cfg.networks.mainnet.chainId, 196);
+  assert.equal(cfg.networks.mainnet.overclock, null);
+  assert.match(readFileSync(new URL('../deployments/196.json', import.meta.url), 'utf8'), /"overclock"/);
   assert.ok(net.machines.life > 0 && net.machines.cpu > 0);
   assert.match(cfg.cpuState, /^0x[0-9a-f]+$/);
 });
@@ -134,13 +140,14 @@ const e2e = { skip: browser ? false : 'no Playwright and Chromium here' };
 const ADDR = '0x65E9483960015EBDDC9EE37b184211E2802d9bcd';
 const RUN_CIRCUIT = '#c/0xb00E17789f905234F1890C22E6C01015c10d2f54/11';
 
-async function open(hash, { width = 1280, height = 900, wallet = false, url = null, rpc = null } = {}) {
+async function open(hash, { width = 1280, height = 900, wallet = false, url = null, rpc = null, before = null } = {}) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   await page.route((u) => !/^(file|data|about):/.test(u.protocol) && u.hostname !== '127.0.0.1', (r) => r.abort());
   if (rpc) await page.route('https://rpc.xlayer.tech/', rpc); // registered last, so it wins over the abort above
   if (wallet) await page.addInitScript((a) => { window.okxwallet = { request: async ({ method }) => (method === 'eth_requestAccounts' ? [a] : null) }; }, ADDR);
+  if (before) await before(page);
   await page.goto((url || new URL(`file://${out}`).href) + hash);
   await page.waitForSelector('main:not([hidden])');
   return page;
@@ -354,6 +361,205 @@ test('e2e: the job board still decodes the old contract: binary Revealed events,
     assert.match(feed, /dissection[\s\S]*game 7 · 4 moves, down to level 3/);
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); }
+});
+
+
+// ---------------------------------------------------------------- "Run a job" on a local v2 stack, with an EIP-6963 wallet
+
+// The whole v2 stack on a local ganache chain, as scripts/deploy-stack.js lays it out: the TapeOut stand-in, one processor
+// with the Game of Life board and the 4-bit CPU, and Overclock v2 (a per-job bond: 0.001 OKB plus 100% of the fee).
+async function localStack({ circuits = true } = {}) {
+  const art = (n) => JSON.parse(readFileSync(new URL(`../build/${n}.json`, import.meta.url)));
+  const gp = ganache.provider({ logging: { quiet: true }, chain: { hardfork: 'shanghai' }, miner: { blockGasLimit: 200_000_000 }, wallet: { totalAccounts: 6, defaultBalance: 10000 } });
+  const provider = new BrowserProvider(gp, undefined, { cacheTimeout: -1 });
+  const [user, operator, deployer, treasury] = await Promise.all([0, 1, 2, 3].map((i) => provider.getSigner(i)));
+  const deploy = async (name, ...args) => { const a = art(name); const ct = await new ContractFactory(a.abi, a.bytecode, deployer).deploy(...args); await ct.waitForDeployment(); return ct; };
+  const ZERO = '0x0000000000000000000000000000000000000000';
+  const factory = circuits ? await deploy('TapeOutFactoryLocal') : null;
+  let processor = ZERO, machines = { life: 1, cpu: 2 };
+  if (circuits) {
+    const { transistors, circuits: cc } = await createCPU(deployer, await factory.getAddress(), { name: 'Overclock Playground', symbol: 'OCP', story: 'test', supply: 1_000_000, mintPrice: 1n });
+    processor = (await cc.getAddress()).toLowerCase();
+    const put = async (c) => {
+      const need = burnCost(c.netlist, c.nIn);
+      for (const [id, kind] of [[0, 'nand'], [1, 'latch']]) {
+        const have = Number(await transistors.balanceOf(await deployer.getAddress(), id));
+        if (need[kind] > have) await mint(transistors, id, need[kind] - have);
+      }
+      return Number((await tapeout(cc, c)).id);
+    };
+    const cellId = await put(cellCircuit());
+    machines = { life: await put(boardCircuit(8, 8, processor, cellId)), cpu: await put(cpuCircuit()) };
+  }
+  const oc = await deploy('Overclock', parseEther('0.001'), 120, factory ? await factory.getAddress() : ZERO, await treasury.getAddress(), 200, 10000, 0, ZERO);
+  return { gp, provider, user, operator, treasury, oc, processor, machines };
+}
+
+// web/ pointed at that chain: the built page with its run-config replaced, and a JSON-RPC endpoint on the same origin.
+async function servePage(stack, { v2 = true } = {}) {
+  const cfg = JSON.parse(html.match(/<script id="run-config" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  const server = createServer(async (req, res) => {
+    if (req.method === 'POST' && req.url === '/rpc') {
+      let body = '';
+      for await (const c of req) body += c;
+      const q = JSON.parse(body);
+      let reply;
+      try { reply = { jsonrpc: '2.0', id: q.id, result: await stack.gp.request({ method: q.method, params: q.params }) }; } catch (e) { reply = { jsonrpc: '2.0', id: q.id, error: { code: -32000, message: e.message } }; }
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(reply));
+    } else { res.setHeader('content-type', 'text/html'); res.end(page); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  cfg.default = 'testnet';
+  Object.assign(cfg.networks.testnet, {
+    name: 'Local v2', chainId: 1337, rpc: [`${origin}/rpc`], explorer: `${origin}/explorer`, faucet: '', operatorUrl: '',
+    chain: { chainId: '0x539', chainName: 'Local v2', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: [`${origin}/rpc`] },
+    overclock: v2 ? await stack.oc.getAddress() : null, processor: stack.processor, machines: stack.machines,
+  });
+  const page = html.replace(/(<script id="run-config" type="application\/json">)[\s\S]*?(<\/script>)/, `$1${JSON.stringify(cfg).replace(/</g, '\\u003c')}$2`);
+  return { server, origin };
+}
+
+// An EIP-6963 wallet in the page (it announces itself like MetaMask does); every request goes to ganache, signed by an unlocked account.
+async function injectWallet(page, stack, sent) {
+  const account = await stack.user.getAddress();
+  await page.exposeFunction('__walletRequest', async (method, params) => {
+    sent.push({ method, params });
+    if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
+    if (method === 'eth_chainId') return '0x539';
+    if (method === 'wallet_switchEthereumChain') return null;
+    if (method === 'eth_sendTransaction') params = [{ gas: '0x' + (150_000_000).toString(16), ...params[0] }];
+    return stack.gp.request({ method, params });
+  });
+  await page.addInitScript(() => {
+    const info = { uuid: '350670db-19fa-4704-a166-e52e178b59d2', name: 'Test Wallet', icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E', rdns: 'test.wallet' };
+    const provider = { request: ({ method, params }) => window.__walletRequest(method, params) };
+    const announce = () => dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) }));
+    addEventListener('eip6963:requestProvider', announce);
+    announce();
+  });
+}
+
+const stepsDone = (page) => page.evaluate(() => ['posted', 'claimed', 'window', 'finalized', 'checked'].map((s) => document.getElementById('st-' + s).className));
+
+test('e2e: Run a job posts to a local v2, an operator claims it with bondFor, and Finalize settles it: CPU, then Life', e2e, async () => {
+  const stack = await localStack();
+  const { server, origin } = await servePage(stack);
+  const sent = [];
+  const op = new Operator({ oc: stack.oc, signer: stack.operator, name: 'operator' });
+  const page = await open('#run', {
+    url: `${origin}/`,
+    before: (p) => injectWallet(p, stack, sent),
+  });
+  try {
+    // the network comes from the config, in plain OKB, with the contract's own terms
+    assert.equal(await page.textContent('#runNet'), 'Local v2');
+    assert.equal(await page.getAttribute('#runContract', 'href'), `${origin}/explorer/address/${await stack.oc.getAddress()}`);
+    assert.match(await page.textContent('.runfee'), /^Fee to the operator, in OKB/);
+    await page.waitForFunction(() => /bond of 0\.0011 OKB/.test(document.getElementById('runSummary').textContent));
+    const summary = await page.textContent('#runSummary');
+    assert.match(summary, /Fee 0\.0001 OKB plus a little gas\. The operator who claims it puts up a bond of 0\.0011 OKB and loses it if the result is wrong\. You put up no bond\. 2% of the fee goes to the protocol\. Anyone can challenge for 2m 00s/);
+    await page.fill('#runFee', '0.0003');
+    assert.match(await page.textContent('#runSummary'), /Fee 0\.0003 OKB[\s\S]*bond of 0\.0013 OKB/);
+    await page.fill('#runFee', 'lots');
+    assert.match(await page.textContent('#runSummary'), /Fee \? OKB[\s\S]*0\.001 OKB plus 100% of the fee/);
+
+    // wallet: announced over EIP-6963, connect, no post before that
+    assert.equal(await page.isDisabled('#runPost'), true);
+    assert.equal(await page.locator('#runWallet button').count(), 1);
+    await page.click('#runWallet button:has-text("Connect Test Wallet")');
+    await page.waitForSelector('#runWallet .tag.ok');
+    assert.match(await page.textContent('#runWallet'), /Test Wallet connected/);
+    assert.match(await page.textContent('#runBal'), /OKB/);
+
+    // ---- the 4-bit CPU: one pass of the Fibonacci program, 16 beats
+    await page.click('#pick-cpu');
+    await page.fill('#runPasses', '1');
+    await page.fill('#runFee', '0.0003');
+    await page.click('#runPost');
+    await page.waitForFunction(() => /^job 0 · fee 0\.0003 OKB/.test(document.getElementById('sd-posted').textContent), null, { timeout: 60000 });
+    const post = sent.filter((r) => r.method === 'eth_sendTransaction').at(-1).params[0];
+    assert.equal(post.to.toLowerCase(), (await stack.oc.getAddress()).toLowerCase());
+    assert.equal(post.data.slice(0, 10), stack.oc.interface.getFunction('postJob').selector);
+    assert.equal(BigInt(post.value), parseEther('0.0003'));
+    const j0 = await stack.oc.jobs(0);
+    assert.equal(j0.fee, parseEther('0.0003'));
+    assert.equal(Number(j0.beats), 16);
+    await op.tick(); // the operator runs the circuit and claims with bondFor(0)
+    assert.equal(await stack.oc.bondFor(0), parseEther('0.0013'));
+    await page.waitForFunction(() => /with a bond of 0\.0013 OKB/.test(document.getElementById('sd-claimed').textContent), null, { timeout: 60000 });
+    assert.deepEqual(await stepsDone(page), ['done', 'done', 'now', '', '']);
+    await page.waitForFunction(() => /anyone can challenge for another \dm \d\ds/.test(document.getElementById('sd-window').textContent), null, { timeout: 30000 });
+    assert.equal(await page.isHidden('#runFinalize'), true, 'no finalize while the window is open');
+    // let the window run out (the page reads chain time, not the browser clock)
+    await stack.provider.send('evm_increaseTime', [121]);
+    await stack.provider.send('evm_mine', []);
+    await page.waitForSelector('#runFinalize:not([hidden])', { timeout: 30000 });
+    assert.match(await page.textContent('#sd-window'), /window closed/);
+    await page.click('#runFinalize');
+    await page.waitForFunction(() => /matches this page's own run, bit for bit/.test(document.getElementById('sd-checked').textContent), null, { timeout: 60000 });
+    const fin = sent.filter((r) => r.method === 'eth_sendTransaction').at(-1).params[0];
+    assert.equal(fin.data.slice(0, 10), stack.oc.interface.getFunction('finalize').selector);
+    assert.equal(BigInt(fin.data.slice(10)), 0n, 'finalize(0)');
+    assert.equal((await stack.oc.jobs(0)).finalized, true);
+    const m = cpuRun(fibonacciMachine(), 16);
+    const a = m.ram[0] | (m.ram[1] << 4), b = m.ram[2] | (m.ram[3] << 4);
+    assert.equal((await page.textContent('#runResult .fib b')).trim(), `a = ${a}, b = ${b}`);
+    assert.match(await page.textContent('#runResult'), /the last two Fibonacci numbers it computed/);
+    assert.match(await page.textContent('#sd-finalized'), /result\(0\)[\s\S]*bond back and 0\.000294 OKB of the 0\.0003 OKB fee/);
+    assert.deepEqual(await stepsDone(page), ['done', 'done', 'done', 'done', 'done']);
+    assert.match(await page.textContent('#runStatus'), /^Done\. You ran a job on X Layer without trusting the operator\.$/);
+    assert.match(page.url(), /#run\?job=0$/);
+    const [, st] = await stack.oc.result(0);
+    assert.deepEqual(unpack(hexToBytes(st), 205), toState(m));
+
+    // ---- Game of Life: a glider for two generations, the board drawn from the on-chain result
+    await page.click('#pick-life');
+    await page.selectOption('#runPattern', 'glider');
+    await page.fill('#runGens', '2');
+    await page.fill('#runFee', '0.0001');
+    await page.waitForFunction(() => !document.getElementById('runPost').disabled);
+    await page.click('#runPost');
+    await page.waitForFunction(() => /^job 1 · fee 0\.0001 OKB/.test(document.getElementById('sd-posted').textContent), null, { timeout: 60000 });
+    await op.tick();
+    await page.waitForFunction(() => /with a bond of 0\.0011 OKB/.test(document.getElementById('sd-claimed').textContent), null, { timeout: 60000 });
+    await stack.provider.send('evm_increaseTime', [121]);
+    await stack.provider.send('evm_mine', []);
+    await page.waitForSelector('#runFinalize:not([hidden])', { timeout: 30000 });
+    await page.click('#runFinalize');
+    await page.waitForFunction(() => /matches this page's own run, bit for bit/.test(document.getElementById('sd-checked').textContent), null, { timeout: 60000 });
+    const want = lifeStep(lifeStep(board(8, 8, [['.O./..O/OOO', 1, 1]]), 8, 8), 8, 8);
+    const shown = await page.evaluate(() => [...document.querySelectorAll('#runResult .lifegrid i')].map((i) => (i.classList.contains('on') ? 1 : 0)));
+    assert.deepEqual(shown, want);
+    assert.equal(shown.reduce((x, y) => x + y, 0), 5, 'a glider keeps its five cells');
+    const [, st1] = await stack.oc.result(1);
+    assert.deepEqual(unpack(hexToBytes(st1), 64), want);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); server.close(); }
+});
+
+test('e2e: Run a job finds MetaMask without EIP-6963, and says so when the v2 address is not set', e2e, async () => {
+  const stack = await localStack({ circuits: false });
+  const set = await servePage(stack);
+  const page = await open('#run', { url: `${set.origin}/`, before: async (p) => {
+    await p.exposeFunction('__walletRequest', async (method) => (method === 'eth_chainId' ? '0x539' : method === 'eth_requestAccounts' ? [await stack.user.getAddress()] : null));
+    await p.addInitScript(() => { window.ethereum = { isMetaMask: true, request: ({ method, params }) => window.__walletRequest(method, params) }; });
+  } });
+  try {
+    await page.waitForSelector('#runWallet button:has-text("Connect MetaMask")');
+    await page.click('#runWallet button:has-text("Connect MetaMask")');
+    await page.waitForSelector('#runWallet .tag.ok');
+    assert.match(await page.textContent('#runWallet'), /MetaMask connected/);
+    assert.equal(await page.isDisabled('#runPost'), false);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); set.server.close(); }
+  const unset = await servePage(stack, { v2: false });
+  const bare = await open('#run', { url: `${unset.origin}/` });
+  try {
+    assert.match(await bare.textContent('#run .runapp'), /No v2 contract is configured for this network yet[\s\S]*v2Overclock/);
+    assert.equal(await bare.locator('#runPost').count(), 0, 'nothing to post to');
+  } finally { await bare.close(); unset.server.close(); }
 });
 
 test.after(async () => { if (browser) await browser.close(); });
