@@ -21,6 +21,23 @@
   let census = null;
   try { census = JSON.parse($('census-data').textContent); } catch (e) { /* not inlined */ }
 
+  // The v2 Overclock contract on mainnet, once deployments/196.json has `v2Overclock` (scripts/build-web.js inlines it as #run-config).
+  let V2 = null;
+  try { V2 = JSON.parse($('run-config').textContent).networks.mainnet.overclock || null; } catch (e) { /* not inlined */ }
+  const okb = (wei) => { const w = BigInt(wei), frac = (w % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, ''); return (w / 10n ** 18n).toString() + (frac ? '.' + frac : ''); };
+  // bond() bondBps() feeBps() window(): what the contract asks of an operator, in plain OKB.
+  async function v2Terms() {
+    const el = $('tryTerms');
+    if (!V2) { el.innerHTML = 'Overclock v2 is not deployed on X Layer mainnet yet. <a href="#run">Run a job</a> posts the same flow on the testnet copy with free test OKB.'; return; }
+    el.innerHTML = `Overclock v2 on X Layer: <a href="${EXPLORER}/address/${V2}">${short(V2)}</a>.`;
+    try {
+      const g = async (sel) => BigInt(await call(V2, sel));
+      const [bond, bps, fee, win] = await Promise.all([g('0x64c9ec6f'), g('0x761d4a39'), g('0x24a9d853'), g('0x461645bf')]);
+      const sample = 200000000000000n; // 0.0002 OKB, the fee in the command below
+      el.innerHTML += ` You pay the fee (${okb(sample)} OKB below). The operator who claims it puts up a bond of ${okb(bond + sample * bps / 10000n)} OKB for that fee (${okb(bond)} OKB plus ${Number(bps) / 100}% of the fee) and loses it if the result is wrong. ${Number(fee) / 100}% of the fee goes to the protocol. Anyone can challenge for ${Math.floor(Number(win) / 60)} minutes.`;
+    } catch (e) { /* the address is enough */ }
+  }
+
   // ------------------------------------------------------------ JSON-RPC
   let node = 0, nid = 0;
   async function rpc(method, params) {
@@ -191,7 +208,8 @@
     $('tryCut').textContent = `This page stops after ${fmt(r.ranBeats)} beats (${fmt(WORK_MAX / 1e6)}M gate evaluations). An operator runs all ${fmt(r.beats)} with the same evaluator.`;
     const stArg = r.stateHex && /[1-9a-f]/i.test(r.stateHex.slice(2)) ? ` state ${r.stateHex}` : '';
     $('tryPrompt').textContent = `Post an Overclock job for circuit ${r.id} on processor ${r.cpu}, ${fmt(r.beats)} beat${r.beats > 1 ? 's' : ''}, inputs ${r.ins}${stArg}. Tell me the fee first.`;
-    $('tryCli').textContent = `node bin/overclock.js post --cpu ${r.cpu} --id ${r.id} --beats ${r.beats} --inputs ${r.ins}${stArg ? ` --state ${r.stateHex}` : ''} --fee 0.0002`;
+    v2Terms();
+    $('tryCli').textContent = `${V2 ? `OVERCLOCK=${V2} ` : ''}node bin/overclock.js post --cpu ${r.cpu} --id ${r.id} --beats ${r.beats} --inputs ${r.ins}${stArg ? ` --state ${r.stateHex}` : ''} --fee 0.0002`;
     out.hidden = false;
   }
 

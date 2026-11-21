@@ -38,8 +38,9 @@ const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/scr
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 // The runner's index (docs/runs-schema.md). The page also fetches a fresh copy when it is served over HTTP.
 const runs = existsSync('web/runs.json') ? json('web/runs.json') : 'null';
-// Where "Run a job" posts: the testnet playground (scripts/deploy-stack.js), whose hosted MCP server runs an
-// operator. The CPU's starting state (the Fibonacci program in ROM) is computed here from src/cpu4.js.
+// Where "Run a job" posts, always the v2 contract: mainnet (196) when deployments/196.json has `v2Overclock`, else the
+// testnet playground (scripts/deploy-stack.js), whose address is set in ONE place: `v2Overclock` in deployments/1952.json.
+// The page reads bond, bondBps, feeBps and window from the contract itself. The CPU's starting state (the Fibonacci program in ROM) is computed here from src/cpu4.js.
 const { toState, fibonacciMachine } = await import('../src/cpu4.js');
 const { pack, bytesToHex } = await import('../src/tap02.js');
 const t = JSON.parse(readFileSync('deployments/1952.json', 'utf8'));
