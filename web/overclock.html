@@ -3048,7 +3048,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   fromHash();
 })();
 </script>
-<script id="run-config" type="application/json">{"default":"testnet","cpuState":"0x0000200000000000000044882664aa460466248644a664061c14","networks":{"testnet":{"name":"X Layer testnet","chainId":1952,"rpc":["https://testrpc.xlayer.tech"],"chain":{"chainId":"0x7a0","chainName":"X Layer Testnet","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://testrpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer-testnet"]},"explorer":"https://www.oklink.com/x-layer-testnet","faucet":"https://www.okx.com/xlayer/faucet","operatorUrl":"https://overclock-mcp-testnet.onrender.com/","overclock":"0x3e53BC7a00c2A9f0f92040e126b4415bAF702E18","processor":"0x3a728a107daf1c7ec65f40426dd9b88e411722fa","machines":{"life":2,"cpu":3}}}}</script>
+<script id="run-config" type="application/json">{"default":"testnet","cpuState":"0x0000200000000000000044882664aa460466248644a664061c14","networks":{"testnet":{"name":"X Layer testnet","chainId":1952,"rpc":["https://testrpc.xlayer.tech"],"chain":{"chainId":"0x7a0","chainName":"X Layer Testnet","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://testrpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer-testnet"]},"explorer":"https://www.oklink.com/x-layer-testnet","faucet":"https://www.okx.com/xlayer/faucet","operatorUrl":"https://overclock-mcp-testnet.onrender.com/","overclock":null,"processor":"0x3a728a107daf1c7ec65f40426dd9b88e411722fa","machines":{"life":2,"cpu":3}},"mainnet":{"name":"X Layer","chainId":196,"rpc":["https://rpc.xlayer.tech"],"chain":{"chainId":"0xc4","chainName":"X Layer","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://rpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer"]},"explorer":"https://www.oklink.com/x-layer","faucet":"","operatorUrl":"","overclock":null,"processor":"0x3a728a107daf1c7ec65f40426dd9b88e411722fa","machines":{"life":{"processor":"0x3a728a107daf1c7ec65f40426dd9b88e411722fa","circuitId":2},"cpu":{"processor":"0x3a728a107daf1c7ec65f40426dd9b88e411722fa","circuitId":3}}}}}</script>
 <script>
 // "Run a job": post a ready-made machine as an Overclock job from the browser, approve it in OKX Wallet (or any
 // injected wallet), then watch an operator claim it, the challenge window run out and the result finalize, and
@@ -3063,6 +3063,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   try { CFG = JSON.parse($('run-config').textContent); } catch (e) { /* not inlined */ }
   if (!CFG) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">This page was built without a network to post to.</p>'; return; }
   const NET = CFG.networks[CFG.default];
+  if (!NET?.overclock) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.</p>'; return; }
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
