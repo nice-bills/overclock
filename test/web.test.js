@@ -252,6 +252,155 @@ test('e2e: a fresh runs.json served next to the page updates the counters and th
   } finally { server.close(); }
 });
 
+test('web: the Chinese dictionary covers every T() call and every static string', () => {
+  const zh = {};
+  vm.runInNewContext(readFileSync(new URL('../web/i18n-zh.js', import.meta.url), 'utf8'), { window: zh });
+  assert.ok(Object.keys(zh.OC_ZH).length > 400);
+  const missing = [];
+  for (const f of ['index.html', 'board.js', 'try.js', 'run.js', 'floor.js']) {
+    const src = readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
+    for (const m of src.matchAll(/\bT\(\s*'((?:[^'\\]|\\.)*)'/g)) {
+      const key = m[1].replace(/\\'/g, "'");
+      if (zh.OC_ZH[key] == null) missing.push(`${f}: ${key}`);
+      // every {slot} survives translation
+      else for (const slot of key.match(/\{\w+\}/g) || []) if (!/\{s\d?\}|\{es\}|\{have\}/.test(slot)) assert.ok(zh.OC_ZH[key].includes(slot), `${slot} is lost in: ${key}`);
+    }
+  }
+  // strings chosen at run time: status labels, the nav titles, event labels
+  for (const k of ['Queued', 'Running', 'Final', 'Certified', 'Overclock · The Floor', 'Overclock · Run a job', 'pick L{l}', 'reveal L{l}', 'job posted', 'forced error revealed', 'in dispute', 'open']) if (zh.OC_ZH[k] == null) missing.push(k);
+  assert.deepEqual(missing, []);
+});
+
+// ---------------------------------------------------------------- Simplified Chinese
+// Latin terms of art that stay as written in the Chinese UI.
+const LATIN_OK = /\b(NAND|LATCH|REF|REFs|OKB|OKX|Wallet|X Layer|TapeOut|Overclock|FabX|MetaMask|gas|Gas|gwei|Merkle|MCP|GitHub|Telegram|CPU|RAM|EN|EVM|ERC-6551|TAP-02|ID|OKLink|Claude|Code|Fibonacci|Life|AlephTape|step|eval|RPC_URL|PRIVATE_KEY|L\d+|OVC|resolveLeaf|continueJob|result|RAM)\b/g;
+// English words left in the visible text under `sel`: text nodes and label attributes, minus the Latin terms above,
+// addresses, numbers and the names of circuits and processors (data, not UI).
+const englishLeft = (page, sel) => page.evaluate(([sel, ok]) => {
+  const re = new RegExp(ok, 'g'), out = [];
+  const strip = (t) => t.replace(/0x[0-9a-fA-F….]+/g, '').replace(re, '').replace(/https?:\S+|\S+@\S+|[\w.-]+\/[\w./-]+/g, '');
+  const root = document.querySelector(sel), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const p = n.parentElement;
+    if (p.closest('script,style,pre,code,noscript') || p.closest('.cells,.dim,.rung .where,#tryList b,#ownerRows b,.trylist a.ev,.titlerow h1,.txs span')) continue;
+    const t = strip(n.nodeValue);
+    if (/[A-Za-z]{3,}/.test(t)) out.push(n.nodeValue.trim());
+  }
+  for (const e of root.querySelectorAll('[aria-label],[placeholder]:not(#tryInputs)')) for (const a of ['aria-label', 'placeholder']) {
+    const v = e.getAttribute(a);
+    if (v && /[A-Za-z]{3,}/.test(strip(v)) && !e.closest('.cells')) out.push(`${a}: ${v}`);
+  }
+  return out;
+}, [sel, LATIN_OK.source]);
+
+test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lookup, and survives a reload', e2e, async () => {
+  const page = await open('');
+  assert.equal(await page.getAttribute('html', 'lang'), 'en');
+  assert.deepEqual(await page.locator('.lang button').allTextContents(), ['EN', '中文']);
+  await page.click('.lang [data-lang=zh]');
+  assert.equal(await page.getAttribute('html', 'lang'), 'zh-Hans');
+  assert.equal(await page.getAttribute('.lang [data-lang=zh]', 'aria-pressed'), 'true');
+  // nav and hero
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
+  assert.match(await page.textContent('#home h1'), /X Layer 上的每台机器，都在运行。\s*每个设计，都经过证明。/);
+  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '0', '16.8M', '42,003×']);
+  assert.match(await page.textContent('.proof'), /台机器已运行，共 1,022 台在车间/);
+  assert.match(await page.title(), /^Overclock$/);
+  assert.deepEqual(await englishLeft(page, 'nav'), []);
+  assert.deepEqual(await englishLeft(page, '#home'), []);
+  assert.match(await page.getAttribute('meta[name=description]', 'content'), /运行链上装不下的 TapeOut 电路/);
+  // the choice survives a reload, and the other buttons keep it too
+  await page.reload();
+  await page.waitForSelector('main:not([hidden])');
+  assert.equal(await page.getAttribute('html', 'lang'), 'zh-Hans');
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('oc:lang')), 'zh');
+  // the Floor: legend, counters, the grid's labels and the filters
+  await page.click('.tabs a[href="#floor"]');
+  await page.waitForSelector('#floor:not([hidden])');
+  assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
+  assert.match(await page.title(), /车间/);
+  assert.deepEqual(await page.locator('#floorFilters button').allTextContents(), ['全部', '机器', '矿机']);
+  assert.match(await page.textContent('#floorLegend'), /排队中 1,?019[\s\S]*已最终确认 3/);
+  assert.match(await page.textContent('#floorSpecs'), /台机器已运行，共 1,022 台[\s\S]*已签发的证书[\s\S]*排队中：还没有运行过它们/);
+  assert.match(await page.getAttribute('.cell.s-final >> nth=0', 'title'), /个逻辑门 · 已最终确认$/);
+  assert.match(await page.textContent('#floorGrid'), /矿机，按形状分组/);
+  assert.deepEqual(await englishLeft(page, '#floor'), []);
+  // a circuit page, a queued one, one that is not on the Floor
+  await page.goto(new URL(`file://${out}`).href + RUN_CIRCUIT);
+  await page.waitForSelector('#circuitBody h1');
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), '已最终确认');
+  assert.match(await page.textContent('#circuitBody .costs'), /388,354,847 gas[\s\S]*2,244,073 gas[\s\S]*少 173 倍/);
+  assert.match(await page.textContent('#circuitBody'), /证书[\s\S]*暂无/);
+  assert.match(await page.title(), /AlephTape #11/);
+  assert.deepEqual(await englishLeft(page, '#circuit'), []);
+  await page.goto(new URL(`file://${out}`).href + '#c/0x00586A4C37039aCbFC6aC135cAdd49367ABf390A/1');
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), '排队中');
+  assert.match(await page.textContent('#circuitBody'), /还没有运行过这个电路/);
+  assert.match(await page.textContent('#circuitBody .costs'), /估算/);
+  assert.deepEqual(await englishLeft(page, '#circuit'), []);
+  await page.goto(new URL(`file://${out}`).href + '#c/0x0000000000000000000000000000000000000001/7');
+  assert.match(await page.textContent('#circuitBody h1'), /车间里没有这个电路/);
+  assert.deepEqual(await englishLeft(page, '#circuit'), []);
+  // owner lookup: the error, the result, no result, with a wallet
+  await page.goto(new URL(`file://${out}`).href + '#owner');
+  await page.fill('#ownerInput', 'nope');
+  await page.click('#ownerForm button[type=submit]');
+  assert.match(await page.textContent('#ownerNote'), /这不是一个地址/);
+  await page.fill('#ownerInput', ADDR.toLowerCase());
+  await page.click('#ownerForm button[type=submit]');
+  assert.equal(await page.locator('#ownerRows tr').count(), 7);
+  assert.deepEqual(await page.locator('#ownerOut .spec .label').allTextContents(), ['车间里的电路', '运行次数', '证书', '排队中']);
+  assert.match(await page.textContent('#ownerOut'), /你的电路[\s\S]*电路[\s\S]*逻辑门[\s\S]*状态位[\s\S]*状态[\s\S]*运行记录/);
+  assert.deepEqual(await englishLeft(page, '#owner'), []);
+  await page.fill('#ownerInput', '0x0000000000000000000000000000000000000002');
+  await page.click('#ownerForm button[type=submit]');
+  assert.match(await page.textContent('#ownerOut'), /车间里没有属于 0x0000…0002 的电路/);
+  assert.deepEqual(await englishLeft(page, '#owner'), []);
+  // switching language while a result is on screen re-draws it, both ways
+  await page.fill('#ownerInput', ADDR.toLowerCase());
+  await page.click('#ownerForm button[type=submit]');
+  await page.click('.lang [data-lang=en]');
+  assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), 'circuits on the Floor');
+  assert.equal(await page.locator('#ownerRows tr').count(), 7);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('oc:lang')), 'en');
+  await page.click('.lang [data-lang=zh]');
+  assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), '车间里的电路');
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('e2e: the other views and the language default', e2e, async () => {
+  for (const hash of ['#try', '#replay', '#run']) {
+    const page = await open(hash);
+    await page.click('.lang [data-lang=zh]');
+    assert.deepEqual(await englishLeft(page, hash.replace('#', '#')), [], hash);
+    await page.click('.lang [data-lang=en]');
+    assert.deepEqual(page.errors, [], hash);
+    await page.close();
+  }
+  // no saved choice: the browser's language decides; storage that throws changes nothing else
+  const zh = await browser.newContext({ locale: 'zh-CN' });
+  const p = await zh.newPage();
+  await p.goto(new URL(`file://${out}`).href);
+  assert.equal(await p.getAttribute('html', 'lang'), 'zh-Hans');
+  assert.equal(await p.locator('.tabs a').first().textContent(), '车间');
+  await p.click('.lang [data-lang=en]'); // a saved choice beats the browser's language
+  await p.reload();
+  assert.equal(await p.locator('.tabs a').first().textContent(), 'The Floor');
+  await zh.close();
+  const blocked = await browser.newContext({ locale: 'en-US' });
+  await blocked.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
+  const q = await blocked.newPage();
+  const errs = []; q.on('pageerror', (e) => errs.push(e.message));
+  await q.goto(new URL(`file://${out}`).href);
+  await q.click('.lang [data-lang=zh]');
+  assert.equal(await q.locator('.tabs a').first().textContent(), '车间');
+  assert.deepEqual(errs, []);
+  await blocked.close();
+});
+
 // ---------------------------------------------------------------- the job board, against a local v2 and a stand-in for the old contract
 
 // Answer the board's JSON-RPC calls (single or batched) with `answer(method, params)`; a throw is a JSON-RPC error.
@@ -322,6 +471,16 @@ test('e2e: the job board decodes a local v2 dispute: 16-way moves, forced error,
     assert.ok(note.includes('Bond 1 OKB + 50% of the fee') && note.includes('1h 0m challenge window') && note.includes(`${(Number(slashed) / 1e18).toFixed(6).replace(/0+$/, '').replace(/\.$/, '')} OKB slashed`) && note.includes('forced errors by 0x'), note);
     const feed = await page.locator('#feed tr').allTextContents();
     assert.ok(feed.some((r) => /forced error caught/.test(r)) && feed.some((r) => /dissection/.test(r) || /revealed/.test(r)), feed.join('\n'));
+    // the same board in Chinese: status line, tickets, disputes and the activity feed are drawn again
+    await page.click('.lang [data-lang=zh]');
+    assert.match(await page.textContent('#liveStatus'), /^实时 · 区块 [\d,]+$/);
+    const zhGames = await page.locator('#games tr').allTextContents();
+    assert.match(zhGames[0], /强制错误被抓住\s*奖池 [\d.]+ OKB/);
+    assert.match(zhGames[1], /作弊被抓[\s\S]*败方一半的保证金被罚没/);
+    assert.match((await page.locator('#jobs .ticket').allTextContents())[1], /任务 0[\s\S]*错误声明[\s\S]*作弊被抓/);
+    assert.match(await page.textContent('#liveSpecs'), /1被抓住的作弊 · 1 个强制错误被抓住/);
+    assert.match(await page.textContent('#feedNote'), /^保证金 1 OKB \+ 费用的 50% · 挑战窗口 1小时0分 · /);
+    assert.deepEqual(await englishLeft(page, '#board'), []);
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); }
 });

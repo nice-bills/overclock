@@ -68,6 +68,20 @@ nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center;
 .tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
 nav .gh { font-size: 14px; color: var(--muted); text-decoration: none; }
 nav .gh:hover { color: var(--ink); }
+.navr { display: flex; align-items: center; gap: 18px; }
+.lang { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.lang button { font: 500 12px/1 var(--sans); color: var(--muted); border: 0; border-radius: 999px; padding: 6px 10px; }
+.lang button:hover { color: var(--ink); }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* Simplified Chinese: Geist has no CJK glyphs, and tight negative tracking crowds them */
+html[lang="zh-Hans"] { --sans: "Geist", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html[lang="zh-Hans"] :is(h1, h2, h3, .lede, .bar .n, .proof b, .door b, .versus .x, .versus .what p, .spec .v) { letter-spacing: 0; }
+html[lang="zh-Hans"] :is(h1, h2) { line-height: 1.2; }
+html[lang="zh-Hans"] #home h1 { line-height: 1.1; font-size: clamp(36px, 4.6vw, 88px); }
+html[lang="zh-Hans"] #home h2 { line-height: 1.15; }
+html[lang="zh-Hans"] .sec-label, html[lang="zh-Hans"] .sheet-head, html[lang="zh-Hans"] .ticker span, html[lang="zh-Hans"] .eyebrow, html[lang="zh-Hans"] .door span { letter-spacing: .02em; }
+html[lang="zh-Hans"] :is(p, .lede, .pinout .pr p) { line-break: strict; }
+html[lang="zh-Hans"] :is(#home .eyebrow, .sec-label, .sheet-head, .ticker span, .door span) { text-transform: none; } /* keep TapeOut, X Layer as written */
 
 .view { display: grid; gap: 56px; padding-top: 48px; }
 .view[hidden] { display: none; }
@@ -397,6 +411,7 @@ footer a:hover { color: var(--ink); }
 @media (max-width: 640px) {
   nav { height: auto; padding: 12px 0; flex-wrap: wrap; }
   nav .gh { display: none; }
+  .navr { order: 2; }
   .view { padding-top: 32px; gap: 44px; }
   .card { padding: 18px; }
   .rung { grid-template-columns: 2.6em minmax(120px, 1fr); }
@@ -508,7 +523,10 @@ footer a:hover { color: var(--ink); }
       <a href="#try" id="tab-try">Your circuit</a>
       <a href="#run" id="tab-run">Run a job</a>
     </div>
-    <a class="gh" href="https://github.com/nice-bills/overclock">GitHub</a>
+    <div class="navr">
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" lang="zh-Hans" aria-pressed="false">中文</button></div>
+      <a class="gh" href="https://github.com/nice-bills/overclock">GitHub</a>
+    </div>
   </nav>
 
   <main class="view" id="home">
@@ -678,7 +696,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 
     <section>
       <div class="sec-head">
-        <h2>The lie, in generation <span id="lieGen">61</span></h2>
+        <h2 id="lieHead">The lie, in generation 61</h2>
       </div>
       <div class="card">
         <div class="boards">
@@ -701,7 +719,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 
     <section>
       <div class="sec-head">
-        <h2>Narrowing <span id="leafCount">1,817,800</span> steps down to one</h2>
+        <h2 id="leafHead">Narrowing 1,817,800 steps down to one</h2>
         <p>Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.</p>
       </div>
       <div class="card">
@@ -871,6 +889,8 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   </footer>
 </div>
 
+<script src="i18n-zh.js"></script>
+<script src="i18n.js"></script>
 <script>
 // The views on one page: the landing (no hash), #floor, #owner, #c/<processor>/<id>, #board, #replay, #try and #run.
 (function () {
@@ -885,10 +905,11 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       const t = document.getElementById('tab-' + id);
       if (id === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     }
-    document.title = TITLES[view];
+    document.title = T(TITLES[view]);
   };
   addEventListener('hashchange', () => { const v = location.hash.split('?')[0]; show(); if (v !== last) scrollTo(0, 0); last = v; });
   let last = location.hash.split('?')[0];
+  addEventListener('oc:lang', show);
   show();
 })();
 </script>
@@ -1001,11 +1022,11 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   function caption() {
     if (phase === 'found') {
       const cx = Math.floor(target.x / CELL), cy = Math.floor(target.y / CELL), g = (target.y % CELL) * CELL + (target.x % CELL) + 1;
-      setCap(`<span class="lie">wrong gate: cell ${cx},${cy} NAND ${g}</span>`);
-    } else if (phase === 'run' && !picked) setCap(`operator running · beat <b>${Math.min(BEATS, Math.floor((performance.now() - t0) / (RUN / BEATS)) + 1)}</b> of ${BEATS}`);
-    else if (phase === 'claim') setCap('claim posted with a bond');
-    else if (level === 12) setCap(picked ? '<span class="lie">you corrupted a gate · challenged</span>' : '<span class="lie">claim challenged</span>');
-    else setCap(`<b>${fmt(nandsIn(to))}</b> gates in dispute`);
+      setCap(T('<span class="lie">wrong gate: cell {cx},{cy} NAND {g}</span>', { cx, cy, g }));
+    } else if (phase === 'run' && !picked) setCap(T('operator running · beat <b>{n}</b> of {total}', { n: Math.min(BEATS, Math.floor((performance.now() - t0) / (RUN / BEATS)) + 1), total: BEATS }));
+    else if (phase === 'claim') setCap(T('claim posted with a bond'));
+    else if (level === 12) setCap(picked ? T('<span class="lie">you corrupted a gate · challenged</span>') : T('<span class="lie">claim challenged</span>'));
+    else setCap(T('<b>{n}</b> gates in dispute', { n: fmt(nandsIn(to)) }));
   }
   function tick() {
     if (phase === 'run') { phase = 'claim'; caption(); timer = setTimeout(() => { phase = 'challenged'; caption(); timer = setTimeout(tick, 1000); }, 1300); return; }
@@ -1042,6 +1063,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     requestAnimationFrame(loop);
   }
   reset();
+  addEventListener('oc:lang', () => { lastCap = ''; caption(); });
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (still) {
     while (level > 0) { sel = to = halve(sel); level--; }
@@ -1226,15 +1248,12 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 
   // spec strip
   const g = run.gas;
-  const specs = [
-    [fmt(run.trace.leaves), 'steps in the trace'],
-    [g.directTotal >= 1e9 ? (g.directTotal / 1e9).toFixed(2) + '<small>B</small>' : fmt(Math.round(g.directTotal / 1e6)) + '<small>M</small>', 'gas to run it directly'],
-    [fmt(Math.round((g.claim + g.finalize) / 1000)) + '<small>K</small>', 'gas when no one cheats'],
-    [fmt(Math.round(g.resolveLeaf / 1000)) + '<small>K</small>', 'gas to prove the lie'],
-  ];
-  $('specs').innerHTML = specs.map(([v, k]) => `<div class="spec"><span class="v">${v}</span><span class="label">${k}</span></div>`).join('');
-  $('lieGen').textContent = run.lie.generation;
-  $('leafCount').textContent = fmt(run.trace.leaves);
+  const specsHtml = () => [
+    [fmt(run.trace.leaves), T('steps in the trace')],
+    [g.directTotal >= 1e9 ? (g.directTotal / 1e9).toFixed(2) + '<small>B</small>' : fmt(Math.round(g.directTotal / 1e6)) + '<small>M</small>', T('gas to run it directly')],
+    [fmt(Math.round((g.claim + g.finalize) / 1000)) + '<small>K</small>', T('gas when no one cheats')],
+    [fmt(Math.round(g.resolveLeaf / 1000)) + '<small>K</small>', T('gas to prove the lie')],
+  ].map(([v, k]) => `<div class="spec"><span class="v">${v}</span><span class="label">${k}</span></div>`).join('');
 
   // boards
   const css = getComputedStyle(document.documentElement);
@@ -1252,42 +1271,31 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   function show(n) {
     gen = n;
     $('scrub').value = n;
-    $('genLabel').textContent = 'Gen ' + n;
+    $('genLabel').textContent = T('Gen {n}', { n });
     draw('honest', honest[n]);
     const c = Math.min(n, run.beats);
     draw('cheat', cheat[c], honest[c]);
     const diffs = cheat[c].reduce((a, v, i) => a + (v !== honest[c][i]), 0);
     const tag = $('cheatTag');
-    if (n > run.beats) { tag.className = 'tag bad'; tag.textContent = 'rejected; second job running'; }
-    else if (diffs === 0) { tag.className = 'tag same'; tag.textContent = n > run.lie.beat ? 'matches again' : 'identical so far'; }
-    else { tag.className = 'tag bad'; tag.textContent = `${diffs} cell${diffs > 1 ? 's' : ''} wrong`; }
+    if (n > run.beats) { tag.className = 'tag bad'; tag.textContent = T('rejected; second job running'); }
+    else if (diffs === 0) { tag.className = 'tag same'; tag.textContent = n > run.lie.beat ? T('matches again') : T('identical so far'); }
+    else { tag.className = 'tag bad'; tag.textContent = T('{n} cell{s} wrong', { n: diffs, s: diffs > 1 ? 's' : '' }); }
     const [j1, j2] = run.jobIds ?? [1, 2];
-    $('jobTag').textContent = n > run.beats ? `job ${j2} · posted by the circuit` : `job ${j1}`;
+    $('jobTag').textContent = n > run.beats ? T('job {n} · posted by the circuit', { n: j2 }) : T('job {n}', { n: j1 });
   }
   $('scrub').max = total;
   $('scrub').addEventListener('input', (e) => { stop(); show(Number(e.target.value)); });
-  function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+  function stop() { clearInterval(timer); timer = null; $('play').textContent = T('Play'); }
   $('play').addEventListener('click', () => {
     if (timer) return stop();
     if (gen >= total) show(0);
-    $('play').textContent = 'Pause';
+    $('play').textContent = T('Pause');
     timer = setInterval(() => { if (gen >= total) return stop(); show(gen + 1); }, 140);
   });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   show(reduce ? total : run.lie.beat + 1);
 
-  // TapeOut setup
-  if (run.mode === 'live') $('replayIntro').textContent = `The first Overclock job on X Layer mainnet: ${run.beats} generations of Conway's Game of Life on an ${W}×${H} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.`;
-  if (run.mode === 'live') $('gasNote').textContent = `Gas on X Layer mainnet. Direct is ${run.directSource ?? 'running every gate'}, estimated; the rest are real transactions. Log scale.`;
   const short = (a) => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
-  if (run.addresses) {
-    const where = run.mode === 'live' ? `X Layer mainnet, chain ${run.chainId}, from block ${fmt(run.startBlock)}, real TapeOut contracts` : run.realTapeOut ? `X Layer mainnet fork, chain ${run.chainId}, block ${fmt(run.startBlock)}, real TapeOut contracts` : 'local EVM with a TapeOut-shaped stand-in (fork run pending)';
-    $('modeLine').textContent = `${where} · processor ${short(run.addresses.circuits)} · cell #${run.addresses.cellId} · board #${run.addresses.boardId} · circuit account ${short(run.addresses.circuitAccount)}`;
-    const rowsS = run.setup.filter((e) => !/^deploy (DirectEval|TapeOutFactoryLocal|OpenerLocal)/.test(e.what));
-    const cont = run.log.find((e) => e.fn === 'continueJob');
-    if (cont) rowsS.push(cont);
-    $('setupBody').innerHTML = rowsS.map((e) => `<tr><td>${e.what}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
-  }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => show(gen));
   new MutationObserver(() => show(gen)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -1296,66 +1304,88 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   const cellFlat = (F - 2 - run.circuits.latches) / run.circuits.refs - 1;
   const xy = (k) => `(${k % W}, ${Math.floor(k / W)})`;
   function where(q) {
-    const b = Math.floor(q / run.trace.perGeneration), r = q % run.trace.perGeneration;
-    const gtxt = `gen ${b + 1}`;
-    if (r < 2) return `${gtxt}, constant`;
-    if (r < 2 + run.circuits.latches) return `${gtxt}, LATCH read of cell ${xy(r - 2)}`;
-    if (r >= F) return `${gtxt}, LATCH write of cell ${xy(r - F)}`;
+    const b = Math.floor(q / run.trace.perGeneration), r = q % run.trace.perGeneration, p = { g: b + 1 };
+    if (r < 2) return T('gen {g}, constant', p);
+    if (r < 2 + run.circuits.latches) return T('gen {g}, LATCH read of cell {xy}', { ...p, xy: xy(r - 2) });
+    if (r >= F) return T('gen {g}, LATCH write of cell {xy}', { ...p, xy: xy(r - F) });
     const o = r - 2 - run.circuits.latches, k = Math.floor(o / (cellFlat + 1)), w = o % (cellFlat + 1);
-    if (w === cellFlat) return `${gtxt}, cell ${xy(k)} output wire`;
-    if (w < 2) return `${gtxt}, cell ${xy(k)} constant`;
-    if (w < 11) return `${gtxt}, cell ${xy(k)} input ${w - 2}`;
-    return `${gtxt}, cell ${xy(k)} NAND ${w - 10} of ${cellFlat - 11}`;
+    if (w === cellFlat) return T('gen {g}, cell {xy} output wire', { ...p, xy: xy(k) });
+    if (w < 2) return T('gen {g}, cell {xy} constant', { ...p, xy: xy(k) });
+    if (w < 11) return T('gen {g}, cell {xy} input {i}', { ...p, xy: xy(k), i: w - 2 });
+    return T('gen {g}, cell {xy} NAND {i} of {total}', { ...p, xy: xy(k), i: w - 10, total: cellFlat - 11 });
   }
   function span(a, z) {
     const ga = Math.floor(a / run.trace.perGeneration) + 1, gz = Math.floor(z / run.trace.perGeneration) + 1;
     if (a === z) return where(a);
-    return ga === gz ? `gen ${ga}, steps ${fmt(a)}–${fmt(z)}` : `gens ${ga}–${Math.min(gz, run.beats)}`;
+    return ga === gz ? T('gen {g}, steps {a}–{z}', { g: ga, a: fmt(a), z: fmt(z) }) : T('gens {a}–{z}', { a: ga, z: Math.min(gz, run.beats) });
   }
 
-  // ladder: each row shows the part of the parent span the claimant's node disagrees on (a half, or a sixteenth on v2)
-  const rows = [];
-  let parent = { from: 0, to: 2 ** run.trace.depth - 1, level: run.trace.depth };
-  for (const st of run.steps) {
-    const half = 2 ** st.level;
-    const left = st.from === parent.from;
-    const pa = parent.to - parent.from + 1;
-    const lo = (st.from - parent.from) / pa * 100, w = half / pa * 100;
-    const other = left ? lo + w : 0;
-    const final = st.level === 0;
-    rows.push(`<div class="rung${final ? ' final' : ''}"><span>${st.level === 0 ? 'leaf' : 'L' + st.level}</span><div class="bar"><i class="agree" style="left:${other}%;width:${100 - w}%"></i><i style="left:${lo}%;width:${w}%"></i></div><span class="where">${span(st.from, Math.min(st.to, run.trace.leaves - 1))}</span></div>`);
-    parent = st;
+  // Everything the script writes in words: drawn once, and again whenever the language changes.
+  function paint() {
+    $('specs').innerHTML = specsHtml();
+    $('lieHead').textContent = T('The lie, in generation {n}', { n: run.lie.generation });
+    $('leafHead').textContent = T('Narrowing {n} steps down to one', { n: fmt(run.trace.leaves) });
+    show(gen);
+    $('play').textContent = timer ? T('Pause') : T('Play');
+
+    // TapeOut setup
+    if (run.mode === 'live') $('replayIntro').textContent = T('The first Overclock job on X Layer mainnet: {beats} generations of Conway\'s Game of Life on an {w}×{h} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.', { beats: run.beats, w: W, h: H });
+    if (run.mode === 'live') $('gasNote').textContent = T('Gas on X Layer mainnet. Direct is {src}, estimated; the rest are real transactions. Log scale.', { src: TD(run.directSource ?? 'running every gate') });
+    if (run.addresses) {
+      const where = run.mode === 'live' ? T('X Layer mainnet, chain {chain}, from block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : run.realTapeOut ? T('X Layer mainnet fork, chain {chain}, block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : T('local EVM with a TapeOut-shaped stand-in (fork run pending)');
+      $('modeLine').textContent = T('{where} · processor {p} · cell #{cell} · board #{board} · circuit account {acct}', { where, p: short(run.addresses.circuits), cell: run.addresses.cellId, board: run.addresses.boardId, acct: short(run.addresses.circuitAccount) });
+      const rowsS = run.setup.filter((e) => !/^deploy (DirectEval|TapeOutFactoryLocal|OpenerLocal)/.test(e.what));
+      const cont = run.log.find((e) => e.fn === 'continueJob');
+      if (cont) rowsS.push(cont);
+      $('setupBody').innerHTML = rowsS.map((e) => `<tr><td>${TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
+    }
+
+    // ladder: each row shows the part of the parent span the claimant's node disagrees on (a half, or a sixteenth on v2)
+    const rows = [];
+    let parent = { from: 0, to: 2 ** run.trace.depth - 1, level: run.trace.depth };
+    for (const st of run.steps) {
+      const half = 2 ** st.level;
+      const left = st.from === parent.from;
+      const pa = parent.to - parent.from + 1;
+      const lo = (st.from - parent.from) / pa * 100, w = half / pa * 100;
+      const other = left ? lo + w : 0;
+      const final = st.level === 0;
+      rows.push(`<div class="rung${final ? ' final' : ''}"><span>${st.level === 0 ? T('leaf') : 'L' + st.level}</span><div class="bar"><i class="agree" style="left:${other}%;width:${100 - w}%"></i><i style="left:${lo}%;width:${w}%"></i></div><span class="where">${span(st.from, Math.min(st.to, run.trace.leaves - 1))}</span></div>`);
+      parent = st;
+    }
+    $('ladder').innerHTML = rows.join('');
+    $('verdict').innerHTML = [
+      [T('Wrong step'), T('leaf {n}', { n: fmt(run.lie.leaf) })],
+      [T('Where'), where(run.lie.leaf)],
+      [T('Checked on-chain for'), T('{n} gas', { n: fmt(g.resolveLeaf) })],
+      [T('Outcome'), T('cheat loses its {bond} bond', { bond: run.bond })],
+    ].map(([k, v]) => `<div><span class="label">${k}</span><span class="v">${v}</span></div>`).join('');
+
+    // gas, log scale from 1e4 to 1e10
+    const lo = 4, hi = 10;
+    const pct = (v) => (Math.log10(v) - lo) / (hi - lo) * 100;
+    const bars = [
+      [run.directSource ? T('Direct, TapeOut step()') : T('Direct evaluation'), T('{n} generations, every gate', { n: run.beats }), g.directTotal, 'direct'],
+      [T('Direct, one generation'), T('{n} gates', { n: fmt(run.circuits.boardGates) }), g.directOneGeneration, 'direct'],
+      [T('Overclock, honest'), T('claim + finalize'), g.claim + g.finalize, ''],
+      [T('Overclock, whole dispute'), T('{n} transactions', { n: g.disputeTxs }), g.disputeTotal, 'dispute'],
+      [T('Largest dispute transaction'), T('the one-step check'), g.disputeMaxTx, 'dispute'],
+    ];
+    $('gas').innerHTML = bars.map(([n, sub, v, cls]) => {
+      const p = pct(v);
+      const label = p > 70 ? `right:${100 - p}%;margin-right:10px;color:var(--ink)` : `left:calc(${p}% + 6px)`;
+      return `<div class="gas-row"><span class="name">${n}<small>${sub}</small></span><div class="gas-track"><i class="${cls}" style="width:${p}%"></i><span style="${label}">${fmt(v)}</span></div></div>`;
+    }).join('');
+    $('axis').innerHTML = [4, 5, 6, 7, 8, 9, 10].map((e) => `<span style="left:${(e - lo) / (hi - lo) * 100}%">10<sup>${e}</sup></span>`).join('');
+
+    // log
+    const who = { poster: T('poster'), cheat: T('cheat'), operator: T('operator'), watcher: T('watcher'), circuit: T('circuit') };
+    const txs = run.log.filter((e) => e.gas);
+    $('logSummary').textContent = T('Every transaction in the run ({n})', { n: txs.length });
+    $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
+    $('foot').textContent = T('Final board read from Overclock.result() matches an independent Life simulation: {yes}.', { yes: run.matches ? T('yes') : T('no') });
   }
-  $('ladder').innerHTML = rows.join('');
-  $('verdict').innerHTML = [
-    ['Wrong step', `leaf ${fmt(run.lie.leaf)}`],
-    ['Where', where(run.lie.leaf)],
-    ['Checked on-chain for', `${fmt(g.resolveLeaf)} gas`],
-    ['Outcome', `cheat loses its ${run.bond} bond`],
-  ].map(([k, v]) => `<div><span class="label">${k}</span><span class="v">${v}</span></div>`).join('');
-
-  // gas, log scale from 1e4 to 1e10
-  const lo = 4, hi = 10;
-  const pct = (v) => (Math.log10(v) - lo) / (hi - lo) * 100;
-  const bars = [
-    [run.directSource ? 'Direct, TapeOut step()' : 'Direct evaluation', `${run.beats} generations, every gate`, g.directTotal, 'direct'],
-    ['Direct, one generation', `${fmt(run.circuits.boardGates)} gates`, g.directOneGeneration, 'direct'],
-    ['Overclock, honest', 'claim + finalize', g.claim + g.finalize, ''],
-    ['Overclock, whole dispute', `${g.disputeTxs} transactions`, g.disputeTotal, 'dispute'],
-    ['Largest dispute transaction', 'the one-step check', g.disputeMaxTx, 'dispute'],
-  ];
-  $('gas').innerHTML = bars.map(([n, sub, v, cls]) => {
-    const p = pct(v);
-    const label = p > 70 ? `right:${100 - p}%;margin-right:10px;color:var(--ink)` : `left:calc(${p}% + 6px)`;
-    return `<div class="gas-row"><span class="name">${n}<small>${sub}</small></span><div class="gas-track"><i class="${cls}" style="width:${p}%"></i><span style="${label}">${fmt(v)}</span></div></div>`;
-  }).join('');
-  $('axis').innerHTML = [4, 5, 6, 7, 8, 9, 10].map((e) => `<span style="left:${(e - lo) / (hi - lo) * 100}%">10<sup>${e}</sup></span>`).join('');
-
-  // log
-  const who = { poster: 'poster', cheat: 'cheat', operator: 'operator', watcher: 'watcher' };
-  const txs = run.log.filter((e) => e.gas);
-  $('logSummary').textContent = `Every transaction in the run (${txs.length})`;
-  $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${e.what}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
-  $('foot').textContent = `Final board read from Overclock.result() matches an independent Life simulation: ${run.matches ? 'yes' : 'no'}.`;
+  paint();
+  addEventListener('oc:lang', paint);
 })();
 </script>

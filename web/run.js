@@ -9,12 +9,16 @@
   const $ = (id) => document.getElementById(id);
   let CFG = null;
   try { CFG = JSON.parse($('run-config').textContent); } catch (e) { /* not inlined */ }
-  if (!CFG) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">This page was built without a network to post to.</p>'; return; }
+  if (!CFG) { $('run').querySelector('.runapp').innerHTML = `<p class="empty">${T('This page was built without a network to post to.')}</p>`; return; }
   const NET = CFG.networks[CFG.default];
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // What this script says in words, by element id: [fn, isHtml]. It is said again if the language changes.
+  const said = new Map();
+  function put(id, fn, html) { said.set(id, [fn, !!html]); const el = $(id), v = fn(); if (html) el.innerHTML = v; else el.textContent = v; }
+  function unput(id) { said.delete(id); $(id).innerHTML = ''; }
   const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', netlist: '0x3fc4be56', info: '0x084d60f1' };
   const JOB_POSTED = '0xd521bb07d01dfe38c9ddc989b6cbe19f6b408f2a298e263da79cd3bbc5278f4d';
   const PATTERNS = { glider: '.O./..O/OOO', lwss: '.O..O/O..../O...O/OOOO.', rpentomino: '.OO/OO./.O.', toad: '.OOO/OOO.', blinker: 'OOO' };
@@ -54,25 +58,25 @@
   const MACHINES = {
     life: {
       id: NET.machines.life, state: () => lifeState($('runPattern').value), beats: () => Number($('runGens').value),
-      what: (b) => `${fmt(b)} generation${b > 1 ? 's' : ''} of Life`,
+      what: (b) => T('{n} generation{s} of Life', { n: fmt(b), s: b > 1 ? 's' : '' }),
       show: (stateHex) => drawBoard(TAP02.unpack(TAP02.hexToBytes(stateHex), 64)),
     },
     cpu: {
       id: NET.machines.cpu, state: () => CFG.cpuState, beats: () => 16 * Number($('runPasses').value),
-      what: (b) => `${fmt(b)} beats of the 4-bit CPU`,
-      show: (stateHex, start) => { const s = TAP02.unpack(TAP02.hexToBytes(stateHex), 205); const a = nib(s, 0) | (nib(s, 1) << 4), b = nib(s, 2) | (nib(s, 3) << 4); return `<div class="fib"><span class="label">RAM ${start ? 'at the start' : 'after the run'}</span><b>a = ${a}, b = ${b}</b><span class="label">${start ? 'the first two Fibonacci numbers' : 'the last two Fibonacci numbers it computed, mod 256'}</span></div>`; },
+      what: (b) => T('{n} beats of the 4-bit CPU', { n: fmt(b) }),
+      show: (stateHex, start) => { const s = TAP02.unpack(TAP02.hexToBytes(stateHex), 205); const a = nib(s, 0) | (nib(s, 1) << 4), b = nib(s, 2) | (nib(s, 3) << 4); return `<div class="fib"><span class="label">${start ? T('RAM at the start') : T('RAM after the run')}</span><b>a = ${a}, b = ${b}</b><span class="label">${start ? T('the first two Fibonacci numbers') : T('the last two Fibonacci numbers it computed, mod 256')}</span></div>`; },
     },
   };
   let machine = 'life';
   function drawBoard(cells) {
-    return `<div class="lifegrid" role="img" aria-label="8 by 8 board">${cells.map((v) => `<i${v ? ' class="on"' : ''}></i>`).join('')}</div>`;
+    return `<div class="lifegrid" role="img" aria-label="${T('8 by 8 board')}">${cells.map((v) => `<i${v ? ' class="on"' : ''}></i>`).join('')}</div>`;
   }
   function preview() {
     const m = MACHINES[machine];
     for (const k of Object.keys(MACHINES)) { $('pick-' + k).setAttribute('aria-pressed', String(k === machine)); $('opts-' + k).hidden = k !== machine; }
-    $('runStart').innerHTML = `<span class="label">Starting state</span>${m.show(m.state(), true)}`;
+    $('runStart').innerHTML = `<span class="label">${T('Starting state')}</span>${m.show(m.state(), true)}`;
     const b = m.beats();
-    $('runSummary').textContent = `${m.what(b)} on circuit #${m.id}. Fee ${$('runFee').value} test OKB plus a little gas.`;
+    $('runSummary').textContent = T('{what} on circuit #{id}. Fee {fee} test OKB plus a little gas.', { what: m.what(b), id: m.id, fee: $('runFee').value });
   }
 
   // ------------------------------------------------------------ wallet
@@ -83,7 +87,7 @@
   const fallbackWallets = () => {
     if (found.size) return;
     if (window.okxwallet) found.set('okx', { info: { name: 'OKX Wallet', icon: '' }, provider: window.okxwallet });
-    else if (window.ethereum) found.set('injected', { info: { name: 'Browser wallet', icon: '' }, provider: window.ethereum });
+    else if (window.ethereum) found.set('injected', { info: { name: T('Browser wallet'), icon: '' }, provider: window.ethereum });
   };
   setTimeout(() => { fallbackWallets(); drawWallet(); }, 400);
   // Shared with the owner lookup (web/floor.js), which reads the wallets found here.
@@ -91,14 +95,14 @@
   function drawWallet() {
     const el = $('runWallet');
     if (account) {
-      el.innerHTML = `<span class="tag ok">${esc(walletName)} connected</span> <code>${short(account)}</code> <span class="label" id="runBal"></span>`;
+      el.innerHTML = `<span class="tag ok">${T('{name} connected', { name: esc(walletName) })}</span> <code>${short(account)}</code> <span class="label" id="runBal"></span>`;
       balance();
       return;
     }
     if (!found.size) {
       const u = location.href;
       const okx = 'https://www.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(u));
-      el.innerHTML = `<p class="muted">No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.</p><div class="row"><a class="btn" href="${okx}">Open in OKX Wallet</a></div>`;
+      el.innerHTML = `<p class="muted">${T('No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.')}</p><div class="row"><a class="btn" href="${okx}">${T('Open in OKX Wallet')}</a></div>`;
       return;
     }
     el.innerHTML = '<div class="row"></div>';
@@ -106,7 +110,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn';
-      b.innerHTML = (d.info.icon ? `<img alt="" src="${esc(d.info.icon)}">` : '') + 'Connect ' + esc(d.info.name);
+      b.innerHTML = (d.info.icon ? `<img alt="" src="${esc(d.info.icon)}">` : '') + T('Connect {name}', { name: esc(d.info.name) });
       b.onclick = () => connect(d);
       el.firstChild.appendChild(b);
     }
@@ -134,48 +138,48 @@
     try {
       const wei = BigInt(await rpc('eth_getBalance', [account, 'latest']));
       const okb = Number(wei) / 1e18;
-      $('runBal').innerHTML = `${okb.toFixed(4)} test OKB` + (okb < 0.001 ? ` · <a href="${NET.faucet}" target="_blank" rel="noopener">get free test OKB</a>` : '');
+      $('runBal').innerHTML = T('{n} test OKB', { n: okb.toFixed(4) }) + (okb < 0.001 ? ` · <a href="${NET.faucet}" target="_blank" rel="noopener">${T('get free test OKB')}</a>` : '');
     } catch (e) { /* balance is a nicety */ }
   }
 
   // ------------------------------------------------------------ post and follow
-  function setStatus(text, bad) { const s = $('runStatus'); s.textContent = text; s.classList.toggle('bad', !!bad); }
+  function setStatus(text, bad) { $('runStatus').classList.toggle('bad', !!bad); put('runStatus', typeof text === 'function' ? text : () => text); }
   const steps = ['posted', 'claimed', 'window', 'finalized', 'checked'];
   function stepTo(k, detail) {
     const i = steps.indexOf(k);
     steps.forEach((s, j) => { const li = $('st-' + s); li.className = j < i ? 'done' : j === i ? 'now' : ''; });
-    if (detail != null) $('sd-' + k).innerHTML = detail;
+    if (detail != null) put('sd-' + k, () => detail, true);
   }
   const txLink = (h, label) => `<a href="${NET.explorer}/tx/${h}" target="_blank" rel="noopener">${label || short(h)}</a>`;
 
   async function post() {
     const m = MACHINES[machine], beats = m.beats(), state = m.state();
     const fee = $('runFee').value.trim();
-    if (!/^\d*\.?\d+$/.test(fee)) return setStatus('The fee is an amount of OKB, like 0.0001.', true);
+    if (!/^\d*\.?\d+$/.test(fee)) return setStatus(() => T('The fee is an amount of OKB, like 0.0001.'), true);
     const value = '0x' + BigInt(Math.round(Number(fee) * 1e18)).toString(16);
     const data = SEL.postJob + '000000000000000000000000' + NET.processor.slice(2).toLowerCase() + word(m.id) + word(192) + word(192 + 32) + word(beats) + word(0) + dyn('0x') + dyn(state);
     $('runPost').disabled = true;
     $('runTrack').hidden = false;
-    ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => { $('sd-' + s).innerHTML = ''; });
-    $('runResult').innerHTML = '';
+    ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => unput('sd-' + s));
+    unput('runResult');
     try {
       await ensureChain();
-      setStatus('Approve the job in your wallet…');
+      setStatus(() => T('Approve the job in your wallet…'));
       stepTo('posted');
       const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from: account, to: NET.overclock, value, data }] });
-      setStatus('Waiting for X Layer to include it…');
+      setStatus(() => T('Waiting for X Layer to include it…'));
       let rc = null;
       for (let i = 0; i < 120 && !rc; i++) { rc = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null); if (!rc) await sleep(1500); }
-      if (!rc) throw new Error('The transaction was sent but not seen yet. Check your wallet for its status.');
-      if (rc.status !== '0x1') throw new Error('The transaction failed on-chain.');
+      if (!rc) throw new Error(T('The transaction was sent but not seen yet. Check your wallet for its status.'));
+      if (rc.status !== '0x1') throw new Error(T('The transaction failed on-chain.'));
       const log = rc.logs.find((l) => l.topics[0] === JOB_POSTED && l.address.toLowerCase() === NET.overclock.toLowerCase());
       const jobId = Number(BigInt(log.topics[1]));
       history.replaceState(null, '', `#run?job=${jobId}`);
       stepTo('claimed');
-      $('sd-posted').innerHTML = `job ${jobId} · ${txLink(hash)}`;
+      put('sd-posted', () => T('job {id} · {tx}', { id: jobId, tx: txLink(hash) }), true);
       await follow(jobId, m, state, beats);
     } catch (e) {
-      setStatus(e.code === 4001 ? 'You declined it in your wallet. Nothing was sent.' : (e.message || String(e)), true);
+      setStatus(e.code === 4001 ? () => T('You declined it in your wallet. Nothing was sent.') : (e.message || String(e)), true);
     } finally {
       $('runPost').disabled = !account;
       balance();
@@ -187,37 +191,38 @@
     fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); // wakes the hosted operator if it is asleep
     const win = num(await call(NET.overclock, SEL.window), 0);
     let j;
-    setStatus('Waiting for an operator to run it and claim the result…');
+    setStatus(() => T('Waiting for an operator to run it and claim the result…'));
     for (;;) {
       j = await readJob(jobId);
       if (j.claimant !== '0x0000000000000000000000000000000000000000') break;
       await sleep(4000);
     }
     stepTo('window');
-    $('sd-claimed').innerHTML = `by <a href="${NET.explorer}/address/${j.claimant}" target="_blank" rel="noopener">${short(j.claimant)}</a>, with a bond`;
+    put('sd-claimed', () => T('by <a href="{href}" target="_blank" rel="noopener">{who}</a>, with a bond', { href: `${NET.explorer}/address/${j.claimant}`, who: short(j.claimant) }), true);
     for (;;) {
       j = await readJob(jobId);
       if (j.finalized) break;
       const left = j.claimedAt + win - Math.floor(Date.now() / 1000);
-      $('sd-window').textContent = j.challenged ? 'a watcher challenged the claim: the dispute is running' : left > 0 ? `anyone can challenge for another ${Math.floor(left / 60)}m ${String(left % 60).padStart(2, '0')}s` : 'window closed, waiting for the finalize transaction';
-      setStatus(j.challenged ? 'A watcher disagreed. The contract is narrowing it down to one gate.' : 'The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.');
+      const challenged = j.challenged;
+      put('sd-window', () => challenged ? T('a watcher challenged the claim: the dispute is running') : left > 0 ? T('anyone can challenge for another {m}m {s}s', { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : T('window closed, waiting for the finalize transaction'));
+      setStatus(() => challenged ? T('A watcher disagreed. The contract is narrowing it down to one gate.') : T('The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.'));
       await sleep(3000);
     }
-    $('sd-window').textContent = 'closed without a valid challenge';
+    put('sd-window', () => T('closed without a valid challenge'));
     stepTo('checked');
-    $('sd-finalized').textContent = 'any contract can now read result(' + jobId + ')';
-    $('runResult').innerHTML = `<span class="label">Final state on-chain</span>${m.show(j.newState)}`;
-    setStatus('Checking the result in this page…');
+    put('sd-finalized', () => T('any contract can now read result({id})', { id: jobId }));
+    put('runResult', () => `<span class="label">${T('Final state on-chain')}</span>${m.show(j.newState)}`, true);
+    setStatus(() => T('Checking the result in this page…'));
     try {
       const c = await loadCircuit(NET.processor, m.id);
       let st = TAP02.unpack(TAP02.hexToBytes(state), c.nState), outs = [];
       for (let b = 0; b < beats; b++) { [st, outs] = TAP02.beat(c, st, []); if (b % 2000 === 1999) await sleep(0); }
       const ok = TAP02.bytesToHex(TAP02.pack(st)) === j.newState.toLowerCase() && TAP02.bytesToHex(TAP02.pack(outs)) === j.outputs.toLowerCase();
-      $('sd-checked').innerHTML = ok ? '<span class="tag ok">matches this page\'s own run, bit for bit</span>' : '<span class="tag bad">differs from this page\'s run</span>';
+      put('sd-checked', () => ok ? `<span class="tag ok">${T('matches this page\'s own run, bit for bit')}</span>` : `<span class="tag bad">${T('differs from this page\'s run')}</span>`, true);
       document.querySelector('#st-checked').className = 'done';
-      setStatus(ok ? 'Done. You ran a job on X Layer without trusting the operator.' : 'The final result differs from the run in this page.', !ok);
+      setStatus(() => ok ? T('Done. You ran a job on X Layer without trusting the operator.') : T('The final result differs from the run in this page.'), !ok);
     } catch (e) {
-      $('sd-checked').textContent = `couldn't check it here: ${e.message || e}`;
+      put('sd-checked', () => T('couldn\'t check it here: {err}', { err: e.message || e }));
       setStatus('');
     }
   }
@@ -245,7 +250,8 @@
   const wake = () => { if (location.hash.startsWith('#run')) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); };
   addEventListener('hashchange', wake);
   wake();
-  $('runNet').textContent = NET.name;
+  put('runNet', () => T(NET.name));
+  addEventListener('oc:lang', () => { for (const [id, [fn, html]] of said) { const v = fn(); if (html) $(id).innerHTML = v; else $(id).textContent = v; } drawWallet(); preview(); });
   $('runContract').href = `${NET.explorer}/address/${NET.overclock}`;
   preview();
 })();
