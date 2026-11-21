@@ -11,6 +11,7 @@
   try { CFG = JSON.parse($('run-config').textContent); } catch (e) { /* not inlined */ }
   if (!CFG) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">This page was built without a network to post to.</p>'; return; }
   const NET = CFG.networks[CFG.default];
+  if (!NET?.overclock) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.</p>'; return; }
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
