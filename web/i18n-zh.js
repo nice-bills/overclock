@@ -7,6 +7,8 @@
 //   reasons, run descriptions), looked up by TD() with the patterns in OC_ZH_RE below.
 window.OC_ZH = {
   // v2 job flow (E5)
+  "Fee to the operator, in OKB": "付给运营者的费用（OKB）",
+  "Finalize now": "立即结算",
   "No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.": "这个网络还没有配置 v2 合约。请把它的地址以 <code>v2Overclock</code> 写入 deployments/1952.json 或 deployments/196.json，然后重新构建。",
   "The operator who claims it puts up a bond of {bond} and loses it if the result is wrong. You put up no bond. {feePct}% of the fee goes to the protocol. Anyone can challenge for {m}m {s}s after the claim.": "认领任务的运营者要押上 {bond} 的保证金，结果错误就会失去它。你不需要押保证金。费用的 {feePct}% 归协议。认领后 {m} 分 {s} 秒内，任何人都可以发起挑战。",
   "{base} OKB plus {pct}% of the fee": "{base} OKB 加上费用的 {pct}%",

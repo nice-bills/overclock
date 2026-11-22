@@ -54,7 +54,9 @@ test('web: run network config is deployment-driven and leaves a v2 address slot'
   const cfg = JSON.parse(m[1]);
   const net = cfg.networks[cfg.default];
   assert.equal(net.chainId, 1952);
-  assert.equal(net.overclock, null);
+  // The testnet address comes from deployments/1952.json once it records a v2 deployment (bondBps), else null.
+  const t = JSON.parse(readFileSync(new URL('../deployments/1952.json', import.meta.url), 'utf8'));
+  assert.equal(net.overclock, t.v2Overclock || (t.bondBps !== undefined ? t.overclock : null));
   assert.equal(cfg.networks.mainnet.chainId, 196);
   assert.equal(cfg.networks.mainnet.overclock, null);
   assert.match(readFileSync(new URL('../deployments/196.json', import.meta.url), 'utf8'), /"overclock"/);
