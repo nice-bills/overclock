@@ -91,5 +91,5 @@ reveal.
 6. **The testnet window is 120 s, and the mainnet deploy default is 600 s.** `security-audit.md` L-2 says to use hours. No doc names the window planned for the v2 mainnet deploy.
 7. **The resolveLeaf number differs between docs:** 911,340 in the README and submission, 910,976 in the audit table. Use one figure everywhere, taken from a fresh `npm run demo`.
 8. **"A lie on a big job always risks more than the job pays"** (README step 6). True only when `bondBps >= 10,000`, which is a deploy argument, and only once per round: see R-3.
-9. **The submission says the demo video is "to be added",** and film shot 10 needs MCP `certify` / `get_certificate`. Check that those tools exist before recording.
+9. **The submission says the demo video is "to be added".** The MCP `certify` and `get_certificate` tools that shot 10 needs do exist (`src/mcp.js`).
 10. **The film's Rules say "Say only what exists",** but shot 11's voiceover says Overclock plants forced errors, and no deployment runs a forced-error runner (see 4).
