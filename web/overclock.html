@@ -68,6 +68,20 @@ nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center;
 .tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
 nav .gh { font-size: 14px; color: var(--muted); text-decoration: none; }
 nav .gh:hover { color: var(--ink); }
+.navr { display: flex; align-items: center; gap: 18px; }
+.lang { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.lang button { font: 500 12px/1 var(--sans); color: var(--muted); border: 0; border-radius: 999px; padding: 6px 10px; }
+.lang button:hover { color: var(--ink); }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* Simplified Chinese: Geist has no CJK glyphs, and tight negative tracking crowds them */
+html[lang="zh-Hans"] { --sans: "Geist", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html[lang="zh-Hans"] :is(h1, h2, h3, .lede, .bar .n, .proof b, .door b, .versus .x, .versus .what p, .spec .v) { letter-spacing: 0; }
+html[lang="zh-Hans"] :is(h1, h2) { line-height: 1.2; }
+html[lang="zh-Hans"] #home h1 { line-height: 1.1; font-size: clamp(36px, 4.6vw, 88px); }
+html[lang="zh-Hans"] #home h2 { line-height: 1.15; }
+html[lang="zh-Hans"] .sec-label, html[lang="zh-Hans"] .sheet-head, html[lang="zh-Hans"] .ticker span, html[lang="zh-Hans"] .eyebrow, html[lang="zh-Hans"] .door span { letter-spacing: .02em; }
+html[lang="zh-Hans"] :is(p, .lede, .pinout .pr p) { line-break: strict; }
+html[lang="zh-Hans"] :is(#home .eyebrow, .sec-label, .sheet-head, .ticker span, .door span) { text-transform: none; } /* keep TapeOut, X Layer as written */
 
 .view { display: grid; gap: 56px; padding-top: 48px; }
 .view[hidden] { display: none; }
@@ -397,6 +411,7 @@ footer a:hover { color: var(--ink); }
 @media (max-width: 640px) {
   nav { height: auto; padding: 12px 0; flex-wrap: wrap; }
   nav .gh { display: none; }
+  .navr { order: 2; }
   .view { padding-top: 32px; gap: 44px; }
   .card { padding: 18px; }
   .rung { grid-template-columns: 2.6em minmax(120px, 1fr); }
@@ -509,7 +524,10 @@ footer a:hover { color: var(--ink); }
       <a href="#try" id="tab-try">Your circuit</a>
       <a href="#run" id="tab-run">Run a job</a>
     </div>
-    <a class="gh" href="https://github.com/nice-bills/overclock">GitHub</a>
+    <div class="navr">
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" lang="zh-Hans" aria-pressed="false">中文</button></div>
+      <a class="gh" href="https://github.com/nice-bills/overclock">GitHub</a>
+    </div>
   </nav>
 
   <main class="view" id="home">
@@ -679,7 +697,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 
     <section>
       <div class="sec-head">
-        <h2>The lie, in generation <span id="lieGen">61</span></h2>
+        <h2 id="lieHead">The lie, in generation 61</h2>
       </div>
       <div class="card">
         <div class="boards">
@@ -702,7 +720,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 
     <section>
       <div class="sec-head">
-        <h2>Narrowing <span id="leafCount">1,817,800</span> steps down to one</h2>
+        <h2 id="leafHead">Narrowing 1,817,800 steps down to one</h2>
         <p>Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.</p>
       </div>
       <div class="card">
@@ -874,6 +892,708 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 </div>
 
 <script>
+// Simplified Chinese for the site: window.OC_ZH maps the English text (the key, exactly as index.html and the scripts
+// write it) to its translation. Used by web/i18n.js; a string with no entry stays English.
+//
+//   {name}        a value the script fills in (the English plural suffix {s} is simply left out in Chinese)
+//   NAND, LATCH, REF, OKB, X Layer, TapeOut, gas, Merkle, MCP: terms of art kept in Latin letters.
+//   Entries from "Overclock · The Floor" on are page titles; the last block is text that arrives as data (contract
+//   reasons, run descriptions), looked up by TD() with the patterns in OC_ZH_RE below.
+window.OC_ZH = {
+  // v2 job flow (E5)
+  "No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.": "这个网络还没有配置 v2 合约。请把它的地址以 <code>v2Overclock</code> 写入 deployments/1952.json 或 deployments/196.json，然后重新构建。",
+  "The operator who claims it puts up a bond of {bond} and loses it if the result is wrong. You put up no bond. {feePct}% of the fee goes to the protocol. Anyone can challenge for {m}m {s}s after the claim.": "认领任务的运营者要押上 {bond} 的保证金，结果错误就会失去它。你不需要押保证金。费用的 {feePct}% 归协议。认领后 {m} 分 {s} 秒内，任何人都可以发起挑战。",
+  "{base} OKB plus {pct}% of the fee": "{base} OKB 加上费用的 {pct}%",
+  "{what} on circuit #{id}. Fee {fee} OKB plus a little gas.": "在电路 #{id} 上{what}。费用 {fee} OKB，外加少量 gas。",
+  "{n} OKB": "{n} OKB",
+  "job {id} · fee {fee} OKB · {tx}": "任务 {id} · 费用 {fee} OKB · {tx}",
+  "Approve the finalize in your wallet…": "请在钱包中批准结算…",
+  "by <a href=\"{href}\" target=\"_blank\" rel=\"noopener\">{who}</a>, with a bond of {bond} OKB": "由 <a href=\"{href}\" target=\"_blank\" rel=\"noopener\">{who}</a> 认领，保证金 {bond} OKB",
+  "A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.": "有监督者提出异议。合约每次把范围缩小为十六分之一（reveal16、pick16），直到只剩一个逻辑门，然后亲自检查这个门。",
+  "any contract can now read result({id}) · the operator got its bond back and {paid} OKB of the {fee} OKB fee": "任何合约现在都可以读取 result({id}) · 运营者拿回了保证金，并获得 {fee} OKB 费用中的 {paid} OKB",
+  " · free test OKB from the faucet · mainnet opens when its v2 contract is deployed": " · 可从水龙头领取免费测试 OKB · 主网将在 v2 合约部署后开放",
+  "Overclock v2 is not deployed on X Layer mainnet yet. <a href=\"#run\">Run a job</a> posts the same flow on the testnet copy with free test OKB.": "Overclock v2 尚未部署到 X Layer 主网。<a href=\"#run\">运行任务</a>会用免费测试 OKB 在测试网副本上走同样的流程。",
+  "Overclock v2 on X Layer: <a href=\"{href}\">{addr}</a>.": "X Layer 上的 Overclock v2：<a href=\"{href}\">{addr}</a>。",
+  "You pay the fee ({fee} OKB below). The operator who claims it puts up a bond of {bond} OKB for that fee ({base} OKB plus {pct}% of the fee) and loses it if the result is wrong. {feePct}% of the fee goes to the protocol. Anyone can challenge for {min} minutes.": "你支付费用（下面是 {fee} OKB）。认领的运营者要为这笔费用押上 {bond} OKB 保证金（{base} OKB 加上费用的 {pct}%），结果错误就会失去它。费用的 {feePct}% 归协议。任何人都可以在 {min} 分钟内发起挑战。",
+  "The Floor": "车间",
+  "Owner lookup": "持有者查询",
+  "Job board": "任务看板",
+  "Replay": "回放",
+  "Your circuit": "你的电路",
+  "Run a job": "运行任务",
+  "Language": "语言",
+  "<i></i>Live on X Layer mainnet · built on TapeOut": "<i></i>已在 X Layer 主网上线 · 基于 TapeOut 构建",
+  "Every machine on X Layer, running.": "X Layer 上的每台机器，都在运行。",
+  "Every design, proven.": "每个设计，都经过证明。",
+  "Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond.": "Overclock 运行一个区块装不下的 TapeOut 机器，把每个结果结算到 X Layer，并在<b>每一种可能的输入</b>上检验设计。只要<b>数百万个逻辑门里错了一个</b>，任何人都能用<b>一笔交易</b>证明，并拿走说谎者的保证金。",
+  "See the Floor <span class=\"arr\">→</span>": "查看车间 <span class=\"arr\">→</span>",
+  "Find your circuits": "找到你的电路",
+  "Watch a cheat get caught": "看作弊者如何被抓住",
+  "Circuit #5, the 8 by 8 Life board taped out on TapeOut, drawn as a chip. A dispute halves the gates until one wrong NAND is left.": "电路 #5，在 TapeOut 上流片的 8×8 生命游戏棋盘，画成一块芯片。一次争议会不断把逻辑门减半，直到只剩一个出错的 NAND。",
+  "TapeOut circuit #5 · <b>tap a gate to cheat</b>": "TapeOut 电路 #5 · <b>点一个逻辑门来作弊</b>",
+  "machines run, of": "台机器已运行，共",
+  "on the Floor": "台在车间",
+  "certificates issued": "已签发的证书",
+  "steps settled on X Layer": "已在 X Layer 上结算的步数",
+  "less gas: a 4-bit CPU, 10,000 beats": "更少 gas：4 位 CPU，10,000 个节拍",
+  "Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized": "任务 2 · 4 位 CPU · <b>10,000 个节拍</b> · 已最终确认",
+  "34.3B gas direct → <b>816K</b> through Overclock": "直接运行 34.3B gas → 通过 Overclock 仅 <b>816K</b>",
+  "AlephTape digit net · 161,080 gates · <b>173× less</b>": "AlephTape 数字识别网络 · 161,080 个逻辑门 · <b>少 173 倍</b>",
+  "Cheat flips one NAND · <b class=\"lie\">challenged</b>": "作弊者翻转一个 NAND · <b class=\"lie\">被挑战</b>",
+  "38 txs of bisection → <b>1 gate</b>": "38 笔二分交易 → <b>1 个逻辑门</b>",
+  "resolveLeaf · 347,509 gas · <b class=\"lie\">liar slashed</b>": "resolveLeaf · 347,509 gas · <b class=\"lie\">说谎者被罚没</b>",
+  "Game of Life · 181,840 steps · <b>honest result final</b>": "生命游戏 · 181,840 步 · <b>诚实结果已最终确认</b>",
+  "No ceremony · no recompiling · <b>any circuit</b>": "无需仪式 · 无需重新编译 · <b>任意电路</b>",
+  "<b>01</b>Measured on X Layer mainnet": "<b>01</b>X Layer 主网实测",
+  "42,003×<small>less gas</small>": "42,003×<small>更少 gas</small>",
+  "A 4-bit CPU taped out on TapeOut ran a Fibonacci program for <b>10,000 beats</b>. Straight through <code>step()</code> that is <b>163 full blocks</b>. Through Overclock it took three transactions.": "一个在 TapeOut 上流片的 4 位 CPU 运行斐波那契程序，共 <b>10,000 个节拍</b>。直接通过 <code>step()</code> 要跑 <b>163 个满区块</b>；通过 Overclock 只用了三笔交易。",
+  "Run it directly<small>TapeOut step(), 163 blocks</small>": "直接运行<small>TapeOut step()，163 个区块</small>",
+  "Overclock<small>post + claim + finalize</small>": "Overclock<small>发布 + 声明 + 最终确认</small>",
+  "<b>02</b>Electrical characteristics": "<b>02</b>电气特性",
+  "The honest cost stays flat. <span class=\"dim\">However big the circuit gets.</span>": "诚实路径的成本保持不变，<span class=\"dim\">无论电路变得多大。</span>",
+  "Run directly, you pay for <b>every gate on every beat</b>. Through Overclock the honest path is <b>one claim and one finalize</b>, the same few hundred thousand gas for a Life board, a CPU or a 161K-gate neural net.": "直接运行，你要为<b>每个节拍上的每个逻辑门</b>付费。通过 Overclock，诚实路径只有<b>一次声明和一次最终确认</b>：无论是生命游戏棋盘、CPU，还是 16.1 万个逻辑门的神经网络，都是同样的几十万 gas。",
+  "Gas per job": "每个任务的 gas",
+  "Measured on X Layer mainnet": "X Layer 主网实测",
+  "Machine": "机器",
+  "Run directly on TapeOut": "在 TapeOut 上直接运行",
+  "Overclock, honest": "Overclock，诚实路径",
+  "Prove one wrong gate": "证明一个出错的逻辑门",
+  "Game of Life board<small>Circuit #5 · 3,712 gates × 40 beats</small>": "生命游戏棋盘<small>电路 #5 · 3,712 个逻辑门 × 40 个节拍</small>",
+  "Direct": "直接运行",
+  "2.1 blocks": "2.1 个区块",
+  "2 txs": "2 笔交易",
+  "Proof": "证明",
+  "1 tx": "1 笔交易",
+  "4-bit CPU<small>Circuit #6 · 1,437 gates × 10,000 beats</small>": "4 位 CPU<small>电路 #6 · 1,437 个逻辑门 × 10,000 个节拍</small>",
+  "163 blocks": "163 个区块",
+  "Digit-recognition net<small>AlephTape's circuit #11 · 161,080 gates</small>": "数字识别网络<small>AlephTape 的电路 #11 · 161,080 个逻辑门</small>",
+  "1.85 blocks": "1.85 个区块",
+  "Honest path: one claim, one finalize. A block holds 210M gas.": "诚实路径：一次声明，一次最终确认。一个区块可容纳 210M gas。",
+  "<b>03</b>Typical application": "<b>03</b>典型应用",
+  "Nobody pays to check a result <span class=\"dim\">unless someone disagrees.</span>": "没人需要为检验结果付费，<span class=\"dim\">除非有人不认同。</span>",
+  "A TapeOut circuit is NAND and LATCH transistors burned into a netlist that lives on-chain and never changes. So any single gate of any circuit, at any size, is a step a contract can re-check.": "TapeOut 电路是烧录成一份网表的 NAND 和 LATCH 晶体管，存放在链上，永不改变。因此任何电路、任何规模下的任意单个逻辑门，都是合约可以重新验证的一步。",
+  "A poster posts a job to the Overclock contract, an operator claims it with a bond, a watcher challenges a wrong claim, and the contract reads one gate from the TapeOut circuit and slashes the liar.": "发布者向 Overclock 合约发布任务，运行者附上保证金声明结果，监督者挑战错误的声明，合约从 TapeOut 电路中读取一个逻辑门并罚没说谎者。",
+  "Poster": "发布者",
+  "app, agent, circuit": "应用、智能体、电路",
+  "Operator": "运行者",
+  "runs it off-chain": "在链下运行",
+  "Watcher": "监督者",
+  "re-runs every claim": "复跑每个声明",
+  "TapeOut circuit": "TapeOut 电路",
+  "netlist on-chain": "网表在链上",
+  "POST job, fee": "发布任务，附费用",
+  "CLAIM result, bond": "声明结果，附保证金",
+  "CHALLENGE": "挑战",
+  "read one gate": "读取一个逻辑门",
+  "RESOLVE: liar loses bond": "裁决：说谎者失去保证金",
+  "POST": "发布",
+  "Name any taped-out circuit, a starting state and a number of beats. Attach a fee.": "指定任意已流片的电路、一个起始状态和节拍数，并附上费用。",
+  "CLAIM": "声明",
+  "An operator runs it off-chain and posts the result with a Merkle root over every wire value, plus a bond.": "运行者在链下运行，并提交结果，附上覆盖每个线值的 Merkle 根和一笔保证金。",
+  "A watcher re-runs it for free. If the roots differ, both sides narrow the trace, sixteen ways a move, until one step is left.": "监督者可以免费复跑一遍。如果两个根不一致，双方就缩小执行轨迹，每一步缩小到十六分之一，直到只剩一步。",
+  "RESOLVE": "裁决",
+  "The contract recomputes that NAND, LATCH or REF wire from the circuit's on-chain netlist. The liar loses the bond.": "合约根据电路的链上网表，重新计算那条 NAND、LATCH 或 REF 线。说谎者失去保证金。",
+  "FINALIZE": "最终确认",
+  "Nobody challenged in the window: the result is final and the operator is paid.": "窗口期内无人挑战：结果即为最终，运行者获得报酬。",
+  "<b>04</b>Try it now": "<b>04</b>现在就试试",
+  "Don't take our word for it. <span class=\"dim\">Everything here is on-chain.</span>": "别只听我们说。<span class=\"dim\">这里的一切都在链上。</span>",
+  "Every machine, one grid": "每台机器，一张网格",
+  "Queued, running, final or certified: every stuck machine and miner shape on X Layer.": "排队中、运行中、已最终确认或已认证：X Layer 上每一台卡住的机器和每一种矿机形状。",
+  "Post one from your wallet": "用你的钱包发布一个",
+  "Life or the 4-bit CPU, settled by a live operator in minutes.": "生命游戏或 4 位 CPU，由在线运行者在几分钟内结算。",
+  "Every job on mainnet": "主网上的每个任务",
+  "Claims, challenges and slashed bonds, read live from the contract.": "声明、挑战和被罚没的保证金，直接从合约实时读取。",
+  "Bring any circuit": "带来任何电路",
+  "Paste a processor and ID. We run it in your browser and price it.": "粘贴处理器地址和电路编号。我们在你的浏览器里运行它，并给出成本。",
+  "Every job, claim and dispute. <span class=\"dim\">Live.</span>": "每个任务、声明和争议，<span class=\"dim\">实时可见。</span>",
+  "The job board reads the Overclock contract straight from X Layer. Nothing in between.": "任务看板直接从 X Layer 读取 Overclock 合约，中间没有任何环节。",
+  "Open the job board <span class=\"arr\">→</span>": "打开任务看板 <span class=\"arr\">→</span>",
+  "Every job on the Overclock contract, read live from X Layer mainnet by this page.": "Overclock 合约上的每个任务，由本页直接从 X Layer 主网实时读取。",
+  "Reading X Layer…": "正在读取 X Layer…",
+  "Contract on OKLink": "在 OKLink 上查看合约",
+  "Refresh": "刷新",
+  "Jobs": "任务",
+  "Loading jobs…": "正在加载任务…",
+  "Disputes": "争议",
+  "Game": "对局",
+  "Job": "任务",
+  "Challenger": "挑战者",
+  "Where": "位置",
+  "Outcome": "结果",
+  "Transactions": "交易",
+  "Activity": "动态",
+  "When": "时间",
+  "Event": "事件",
+  "Detail": "详情",
+  "Tx": "交易",
+  "Post or work a job yourself": "自己发布或处理任务",
+  "Anyone can post a job, run an operator that claims jobs for fees, or run a watcher that challenges wrong claims for bonds. From a checkout of the repository:": "任何人都可以发布任务，可以运行赚取费用的运行者来认领任务，也可以运行监督者来挑战错误的声明并赚取保证金。在代码仓库的本地副本中执行：",
+  "export RPC_URL=https://rpc.xlayer.tech PRIVATE_KEY=0x…\nnode bin/overclock.js post --cpu 0xb00f10bb4b2f32c561bf90e205e543d0a2395971 --id 5 --beats 40 --fee 0.0002\nnode bin/overclock.js operator   # claim open jobs, defend the claims\nnode bin/overclock.js watch      # re-run every claim, challenge wrong ones": "export RPC_URL=https://rpc.xlayer.tech PRIVATE_KEY=0x…\nnode bin/overclock.js post --cpu 0xb00f10bb4b2f32c561bf90e205e543d0a2395971 --id 5 --beats 40 --fee 0.0002\nnode bin/overclock.js operator   # 认领待处理的任务，并为声明辩护\nnode bin/overclock.js watch      # 复跑每个声明，挑战错误的声明",
+  "AI agents get the same actions as MCP tools through the Claude Code plugin in the repository.": "AI 智能体可以通过仓库中的 Claude Code 插件，以 MCP 工具的形式使用同样的操作。",
+  "How a cheat gets caught": "作弊者是如何被抓住的",
+  "A recorded run of Conway's Game of Life built from TapeOut circuits. A cheating operator flips one NAND in one cell and computes everything after it faithfully. One transaction proves it.": "一次用 TapeOut 电路搭建的康威生命游戏的录制运行。作弊的运行者翻转了某个单元里的一个 NAND，之后的一切都照实计算。一笔交易就能证明它。",
+  "Correct run": "正确的运行",
+  "Correct Game of Life board": "正确的生命游戏棋盘",
+  "Cheat's claim": "作弊者的声明",
+  "The cheat's claimed board": "作弊者声称的棋盘",
+  "Play": "播放",
+  "Pause": "暂停",
+  "Generation": "代数",
+  "Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.": "每一行都放大到两次运行出现分歧的那一部分：第一版合约每步取一半（本次主网运行），v2 每步取十六分之一。",
+  "part that disagrees": "出现分歧的部分",
+  "the wrong step": "出错的那一步",
+  "What the chain actually runs": "链上实际运行的内容",
+  "Gas on a local EVM, log scale.": "本地 EVM 上的 gas，对数刻度。",
+  "TapeOut setup": "TapeOut 设置",
+  "Both circuits go through TapeOut's normal flow: a processor from the factory, transistors minted and burned at tapeout, and REFs from the board into the cell rule. When the first job finalized, the board circuit's own ERC-6551 account paid for the next one.": "两个电路都走 TapeOut 的常规流程：由工厂创建处理器，铸造晶体管并在流片时烧录，再用 REF 把棋盘接到单元规则上。第一个任务最终确认后，棋盘电路自己的 ERC-6551 账户支付了下一个任务的费用。",
+  "Step": "步骤",
+  "Every transaction in the run": "运行中的所有交易",
+  "Who": "谁",
+  "Action": "操作",
+  "Overclock your circuit": "用 Overclock 运行你的电路",
+  "Pick any circuit taped out on X Layer mainnet. This page reads its netlist from the chain, runs it right here with the same TAP-02 evaluator our operators use, and shows what running it on-chain costs directly and through Overclock. No wallet needed.": "选择任何在 X Layer 主网上流片的电路。本页从链上读取它的网表，用与我们的运行者相同的 TAP-02 求值器在此处直接运行，并显示它在链上直接运行与通过 Overclock 运行各需多少成本。无需钱包。",
+  "Circuits the chain can't run today": "链上目前跑不动的电路",
+  "Circuit": "电路",
+  "Gates": "逻辑门",
+  "State bits": "状态位",
+  "Directly on-chain": "直接在链上",
+  "Or bring your own": "或者带上你自己的",
+  "Processor": "处理器",
+  "0x… the circuits contract from the TapeOut factory": "0x… 来自 TapeOut 工厂的电路合约",
+  "Circuit ID": "电路编号",
+  "Beats": "节拍数",
+  "Inputs": "输入",
+  "packed hex, bit i is byte i/8, bit i%8; empty for random": "打包的十六进制，第 i 位在第 i/8 字节的第 i%8 位；留空则随机",
+  "Starting state": "起始状态",
+  "empty for all zeros": "留空则全为 0",
+  "Run it here": "在这里运行",
+  "Random inputs": "随机输入",
+  "Run it on-chain, checkable by anyone": "在链上运行，任何人都可验证",
+  "Ask Claude with the Overclock connector (<code>https://overclock-mcp-mainnet.onrender.com/mcp</code>), which sends you to your own wallet to approve:": "通过 Overclock 连接器请 Claude 来做（<code>https://overclock-mcp-mainnet.onrender.com/mcp</code>），它会把你带到自己的钱包里确认：",
+  "Copy": "复制",
+  "Or from a checkout of the repository, with <code>RPC_URL</code> and <code>PRIVATE_KEY</code> set:": "或者在代码仓库的本地副本中，设置好 <code>RPC_URL</code> 和 <code>PRIVATE_KEY</code> 后运行：",
+  "Copy link to this run": "复制本次运行的链接",
+  "Run a job on X Layer": "在 X Layer 上运行任务",
+  "Pick a machine, approve one transaction in your wallet, and watch it happen: an operator runs it off-chain and claims the result with a bond, anyone gets a window to prove it wrong, and the result becomes final on-chain. Then this page checks it, gate by gate.": "选择一台机器，在钱包里确认一笔交易，然后看它发生：运行者在链下运行并附上保证金声明结果，任何人都有一个窗口期可以证明它有误，之后结果在链上成为最终结果。最后，本页会逐个逻辑门地检验它。",
+  "On": "在",
+  "with free test OKB ·": "上，使用免费的测试 OKB ·",
+  "Overclock contract": "Overclock 合约",
+  "· mainnet opens after the redeploy": "· 主网将在重新部署后开放",
+  "1 · Pick a machine": "1 · 选择机器",
+  "Game of Life": "生命游戏",
+  "8×8 board, 3,712 gates a generation": "8×8 棋盘，每代 3,712 个逻辑门",
+  "4-bit CPU": "4 位 CPU",
+  "a Fibonacci program, 1,437 gates a beat": "斐波那契程序，每个节拍 1,437 个逻辑门",
+  "Pattern": "图案",
+  "Glider": "滑翔机",
+  "Spaceship": "太空船",
+  "R-pentomino": "R 五格骨牌",
+  "Toad": "蟾蜍",
+  "Blinker": "闪烁灯",
+  "Generations": "代数",
+  "Passes of the program (16 beats each)": "程序运行遍数（每遍 16 个节拍）",
+  "Fee to the operator, in test OKB": "付给运行者的费用（测试 OKB）",
+  "2 · Connect a wallet and post it": "2 · 连接钱包并发布",
+  "Looking for a wallet…": "正在查找钱包…",
+  "Post the job": "发布任务",
+  "3 · Watch it settle": "3 · 看它结算",
+  "Posted": "已发布",
+  "Run off-chain and claimed": "已在链下运行并提交声明",
+  "Challenge window": "挑战窗口",
+  "Final on-chain": "链上最终确认",
+  "Checked in your browser": "已在你的浏览器中验证",
+  "Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued, running, final or certified. Open a cell for its page.": "每一台区块跑不动的 TapeOut 机器，以及每一个 FabX 矿机。每个电路一个格子，按所处阶段着色：排队中、运行中、已最终确认或已认证。点开格子可查看它的页面。",
+  "All": "全部",
+  "Machines": "机器",
+  "Miners": "矿机",
+  "Paste the address that holds your TapeOut circuits, or connect OKX Wallet. You get every circuit of yours on the Floor, with its runs and certificates.": "粘贴持有你的 TapeOut 电路的地址，或连接 OKX Wallet。你会看到车间里属于你的每个电路，以及它们的运行记录和证书。",
+  "Address": "地址",
+  "Look up": "查询",
+  "Or connect a wallet": "或者连接钱包",
+  "Connecting only reads your address. It sends nothing.": "连接只会读取你的地址，不会发送任何东西。",
+  "Overclock · optimistic execution for TapeOut circuits": "Overclock · TapeOut 电路的乐观执行",
+  "Every machine on X Layer, running. Every design, proven. Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.": "X Layer 上的每台机器，都在运行。每个设计，都经过证明。Overclock 运行链上装不下的 TapeOut 电路，把它们结算到 X Layer，并能用一笔交易证明任何一个出错的逻辑门。",
+  "Overclock: every machine on X Layer, running. Every design, proven.": "Overclock：X Layer 上的每台机器，都在运行。每个设计，都经过证明。",
+  "Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction. See every machine on the Floor.": "Overclock 运行链上装不下的 TapeOut 电路，把它们结算到 X Layer，并能用一笔交易证明任何一个出错的逻辑门。在车间查看每一台机器。",
+  "Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.": "Overclock 运行链上装不下的 TapeOut 电路，把它们结算到 X Layer，并能用一笔交易证明任何一个出错的逻辑门。",
+  "Overclock · The Floor": "Overclock · 车间",
+  "Overclock · Find your circuits": "Overclock · 找到你的电路",
+  "Overclock · Circuit": "Overclock · 电路",
+  "Overclock · Job board": "Overclock · 任务看板",
+  "Overclock · Replay": "Overclock · 回放",
+  "Overclock · Your circuit": "Overclock · 你的电路",
+  "Overclock · Run a job": "Overclock · 运行任务",
+  "Queued": "排队中",
+  "Running": "运行中",
+  "Final": "已最终确认",
+  "Certified": "已认证",
+  "queued": "排队中",
+  "<span class=\"lie\">wrong gate: cell {cx},{cy} NAND {g}</span>": "<span class=\"lie\">出错的逻辑门：单元 {cx},{cy} 的第 {g} 个 NAND</span>",
+  "operator running · beat <b>{n}</b> of {total}": "运行者正在运行 · 第 <b>{n}</b> 个节拍，共 {total} 个",
+  "claim posted with a bond": "已提交声明并附上保证金",
+  "<span class=\"lie\">you corrupted a gate · challenged</span>": "<span class=\"lie\">你破坏了一个逻辑门 · 已被挑战</span>",
+  "<span class=\"lie\">claim challenged</span>": "<span class=\"lie\">声明被挑战</span>",
+  "<b>{n}</b> gates in dispute": "<b>{n}</b> 个逻辑门存在争议",
+  "steps in the trace": "执行轨迹中的步数",
+  "gas to run it directly": "直接运行所需的 gas",
+  "gas when no one cheats": "无人作弊时的 gas",
+  "gas to prove the lie": "证明谎言所需的 gas",
+  "Gen {n}": "第 {n} 代",
+  "rejected; second job running": "已被驳回；第二个任务正在运行",
+  "matches again": "再次一致",
+  "identical so far": "目前一致",
+  "{n} cell{s} wrong": "{n} 个单元出错",
+  "job {n} · posted by the circuit": "任务 {n} · 由电路自己发布",
+  "job {n}": "任务 {n}",
+  "gen {g}, constant": "第 {g} 代，常量",
+  "gen {g}, LATCH read of cell {xy}": "第 {g} 代，读取单元 {xy} 的 LATCH",
+  "gen {g}, LATCH write of cell {xy}": "第 {g} 代，写入单元 {xy} 的 LATCH",
+  "gen {g}, cell {xy} output wire": "第 {g} 代，单元 {xy} 的输出线",
+  "gen {g}, cell {xy} constant": "第 {g} 代，单元 {xy} 的常量",
+  "gen {g}, cell {xy} input {i}": "第 {g} 代，单元 {xy} 的输入 {i}",
+  "gen {g}, cell {xy} NAND {i} of {total}": "第 {g} 代，单元 {xy} 的 NAND {i}/{total}",
+  "gen {g}, steps {a}–{z}": "第 {g} 代，第 {a}–{z} 步",
+  "gens {a}–{z}": "第 {a}–{z} 代",
+  "The lie, in generation {n}": "第 {n} 代中的谎言",
+  "Narrowing {n} steps down to one": "把 {n} 步缩小到一步",
+  "The first Overclock job on X Layer mainnet: {beats} generations of Conway's Game of Life on an {w}×{h} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.": "X Layer 主网上的第一个 Overclock 任务：在 TapeOut 上流片的 {w}×{h} 棋盘上运行 {beats} 代康威生命游戏。作弊的运行者翻转了某个单元里的一个 NAND。一笔交易就证明了这一点。",
+  "Gas on X Layer mainnet. Direct is {src}, estimated; the rest are real transactions. Log scale.": "X Layer 主网上的 gas。直接运行的数字取自 {src}，为估算值；其余均为真实交易。对数刻度。",
+  "X Layer mainnet, chain {chain}, from block {block}, real TapeOut contracts": "X Layer 主网，链 ID {chain}，自区块 {block} 起，真实的 TapeOut 合约",
+  "X Layer mainnet fork, chain {chain}, block {block}, real TapeOut contracts": "X Layer 主网分叉，链 ID {chain}，区块 {block}，真实的 TapeOut 合约",
+  "local EVM with a TapeOut-shaped stand-in (fork run pending)": "本地 EVM，使用仿 TapeOut 的替身合约（分叉运行待完成）",
+  "{where} · processor {p} · cell #{cell} · board #{board} · circuit account {acct}": "{where} · 处理器 {p} · 单元 #{cell} · 棋盘 #{board} · 电路账户 {acct}",
+  "leaf": "叶子",
+  "Wrong step": "出错的一步",
+  "leaf {n}": "第 {n} 个叶子",
+  "Checked on-chain for": "链上验证花费",
+  "{n} gas": "{n} gas",
+  "cheat loses its {bond} bond": "作弊者失去 {bond} 保证金",
+  "Direct, TapeOut step()": "直接运行，TapeOut step()",
+  "Direct evaluation": "直接求值",
+  "{n} generations, every gate": "{n} 代，逐个逻辑门",
+  "Direct, one generation": "直接运行，一代",
+  "{n} gates": "{n} 个逻辑门",
+  "claim + finalize": "声明 + 最终确认",
+  "Overclock, whole dispute": "Overclock，完整争议",
+  "{n} transactions": "{n} 笔交易",
+  "Largest dispute transaction": "最大的争议交易",
+  "the one-step check": "单步验证",
+  "poster": "发布者",
+  "cheat": "作弊者",
+  "operator": "运行者",
+  "watcher": "监督者",
+  "circuit": "电路",
+  "Every transaction in the run ({n})": "运行中的所有交易（{n}）",
+  "Final board read from Overclock.result() matches an independent Life simulation: {yes}.": "从 Overclock.result() 读取的最终棋盘是否与独立的生命游戏模拟一致：{yes}。",
+  "yes": "是",
+  "no": "否",
+  "Blocks {a}–{z} were not scanned for events in this browser; claims and dispute moves in them are found from their timestamps.": "区块 {a}–{z} 没有在本浏览器中扫描事件；其中的声明和争议步骤将根据时间戳查找。",
+  "{s}s": "{s}秒",
+  "{m}m {s}s": "{m}分{s}秒",
+  "{h}h {m}m": "{h}小时{m}分",
+  "{d}d {h}h": "{d}天{h}小时",
+  "{t} ago": "{t}前",
+  "jobs posted": "已发布的任务",
+  "finalized": "已最终确认",
+  "cheats caught": "被抓住的作弊",
+  "{n} forced error{s} caught": "{n} 个强制错误被抓住",
+  "{n} dispute{s} live": "{n} 个争议进行中",
+  "fees paid out": "已支付的费用",
+  "Live on X Layer · job {id} {status} · {steps} steps": "X Layer 实时 · 任务 {id} {status} · {steps} 步",
+  " · {n} cheat{s} caught": " · 已抓住 {n} 次作弊",
+  "in dispute": "争议中",
+  "ready to finalize": "可最终确认",
+  "claimed": "已声明",
+  "Finalizes in": "距最终确认",
+  "open": "待认领",
+  "posted": "已发布",
+  "continues #{id}": "接续 #{id}",
+  "runner committed": "运行者已承诺",
+  "forced claim": "强制声明",
+  "forced error revealed, bond refunded": "强制错误已揭示，保证金已退还",
+  "forced error caught · jackpot {amt}": "强制错误被抓住 · 奖池 {amt}",
+  "challenged · game {id}": "已挑战 · 对局 {id}",
+  "wrong claim": "错误声明",
+  "refunded": "已退款",
+  "cheat caught": "作弊被抓",
+  "claim upheld": "声明成立",
+  "start state": "起始状态",
+  "Claimed final state": "声明的最终状态",
+  "final state": "最终状态",
+  "claimed state": "声明的状态",
+  "Job {id}": "任务 {id}",
+  "#{id} on {addr}": "#{id}，位于 {addr}",
+  "Run": "运行",
+  "{n} beat{s}": "{n} 个节拍",
+  "{n} steps": "{n} 步",
+  "Fee": "费用",
+  "Bond": "保证金",
+  "Continues": "接续",
+  "job {id}": "任务 {id}",
+  "none yet": "暂无",
+  "transactions not found yet": "暂未找到交易",
+  "No jobs posted yet.": "还没有任务被发布。",
+  "claimant to reveal": "等待声明方揭示",
+  "challenger to pick": "等待挑战方选择",
+  "challenger to prove the step": "等待挑战方证明该步",
+  "level {l} · {turn} · {left} left": "第 {l} 层 · {turn} · 剩余 {left}",
+  "settling": "结算中",
+  "{n} moves": "{n} 步操作",
+  "half the loser's bond slashed": "败方一半的保证金被罚没",
+  "forced error caught": "强制错误被抓住",
+  "jackpot {amt}": "奖池 {amt}",
+  "settled": "已结算",
+  "challenge": "挑战",
+  "resolve": "裁决",
+  "pick L{l}": "选择 L{l}",
+  "reveal L{l}": "揭示 L{l}",
+  "No disputes yet. Every claim so far has gone unchallenged or been upheld.": "还没有争议。到目前为止，每个声明要么无人挑战，要么已被确认成立。",
+  "job posted": "任务已发布",
+  "challenged": "已挑战",
+  "revealed": "已揭示",
+  "picked": "已选择",
+  "resolved": "已裁决",
+  "continued": "已接续",
+  "forced error revealed": "强制错误已揭示",
+  "job {id} · circuit #{circuit} · {n} beats": "任务 {id} · 电路 #{circuit} · {n} 个节拍",
+  "job {id} by {who}": "任务 {id}，由 {who} 声明",
+  "job {id} by {who} · game {game}": "任务 {id}，由 {who} 挑战 · 对局 {game}",
+  "game {game} · level {l}": "对局 {game} · 第 {l} 层",
+  " · {n} nodes": " · {n} 个节点",
+  "job {id} · {who} earns {amt}": "任务 {id} · {who} 获得 {amt}",
+  "job {id} · {who} wins · {reason}": "任务 {id} · {who} 获胜 · {reason}",
+  "job {id} continues job {parent}": "任务 {id} 接续任务 {parent}",
+  "dissection": "逐层剖分",
+  "game {game} · {n} moves, down to level {l}": "对局 {game} · {n} 步操作，缩小到第 {l} 层",
+  "block {n}": "区块 {n}",
+  "No events found yet.": "还没有找到事件。",
+  "Bond {amt} + {p} of the fee": "保证金 {amt} + 费用的 {p}",
+  "Bond {amt}": "保证金 {amt}",
+  "{t} challenge window": "挑战窗口 {t}",
+  "{p} protocol fee": "协议费 {p}",
+  "{amt} slashed": "已罚没 {amt}",
+  "forced errors by {who}": "强制错误由 {who} 提交",
+  "Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href=\"{href}\">OKLink</a>.": "一旦有 X Layer 节点响应，任务就会显示在这里。每个任务也都列在 <a href=\"{href}\">OKLink</a> 上。",
+  "Live · block {n} · finding transactions…": "实时 · 区块 {n} · 正在查找交易…",
+  "Live · block {n}": "实时 · 区块 {n}",
+  "X Layer nodes stopped answering. Showing the last data read; retrying.": "X Layer 节点已停止响应。显示的是最近读取的数据；正在重试。",
+  "X Layer nodes are not answering right now. Retrying every 20 seconds.": "X Layer 节点目前没有响应。每 20 秒重试一次。",
+  "Reading circuit #{id} of {addr} from X Layer…": "正在从 X Layer 读取 {addr} 的电路 #{id}…",
+  "{addr} #{id} is not a TapeOut circuit": "{addr} #{id} 不是 TapeOut 电路",
+  "inputs and state are hex, like 0x01ff": "输入和状态是十六进制，例如 0x01ff",
+  "circuits on X Layer mainnet": "X Layer 主网上的电路",
+  "too big to run once in a block": "大到一个区块连一次都跑不完",
+  "machines a block can't run 1,000 beats of": "一个区块跑不完 1,000 个节拍的机器",
+  "holders of those circuits": "这些电路的持有者",
+  "Census of all {n} processors at block {block} (scripts/census.js).": "区块 {block} 时对全部 {n} 个处理器的普查（scripts/census.js）。",
+  "{n} blocks per run": "每次运行 {n} 个区块",
+  "{n} beats per block": "每个区块 {n} 个节拍",
+  "Run it": "运行",
+  "The processor is a 0x address of 40 hex digits.": "处理器是一个 0x 开头、40 位十六进制数字的地址。",
+  "Circuit IDs start at 1.": "电路编号从 1 开始。",
+  "Running {n} beat{s} of {gates} gates in this page…": "正在本页运行 {n} 个节拍，每个节拍 {gates} 个逻辑门…",
+  "Running in this page: beat {n} of {total}…": "正在本页运行：第 {n} 个节拍，共 {total} 个…",
+  "too big for TapeOut to run even as a free call": "规模太大，TapeOut 即使作为免费调用也跑不动",
+  "checking beat 1 against TapeOut's own {fn}() on mainnet…": "正在把第 1 个节拍与主网上 TapeOut 自带的 {fn}() 对照…",
+  "beat 1 matches TapeOut's own {fn}() on mainnet, bit for bit": "第 1 个节拍与主网上 TapeOut 自带的 {fn}() 逐位一致",
+  "beat 1 differs from TapeOut's {fn}(): please open an issue": "第 1 个节拍与 TapeOut 的 {fn}() 不一致：请提交一个 issue",
+  "couldn't check against TapeOut: {err}": "无法与 TapeOut 对照：{err}",
+  "held by <a href=\"{href}\">{addr}</a>": "持有者 <a href=\"{href}\">{addr}</a>",
+  "{a} in, {b} out": "{a} 个输入，{b} 个输出",
+  "REFs {n} other circuit{s}": "用 REF 引用了其他 {n} 个电路",
+  "gates per beat": "每个节拍的逻辑门数",
+  "state bits": "状态位",
+  "beats": "节拍",
+  "beat": "节拍",
+  "to run {n} beats here": "在这里运行 {n} 个节拍",
+  "to run it in this page": "在本页运行",
+  "Directly through TapeOut's <code>{fn}()</code>": "直接通过 TapeOut 的 <code>{fn}()</code>",
+  "fits one transaction": "一笔交易装得下",
+  "{n} blocks: can't be sent": "{n} 个区块：发不出去",
+  "Through Overclock, nobody cheats": "通过 Overclock，无人作弊",
+  "{n}× less, at least": "至少少 {n} 倍",
+  "flat however many beats": "无论多少节拍都不变",
+  "Direct cost: {gates} gates × {n} beat{s} × {per} gas, the lowest per-gate cost we measured on mainnet; a block holds {block}M. Overclock's honest path is a claim and a finalize, and stays the same however many beats run: the three jobs we ran on mainnet cost 182K to 2.24M gas.": "直接运行的成本：{gates} 个逻辑门 × {n} 个节拍 × {per} gas，这是我们在主网上测到的最低单门成本；一个区块可容纳 {block}M。Overclock 的诚实路径只是一次声明加一次最终确认，无论运行多少个节拍都保持不变：我们在主网上运行的三个任务花费 182K 到 2.24M gas。",
+  "Outputs after beat {n}": "第 {n} 个节拍后的输出",
+  "Outputs": "输出",
+  "State after beat {n}": "第 {n} 个节拍后的状态",
+  "This page stops after {n} beats ({m}M gate evaluations). An operator runs all {total} with the same evaluator.": "本页在运行 {n} 个节拍后停止（{m}M 次逻辑门求值）。运行者会用同一个求值器把全部 {total} 个节拍跑完。",
+  "Post an Overclock job for circuit {id} on processor {cpu}, {n} beat{s}, inputs {ins}{state}. Tell me the fee first.": "为处理器 {cpu} 上的电路 {id} 发布一个 Overclock 任务，{n} 个节拍，输入 {ins}{state}。请先告诉我费用。",
+  "Copied": "已复制",
+  "This page was built without a network to post to.": "本页构建时没有可供发布任务的网络。",
+  "{n} generation{s} of Life": "{n} 代生命游戏",
+  "{n} beats of the 4-bit CPU": "4 位 CPU 的 {n} 个节拍",
+  "RAM at the start": "起始时的 RAM",
+  "RAM after the run": "运行后的 RAM",
+  "the first two Fibonacci numbers": "最初的两个斐波那契数",
+  "the last two Fibonacci numbers it computed, mod 256": "它算出的最后两个斐波那契数（模 256）",
+  "8 by 8 board": "8×8 棋盘",
+  "{what} on circuit #{id}. Fee {fee} test OKB plus a little gas.": "在电路 #{id} 上运行 {what}。费用 {fee} 测试 OKB，另加少量 gas。",
+  "Browser wallet": "浏览器钱包",
+  "{name} connected": "{name} 已连接",
+  "No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.": "这个浏览器里没有钱包。手机上请在 OKX Wallet 中打开本页；电脑上请安装 OKX Wallet 或 MetaMask 扩展后重新加载。",
+  "Open in OKX Wallet": "在 OKX Wallet 中打开",
+  "Connect {name}": "连接 {name}",
+  "{n} test OKB": "{n} 测试 OKB",
+  "get free test OKB": "领取免费测试 OKB",
+  "The fee is an amount of OKB, like 0.0001.": "费用应是一个 OKB 数额，例如 0.0001。",
+  "Approve the job in your wallet…": "请在钱包中确认这个任务…",
+  "Waiting for X Layer to include it…": "等待 X Layer 打包这笔交易…",
+  "The transaction was sent but not seen yet. Check your wallet for its status.": "交易已发送，但暂时还没有看到。请在钱包里查看它的状态。",
+  "The transaction failed on-chain.": "这笔交易在链上失败了。",
+  "job {id} · {tx}": "任务 {id} · {tx}",
+  "You declined it in your wallet. Nothing was sent.": "你在钱包里拒绝了，没有发送任何东西。",
+  "Waiting for an operator to run it and claim the result…": "等待运行者运行并提交结果声明…",
+  "by <a href=\"{href}\" target=\"_blank\" rel=\"noopener\">{who}</a>, with a bond": "由 <a href=\"{href}\" target=\"_blank\" rel=\"noopener\">{who}</a> 提交，附有保证金",
+  "a watcher challenged the claim: the dispute is running": "有监督者挑战了这个声明：争议正在进行",
+  "anyone can challenge for another {m}m {s}s": "任何人还可以挑战 {m}分{s}秒",
+  "window closed, waiting for the finalize transaction": "窗口已关闭，等待最终确认交易",
+  "A watcher disagreed. The contract is narrowing it down to one gate.": "有监督者提出了异议。合约正在把范围缩小到一个逻辑门。",
+  "The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.": "声明已公开。如果它是错的，任何人都可以证明其中一个逻辑门有误，并拿走保证金。",
+  "closed without a valid challenge": "已关闭，没有出现有效的挑战",
+  "any contract can now read result({id})": "现在任何合约都可以读取 result({id})",
+  "Final state on-chain": "链上的最终状态",
+  "Checking the result in this page…": "正在本页检验结果…",
+  "matches this page's own run, bit for bit": "与本页自己的运行结果逐位一致",
+  "differs from this page's run": "与本页的运行结果不一致",
+  "Done. You ran a job on X Layer without trusting the operator.": "完成。你在 X Layer 上运行了一个任务，而无需信任运行者。",
+  "The final result differs from the run in this page.": "最终结果与本页的运行结果不一致。",
+  "couldn't check it here: {err}": "无法在这里检验：{err}",
+  "X Layer testnet": "X Layer 测试网",
+  "of {n} machines run": "台机器已运行，共 {n} 台",
+  "queued: nothing has run them yet": "排队中：还没有运行过它们",
+  "{name} · {n} gates · {status}": "{name} · {n} 个逻辑门 · {status}",
+  "{name}, {n} gates, {status}": "{name}，{n} 个逻辑门，{status}",
+  "{n} machines, biggest first": "{n} 台机器，最大的在前",
+  "Miners, by shape": "矿机，按形状分组",
+  "{n} FabX miner circuits in {shapes} shapes. One certificate can cover a whole shape.": "{shapes} 种形状共 {n} 个 FabX 矿机电路。一份证书可以覆盖一整种形状。",
+  "{a} in · {b} out · {c} state bits": "{a} 个输入 · {b} 个输出 · {c} 个状态位",
+  "{n} circuit{s}": "{n} 个电路",
+  " · {n} certified": " · {n} 个已认证",
+  "Circuits from the census of X Layer mainnet at block {block}, plus anything the runner has run since.": "来自区块 {block} 时 X Layer 主网普查的电路，再加上运行器此后运行过的所有电路。",
+  "Runs index updated {when}.": "运行索引更新于 {when}。",
+  "unknown": "未知",
+  "No runs index loaded: every circuit shows as queued.": "未加载运行索引：所有电路都显示为排队中。",
+  "{n} blocks": "{n} 个区块",
+  "{n}% of a block": "一个区块的 {n}%",
+  "Through Overclock, nobody cheats (estimate)": "通过 Overclock，无人作弊（估算）",
+  "{n}× less": "少 {n} 倍",
+  "direct is cheaper here": "这里直接运行更便宜",
+  "Measured: the job's post, claim and finalize. Direct is the measured or estimated cost of {n} beat{s} through TapeOut.": "实测：该任务的发布、声明和最终确认。直接运行的成本是通过 TapeOut 运行 {n} 个节拍的实测或估算成本。",
+  "Measured: the job's post, claim and finalize. Direct is gates × beats × 2,400 gas for {n} beat{s} through TapeOut.": "实测：该任务的发布、声明和最终确认。直接运行的成本按 逻辑门数 × 节拍数 × 2,400 gas 计算，即通过 TapeOut 运行 {n} 个节拍。",
+  "Nothing has run this circuit yet, so this compares {n} beat{s} directly (gates × beats × 2,400 gas) with the honest path of our three mainnet jobs (0.6M to 2.2M gas, whatever the beats).": "还没有运行过这个电路，所以这里把直接运行 {n} 个节拍（逻辑门数 × 节拍数 × 2,400 gas）与我们三个主网任务的诚实路径（0.6M 到 2.2M gas，与节拍数无关）做对比。",
+  "OKB at {gwei} gwei.": "OKB 按 {gwei} gwei 计算。",
+  " · {n} gas": " · {n} gas",
+  "Run it in your browser": "在浏览器中运行",
+  "← The Floor": "← 车间",
+  "Circuit not on the Floor": "车间里没有这个电路",
+  "{addr} #{id} isn't in the census or the runner's index. It may have been taped out after the census, or the link may be wrong.": "{addr} #{id} 不在普查结果或运行器的索引中。它可能是普查之后才流片的，也可能是链接有误。",
+  "That link is not a processor address and circuit ID.": "这个链接不是有效的“处理器地址 + 电路编号”。",
+  "One beat costs {n} blocks of gas: TapeOut can't run it even once in a transaction.": "一个节拍就要消耗 {n} 个区块的 gas：TapeOut 连一次都无法在一笔交易里跑完。",
+  "TapeOut can run {n} beat{s} in a block.": "TapeOut 在一个区块里可以运行 {n} 个节拍。",
+  "{gates} gates, {nIn} input{s1}, {nOut} output{s2}, {nState} bits of state: a machine that takes a step per beat.": "{gates} 个逻辑门，{nIn} 个输入，{nOut} 个输出，{nState} 位状态：每个节拍前进一步的机器。",
+  "{gates} gates, {nIn} input{s1}, {nOut} output{s2}, no state: one evaluation answers it.": "{gates} 个逻辑门，{nIn} 个输入，{nOut} 个输出，没有状态：一次求值就能得出答案。",
+  "A FabX miner design: {n} circuit{s} on X Layer {have} exactly this shape.": "这是 FabX 矿机设计：X Layer 上有 {n} 个电路与它的形状完全相同。",
+  "{n} circuits on X Layer share this shape.": "X Layer 上有 {n} 个电路与它形状相同。",
+  "{name} on X Layer: {status} on Overclock": "X Layer 上的 {name}：在 Overclock 上{status}",
+  "explorer": "区块浏览器",
+  "not in the census": "不在普查中",
+  "Job {id} <span class=\"dim\">on {net}</span>": "任务 {id} <span class=\"dim\">位于 {net}</span>",
+  "chain {id}": "链 {id}",
+  "Steps committed": "已提交的步数",
+  "Fee · bond": "费用 · 保证金",
+  "Contract": "合约",
+  "Not run yet": "尚未运行",
+  "Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.": "还没有运行过这个电路。运行器跑到它时，它的任务、结果和交易会显示在这里。",
+  "Certificate": "证书",
+  "Failed": "未通过",
+  "This design matched its reference on all {n} inputs, settled as an Overclock job.": "这个设计在全部 {n} 个输入上都与参考设计一致，并作为 Overclock 任务完成了结算。",
+  "{m} mismatch{es} in {n} inputs": "{n} 个输入中有 {m} 处不一致",
+  "; first failing input {input}": "；第一个失败的输入是 {input}",
+  ".": "。",
+  "Reference": "参考设计",
+  "Inputs checked": "已检查的输入",
+  "Mismatches": "不一致",
+  "None yet": "暂无",
+  "A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit": "证书表示某个设计在每一种输入上都与其参考设计一致，并作为已最终确认的任务结算在 X Layer 上，任何人都能读取。这个电路还没有签发过证书",
+  "; miner certificates are issued per shape, and this shape has {n} circuit{s}": "；矿机证书按形状签发，这种形状共有 {n} 个电路",
+  "not in the census snapshot": "不在普查快照中",
+  "beats run": "已运行的节拍",
+  "steps settled": "已结算的步数",
+  "What it is": "这是什么",
+  "Owner": "持有者",
+  "Current state": "当前状态",
+  "Direct cost vs Overclock": "直接运行 vs Overclock 的成本",
+  "Share": "分享",
+  "Copy link": "复制链接",
+  "Post on X": "发布到 X",
+  "That is not an address: 0x and 40 hex digits.": "这不是一个地址：应为 0x 加 40 位十六进制数字。",
+  "No circuits on the Floor for {addr}": "车间里没有属于 {addr} 的电路",
+  "The census covers the circuits a block can't run (snapshot at block {block}). If this address taped one out since, paste its processor and ID in <a href=\"#try\">Your circuit</a>.": "普查涵盖的是区块跑不动的电路（快照位于区块 {block}）。如果这个地址在那之后流片了新的电路，请到<a href=\"#try\">你的电路</a>粘贴它的处理器地址和编号。",
+  "circuits on the Floor": "车间里的电路",
+  "runs": "运行次数",
+  "certificates": "证书",
+  "Your circuits": "你的电路",
+  "Status": "状态",
+  "Show the other {n}": "显示其余 {n} 个",
+  "Runs": "运行记录",
+  "Result": "结果",
+  "Gas, Overclock vs direct": "gas：Overclock vs 直接运行",
+  "Certificates": "证书",
+  "No wallet in this browser. Paste an address above, or open this page in OKX Wallet.": "这个浏览器里没有钱包。请在上方粘贴地址，或在 OKX Wallet 中打开本页。",
+  "You declined it in your wallet.": "你在钱包里拒绝了。",
+  "TapeOut's own step()": "TapeOut 自带的 step()",
+  "running every gate": "逐个运行每个逻辑门",
+  "wrong step": "出错的一步",
+  "step was correct": "这一步是正确的",
+  "output does not match trace": "输出与执行轨迹不符",
+  "output matches trace": "输出与执行轨迹相符",
+  "claimant timed out": "声明方超时",
+  "challenger timed out": "挑战方超时",
+  "claim already overturned": "声明已被推翻",
+  "claims a wrong result": "声明了一个错误的结果",
+  "challenges": "发起挑战",
+  "proves the wrong step": "证明了出错的一步",
+  "claims the result": "声明了结果",
+  "finalizes": "最终确认",
+  "deploy Overclock": "部署 Overclock",
+  "fund the circuit account with the job fee": "用任务费用为电路账户充值",
+  "A cheating claim was challenged and proven wrong in one transaction; the honest claim then finalized.": "一个作弊的声明被挑战，并在一笔交易中被证明有误；随后诚实的声明被最终确认。",
+  "post job": "发布任务",
+  "wrong claim (cheat)": "错误声明（作弊）",
+  "prove the wrong step": "证明出错的一步",
+  "honest claim": "诚实声明",
+  "finalize": "最终确认",
+};
+
+// Data text with numbers in it: [pattern, replacement]. The first match wins.
+window.OC_ZH_RE = [
+  [/^posts the job: (\d+) generations, fee ([\d.]+)$/, "发布任务：$1 代，费用 $2"],
+  [/^reveals level (\d+)$/, "揭示第 $1 层"],
+  [/^picks left at level (\d+)$/, "在第 $1 层选择左半"],
+  [/^picks right at level (\d+)$/, "在第 $1 层选择右半"],
+  [/^picks node (\d+) at level (\d+)$/, "在第 $2 层选择节点 $1"],
+  [/^circuit #(\d+)'s own account calls continueJob\((\d+), (\d+) generations\)$/, "电路 #$1 自己的账户调用 continueJob($2, $3 代)"],
+  [/^mint (\d+) NAND$/, "铸造 $1 个 NAND"],
+  [/^mint (\d+) LATCH$/, "铸造 $1 个 LATCH"],
+  [/^tapeout cell rule as circuit #(\d+)$/, "将单元规则流片为电路 #$1"],
+  [/^tapeout (\d+)x(\d+) board as circuit #(\d+) \((\d+) REFs\)$/, "将 $1×$2 棋盘流片为电路 #$3（$4 个 REF）"],
+  [/^createCPU \"(.*)\"$/, "创建 CPU “$1”"],
+  [/^open circuit #(\d+)'s ERC-6551 account$/, "开设电路 #$1 的 ERC-6551 账户"],
+  [/^(\d+) generations of Conway's Game of Life on the (\d+)×(\d+) board$/, "在 $2×$3 棋盘上运行 $1 代康威生命游戏"],
+  [/^One image through the ([\d,]+)-gate digit-recognition net$/, "让一张图片通过 $1 个逻辑门的数字识别网络"],
+  [/^([\d,]+) beats of the 4-bit CPU running Fibonacci$/, "4 位 CPU 运行斐波那契，共 $1 个节拍"],
+];
+</script>
+<script>
+// Language switch: English (the source text) and 简体中文. Loaded before every other script on the page, after
+// web/i18n-zh.js, which holds the dictionary (window.OC_ZH: English text → Chinese text).
+//
+//   T('Running {n} beats', { n })   English template → the current language's, with {name} filled in. Scripts build
+//                                   every dynamic string with it, so a string is translated where it is made.
+//   TD(text)                        the same for text that arrives as data (job descriptions, contract reasons): the
+//                                   dictionary's exact entries, then its patterns (window.OC_ZH_RE); unknown text stays as is.
+//   addEventListener('oc:lang', …)  fires after the language changes; a script re-draws what it drew with T().
+//   OCI.set('zh' | 'en')            what the EN / 中文 buttons in the nav call.
+//
+// Static markup in index.html stays plain English (it is also the no-JavaScript text). apply() walks it and swaps
+// each text node, each run of text with inline markup, and each label attribute that the dictionary knows. It
+// remembers the English it replaced, so switching back restores it exactly; a node a script has rewritten since is
+// left to that script. The choice is kept in localStorage; with no choice yet the browser's language decides.
+(function () {
+  const KEY = 'oc:lang';
+  const DICT = window.OC_ZH || {};
+  const LANGS = ['en', 'zh'];
+  const norm = (s) => s.replace(/\s+/g, ' ').trim();
+  const fill = (s, p) => (p ? s.replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m)) : s);
+
+  let lang = 'en';
+  try { const s = localStorage.getItem(KEY); if (LANGS.includes(s)) lang = s; else throw 0; } catch (e) {
+    const first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    lang = /^zh\b/i.test(first) ? 'zh' : 'en';
+  }
+
+  const T = (en, p) => fill(lang === 'zh' && DICT[en] != null ? DICT[en] : en, p);
+  const RULES = window.OC_ZH_RE || [];
+  const TD = (s) => {
+    if (lang !== 'zh' || typeof s !== 'string') return s;
+    if (DICT[s] != null) return DICT[s];
+    for (const [re, to] of RULES) if (re.test(s)) return s.replace(re, to);
+    return s;
+  };
+
+  // ------------------------------------------------------------ the static page
+  const reg = new WeakMap(); // node → { kind → { orig, applied } }
+  const ATTRS = ['aria-label', 'placeholder', 'title', 'alt'];
+  const SKIP = new Set(['script', 'style', 'noscript', 'textarea']);
+  const UNSAFE = '[id],input,select,textarea,button,canvas,svg,img,iframe,details';
+  const lookup = (key) => (lang === 'zh' && DICT[key] != null ? DICT[key] : null);
+
+  // Swap one value (kind: 'text', 'html' or an attribute name), remembering the English it started as. get/set read
+  // and write it; key says how the dictionary sees it.
+  function swap(node, kind, get, set, key) {
+    const cur = get();
+    const mine = reg.get(node) || reg.set(node, {}).get(node);
+    let e = mine[kind];
+    if (e && e.applied !== cur) e = null; // a script wrote it since: its text is the new original
+    const orig = e ? e.orig : cur;
+    const hit = lookup(key(orig));
+    const want = hit == null ? orig : (key === norm ? lead(orig) + hit + trail(orig) : hit);
+    if (want !== cur) set(want);
+    mine[kind] = { orig, applied: want };
+  }
+  const lead = (s) => s.match(/^\s*/)[0];
+  const trail = (s) => s.match(/\s*$/)[0];
+  const same = (s) => s;
+
+  function isMixed(el) {
+    let text = false, tags = false;
+    for (const n of el.childNodes) { if (n.nodeType === 3 && n.nodeValue.trim()) text = true; else if (n.nodeType === 1) tags = true; }
+    return text && tags && !el.querySelector(UNSAFE);
+  }
+  const html = (el) => [() => el.innerHTML, (v) => { el.innerHTML = v; }];
+  function walk(el) {
+    if (SKIP.has(el.localName)) return;
+    for (const a of ATTRS) if (el.hasAttribute(a)) swap(el, a, () => el.getAttribute(a), (v) => el.setAttribute(a, v), same);
+    if (el.localName === 'pre') { // shell commands stay as they are; only the prose in their comments follows the language
+      swap(el, 'html', ...html(el), same);
+      return;
+    }
+    const was = reg.get(el) && reg.get(el).html;
+    if (was || isMixed(el)) { // a run of text with inline markup is translated as one piece, so the word order can change
+      const cur = el.innerHTML, orig = was && was.applied === cur ? was.orig : cur;
+      if (DICT[norm(orig)] != null) { swap(el, 'html', ...html(el), norm); return; }
+    }
+    for (const n of [...el.childNodes]) {
+      if (n.nodeType === 3) { if (n.nodeValue.trim()) swap(n, 'text', () => n.nodeValue, (v) => { n.nodeValue = v; }, norm); }
+      else if (n.nodeType === 1) walk(n);
+    }
+  }
+  function apply() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+    walk(document.body);
+    for (const m of document.querySelectorAll('meta[name="description"],meta[property^="og:"],meta[name^="twitter:"]')) {
+      if (m.hasAttribute('content') && !/^(https?:|\d+$|website$|summary_large_image$)/.test(m.content)) swap(m, 'content', () => m.getAttribute('content'), (v) => m.setAttribute('content', v), same);
+    }
+    for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+  }
+
+  function set(next) {
+    if (!LANGS.includes(next) || next === lang) return;
+    lang = next;
+    try { localStorage.setItem(KEY, lang); } catch (e) { /* storage blocked: the choice lasts until the page closes */ }
+    apply();
+    dispatchEvent(new CustomEvent('oc:lang', { detail: lang }));
+  }
+
+  window.T = T;
+  window.TD = TD;
+  window.OCI = { t: T, get: () => lang, set, apply };
+  apply();
+  for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => set(b.dataset.lang));
+})();
+</script>
+<script>
 // The views on one page: the landing (no hash), #floor, #owner, #c/<processor>/<id>, #board, #replay, #try and #run.
 (function () {
   const VIEWS = ['floor', 'owner', 'board', 'replay', 'try', 'run'];
@@ -887,10 +1607,11 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       const t = document.getElementById('tab-' + id);
       if (id === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     }
-    document.title = TITLES[view];
+    document.title = T(TITLES[view]);
   };
   addEventListener('hashchange', () => { const v = location.hash.split('?')[0]; show(); if (v !== last) scrollTo(0, 0); last = v; });
   let last = location.hash.split('?')[0];
+  addEventListener('oc:lang', show);
   show();
 })();
 </script>
@@ -1003,11 +1724,11 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   function caption() {
     if (phase === 'found') {
       const cx = Math.floor(target.x / CELL), cy = Math.floor(target.y / CELL), g = (target.y % CELL) * CELL + (target.x % CELL) + 1;
-      setCap(`<span class="lie">wrong gate: cell ${cx},${cy} NAND ${g}</span>`);
-    } else if (phase === 'run' && !picked) setCap(`operator running · beat <b>${Math.min(BEATS, Math.floor((performance.now() - t0) / (RUN / BEATS)) + 1)}</b> of ${BEATS}`);
-    else if (phase === 'claim') setCap('claim posted with a bond');
-    else if (level === 12) setCap(picked ? '<span class="lie">you corrupted a gate · challenged</span>' : '<span class="lie">claim challenged</span>');
-    else setCap(`<b>${fmt(nandsIn(to))}</b> gates in dispute`);
+      setCap(T('<span class="lie">wrong gate: cell {cx},{cy} NAND {g}</span>', { cx, cy, g }));
+    } else if (phase === 'run' && !picked) setCap(T('operator running · beat <b>{n}</b> of {total}', { n: Math.min(BEATS, Math.floor((performance.now() - t0) / (RUN / BEATS)) + 1), total: BEATS }));
+    else if (phase === 'claim') setCap(T('claim posted with a bond'));
+    else if (level === 12) setCap(picked ? T('<span class="lie">you corrupted a gate · challenged</span>') : T('<span class="lie">claim challenged</span>'));
+    else setCap(T('<b>{n}</b> gates in dispute', { n: fmt(nandsIn(to)) }));
   }
   function tick() {
     if (phase === 'run') { phase = 'claim'; caption(); timer = setTimeout(() => { phase = 'challenged'; caption(); timer = setTimeout(tick, 1000); }, 1300); return; }
@@ -1044,6 +1765,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     requestAnimationFrame(loop);
   }
   reset();
+  addEventListener('oc:lang', () => { lastCap = ''; caption(); });
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (still) {
     while (level > 0) { sel = to = halve(sel); level--; }
@@ -2412,12 +3134,13 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     const res = await batch(calls);
     for (const list of res) for (const l of list) addLog(rawLog(l));
   }
-  let gapNote = '';
+  let gapNote = null;
   async function scanTail(latest) {
     let from = store.scanned + 1;
     if (from > latest) return;
     if (latest - from + 1 > TAIL) {
-      gapNote = `Blocks ${from.toLocaleString('en-US')}–${(latest - TAIL).toLocaleString('en-US')} were not scanned for events in this browser; claims and dispute moves in them are found from their timestamps.`;
+      const [a, z] = [from.toLocaleString('en-US'), (latest - TAIL).toLocaleString('en-US')];
+      gapNote = () => T('Blocks {a}–{z} were not scanned for events in this browser; claims and dispute moves in them are found from their timestamps.', { a, z });
       from = latest - TAIL + 1;
     }
     await scan(from, latest);
@@ -2454,12 +3177,12 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   const txLink = (tx, label, cls = '') => `<a class="${cls}" href="${EXPLORER}/tx/${tx}" title="${tx}"><b>${label}</b> <span>${tx.slice(0, 8)}</span></a>`;
   const dur = (s) => {
     s = Math.max(0, Math.round(s));
-    if (s < 60) return `${s}s`;
-    if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
-    if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
-    return `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h`;
+    if (s < 60) return T('{s}s', { s });
+    if (s < 3600) return T('{m}m {s}s', { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') });
+    if (s < 86400) return T('{h}h {m}m', { h: Math.floor(s / 3600), m: Math.floor(s % 3600 / 60) });
+    return T('{d}d {h}h', { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600) });
   };
-  const ago = (t) => (t ? dur(chainNow() - t) + ' ago' : '');
+  const ago = (t) => (t ? T('{t} ago', { t: dur(chainNow() - t) }) : '');
   let headTs = 0, headAt = 0;
   const chainNow = () => headTs + (Date.now() - headAt) / 1000;
   const countdown = (until) => `<span data-until="${until}">${dur(until - chainNow())}</span>`;
@@ -2502,76 +3225,77 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     const live = games.filter((g) => g.level !== 255 && g.deadline !== 0);
 
     $('liveSpecs').innerHTML = [
-      [fmt(jobs.length), 'jobs posted'],
-      [fmt(finals.length), 'finalized'],
-      [fmt(caught.length), ['cheats caught', forcedCaught.size ? `${forcedCaught.size} forced error${forcedCaught.size > 1 ? 's' : ''} caught` : '', live.length ? `${live.length} dispute${live.length > 1 ? 's' : ''} live` : ''].filter(Boolean).join(' · ')],
-      [okb(paid).replace(' OKB', '<small> OKB</small>'), 'fees paid out'],
+      [fmt(jobs.length), T('jobs posted')],
+      [fmt(finals.length), T('finalized')],
+      [fmt(caught.length), [T('cheats caught'), forcedCaught.size ? T('{n} forced error{s} caught', { n: forcedCaught.size, s: forcedCaught.size > 1 ? 's' : '' }) : '', live.length ? T('{n} dispute{s} live', { n: live.length, s: live.length > 1 ? 's' : '' }) : ''].filter(Boolean).join(' · ')],
+      [okb(paid).replace(' OKB', '<small> OKB</small>'), T('fees paid out')],
     ].map(([v, k]) => `<div class="spec"><span class="v">${v}</span><span class="label">${k}</span></div>`).join('');
 
     // the landing's live line: the newest job, read from the chain like everything else here
     const hero = $('heroLive');
     if (hero && jobs.length) {
       const j = jobs[jobs.length - 1];
-      const st = j.finalized ? 'finalized' : j.challenged ? 'in dispute' : j.claimant !== ZERO ? 'claimed' : 'open';
-      hero.innerHTML = `<i></i><span>Live on X Layer · job ${j.jobId} ${st} · ${fmt(j.beats * (j.flat + j.nState))} steps${d.complete ? ` · ${fmt(caught.length)} cheat${caught.length === 1 ? '' : 's'} caught` : ''}</span>`;
+      const st = T(j.finalized ? 'finalized' : j.challenged ? 'in dispute' : j.claimant !== ZERO ? 'claimed' : 'open');
+      hero.innerHTML = `<i></i><span>${T('Live on X Layer · job {id} {status} · {steps} steps', { id: j.jobId, status: st, steps: fmt(j.beats * (j.flat + j.nState)) })}${d.complete ? T(' · {n} cheat{s} caught', { n: fmt(caught.length), s: caught.length === 1 ? '' : 's' }) : ''}</span>`;
       hero.hidden = false;
       if ($('heroTag')) $('heroTag').hidden = true;
     }
     // jobs, newest first
     const jobHtml = [...jobs].reverse().map((j) => {
       let cls, tag, until = '';
-      if (j.finalized) { cls = 's-final'; tag = '<span class="tag ok">finalized</span>'; }
-      else if (j.challenged) { cls = 's-dispute'; tag = '<span class="tag bad">in dispute</span>'; }
+      if (j.finalized) { cls = 's-final'; tag = `<span class="tag ok">${T('finalized')}</span>`; }
+      else if (j.challenged) { cls = 's-dispute'; tag = `<span class="tag bad">${T('in dispute')}</span>`; }
       else if (j.claimant !== ZERO) {
         const end = j.claimedAt + win;
         cls = 's-claimed';
-        tag = end <= chainNow() ? '<span class="tag warn">ready to finalize</span>' : '<span class="tag warn">claimed</span>';
-        until = end > chainNow() ? `<dt>Finalizes in</dt><dd>${countdown(end)}</dd>` : '';
-      } else { cls = 's-open'; tag = '<span class="tag same">open</span>'; }
+        tag = end <= chainNow() ? `<span class="tag warn">${T('ready to finalize')}</span>` : `<span class="tag warn">${T('claimed')}</span>`;
+        until = end > chainNow() ? `<dt>${T('Finalizes in')}</dt><dd>${countdown(end)}</dd>` : '';
+      } else { cls = 's-open'; tag = `<span class="tag same">${T('open')}</span>`; }
       const ev = byJob.get(j.jobId) || [];
       const links = [];
       let pending = null;
+      const claimedB = `<b>${T('claimed')}</b>`;
       for (const e of ev) {
-        if (e.name === 'JobPosted') links.push(txLink(e.tx, 'posted'));
-        else if (e.name === 'Continued') links.push(txLink(e.tx, `continues #${e.parentJobId}`));
-        else if (e.name === 'Claimed') { pending = links.length; links.push(txLink(e.tx, 'claimed')); }
-        else if (e.name === 'ForcedCommitted') links.push(txLink(e.tx, 'runner committed'));
+        if (e.name === 'JobPosted') links.push(txLink(e.tx, T('posted')));
+        else if (e.name === 'Continued') links.push(txLink(e.tx, T('continues #{id}', { id: e.parentJobId })));
+        else if (e.name === 'Claimed') { pending = links.length; links.push(txLink(e.tx, T('claimed'))); }
+        else if (e.name === 'ForcedCommitted') links.push(txLink(e.tx, T('runner committed')));
         else if (e.name === 'ForcedRevealed') {
-          if (pending != null) links[pending] = links[pending].replace('<b>claimed</b>', '<b>forced claim</b>');
-          links.push(txLink(e.tx, 'forced error revealed, bond refunded', 'ok'));
-        } else if (e.name === 'ForcedCaught') links.push(txLink(e.tx, `forced error caught · jackpot ${okb(e.jackpot)}`, 'ok'));
-        else if (e.name === 'Challenged') links.push(txLink(e.tx, `challenged · game ${e.gameId}`, 'lie'));
+          if (pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('forced claim')}</b>`);
+          links.push(txLink(e.tx, T('forced error revealed, bond refunded'), 'ok'));
+        } else if (e.name === 'ForcedCaught') links.push(txLink(e.tx, T('forced error caught · jackpot {amt}', { amt: okb(e.jackpot) }), 'ok'));
+        else if (e.name === 'Challenged') links.push(txLink(e.tx, T('challenged · game {id}', { id: e.gameId }), 'lie'));
         else if (e.name === 'Resolved') {
           if (forcedCaught.has(e.gameId)) { // its ForcedCaught link above is this transaction
-            if (pending != null) links[pending] = links[pending].replace('<b>claimed</b>', '<b>forced claim</b>');
+            if (pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('forced claim')}</b>`);
           } else {
             const won = challengerWon(e) && !stale(e);
-            if (won && pending != null) links[pending] = links[pending].replace('<b>claimed</b>', '<b>wrong claim</b>').replace('class=""', 'class="lie"');
-            links.push(txLink(e.tx, stale(e) ? 'refunded' : won ? 'cheat caught' : 'claim upheld', won ? 'ok' : ''));
+            if (won && pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('wrong claim')}</b>`).replace('class=""', 'class="lie"');
+            links.push(txLink(e.tx, stale(e) ? T('refunded') : won ? T('cheat caught') : T('claim upheld'), won ? 'ok' : ''));
           }
-        } else if (e.name === 'Finalized') links.push(txLink(e.tx, 'finalized', 'ok'));
+        } else if (e.name === 'Finalized') links.push(txLink(e.tx, T('finalized'), 'ok'));
       }
       const square = j.nState > 0 && j.nState <= 4096 && Number.isInteger(Math.sqrt(j.nState));
-      const states = square ? `<div class="states"><figure><canvas data-state="${j.state}" data-n="${j.nState}" aria-label="Starting state"></canvas><figcaption>start state</figcaption></figure>${j.claimant !== ZERO ? `<figure><canvas data-state="${j.newState}" data-n="${j.nState}" aria-label="Claimed final state"></canvas><figcaption>${j.finalized ? 'final state' : 'claimed state'}</figcaption></figure>` : ''}</div>` : '';
+      const states = square ? `<div class="states"><figure><canvas data-state="${j.state}" data-n="${j.nState}" aria-label="${T('Starting state')}"></canvas><figcaption>${T('start state')}</figcaption></figure>${j.claimant !== ZERO ? `<figure><canvas data-state="${j.newState}" data-n="${j.nState}" aria-label="${T('Claimed final state')}"></canvas><figcaption>${j.finalized ? T('final state') : T('claimed state')}</figcaption></figure>` : ''}</div>` : '';
       return `<article class="ticket ${cls}">
-        <div class="top"><h3>Job ${j.jobId}</h3>${tag}</div>
+        <div class="top"><h3>${T('Job {id}', { id: j.jobId })}</h3>${tag}</div>
         <dl class="kv">
-          <dt>Circuit</dt><dd>#${j.id} on ${aLink(j.cpu)}</dd>
-          <dt>Run</dt><dd>${fmt(j.beats)} beat${j.beats === 1 ? '' : 's'} · ${fmt(j.beats * (j.flat + j.nState))} steps</dd>
-          <dt>Fee</dt><dd>${okb(j.fee)}</dd>
-          ${v2 ? `<dt>Bond</dt><dd>${okb(bondOf(j))}</dd>` : ''}
-          ${j.parent ? `<dt>Continues</dt><dd>job ${j.parent - 1}</dd>` : ''}
-          <dt>Operator</dt><dd>${j.claimant !== ZERO ? aLink(j.claimant) : 'none yet'}</dd>
+          <dt>${T('Circuit')}</dt><dd>${T('#{id} on {addr}', { id: j.id, addr: aLink(j.cpu) })}</dd>
+          <dt>${T('Run')}</dt><dd>${T('{n} beat{s}', { n: fmt(j.beats), s: j.beats === 1 ? '' : 's' })} · ${T('{n} steps', { n: fmt(j.beats * (j.flat + j.nState)) })}</dd>
+          <dt>${T('Fee')}</dt><dd>${okb(j.fee)}</dd>
+          ${v2 ? `<dt>${T('Bond')}</dt><dd>${okb(bondOf(j))}</dd>` : ''}
+          ${j.parent ? `<dt>${T('Continues')}</dt><dd>${T('job {id}', { id: j.parent - 1 })}</dd>` : ''}
+          <dt>${T('Operator')}</dt><dd>${j.claimant !== ZERO ? aLink(j.claimant) : T('none yet')}</dd>
           ${until}
         </dl>
         ${states}
-        <div class="txs">${links.join('') || '<span class="empty">transactions not found yet</span>'}</div>
+        <div class="txs">${links.join('') || `<span class="empty">${T('transactions not found yet')}</span>`}</div>
       </article>`;
     });
-    $('jobs').innerHTML = jobHtml.join('') || '<p class="empty">No jobs posted yet.</p>';
+    $('jobs').innerHTML = jobHtml.join('') || `<p class="empty">${T('No jobs posted yet.')}</p>`;
     $('jobs').querySelectorAll('canvas[data-state]').forEach((cv) => drawState(cv, cv.dataset.state, Number(cv.dataset.n)));
 
-    const TURN = ['claimant to reveal', 'challenger to pick', 'challenger to prove the step'];
+    const TURN = [T('claimant to reveal'), T('challenger to pick'), T('challenger to prove the step')];
     $('games').innerHTML = [...games].reverse().map((g) => {
       const ev = byGame.get(g.gameId) || [];
       const res = ev.find((e) => e.name === 'Resolved');
@@ -2579,33 +3303,33 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       const moves = ev.filter((e) => MOVES.has(e.name));
       const fc = forcedCaught.get(g.gameId);
       const open = g.level !== 255 && g.deadline !== 0;
-      const where = open ? `level ${g.level} · ${TURN[g.turn] || 'settling'} · ${countdown(g.deadline)} left` : `${moves.length} moves`;
-      let outcome = 'open';
+      const where = open ? T('level {l} · {turn} · {left} left', { l: g.level, turn: TURN[g.turn] || T('settling'), left: countdown(g.deadline) }) : T('{n} moves', { n: moves.length });
+      let outcome = T('open');
       if (res) {
         const won = challengerWon(res);
         // v2 splits the loser's bond: half to the winner, half to the slashed pool (none of it on a refund or a forced error)
-        const split = v2 && !stale(res) && !fc ? ' <small>half the loser\'s bond slashed</small>' : '';
-        const tagged = fc ? `<span class="tag ok">forced error caught</span> jackpot ${okb(fc.jackpot)}` : stale(res) ? '<span class="tag same">refunded</span>' : won ? '<span class="tag ok">cheat caught</span>' : '<span class="tag warn">claim upheld</span>';
-        outcome = `${tagged} ${esc(res.reason)}${split}`;
+        const split = v2 && !stale(res) && !fc ? ` <small>${T('half the loser\'s bond slashed')}</small>` : '';
+        const tagged = fc ? `<span class="tag ok">${T('forced error caught')}</span> ${T('jackpot {amt}', { amt: okb(fc.jackpot) })}` : stale(res) ? `<span class="tag same">${T('refunded')}</span>` : won ? `<span class="tag ok">${T('cheat caught')}</span>` : `<span class="tag warn">${T('claim upheld')}</span>`;
+        outcome = `${tagged} ${esc(TD(res.reason))}${split}`;
       }
-      else if (!open) outcome = 'settled';
-      const moveLinks = moves.map((e) => txLink(e.tx, `${e.name === 'Picked' ? 'pick' : 'reveal'} L${e.level}`)).join('');
-      const txs = [start ? txLink(start.tx, 'challenge', 'lie') : '', moves.length ? `<details><summary>${moves.length} moves</summary><div class="txs">${moveLinks}</div></details>` : '', res ? txLink(res.tx, 'resolve', 'ok') : ''].join('');
+      else if (!open) outcome = T('settled');
+      const moveLinks = moves.map((e) => txLink(e.tx, T(e.name === 'Picked' ? 'pick L{l}' : 'reveal L{l}', { l: e.level }))).join('');
+      const txs = [start ? txLink(start.tx, T('challenge'), 'lie') : '', moves.length ? `<details><summary>${T('{n} moves', { n: moves.length })}</summary><div class="txs">${moveLinks}</div></details>` : '', res ? txLink(res.tx, T('resolve'), 'ok') : ''].join('');
       return `<tr><td>${g.gameId}</td><td>${g.jobId}</td><td>${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="empty">No disputes yet. Every claim so far has gone unchallenged or been upheld.</td></tr>';
+    }).join('') || `<tr><td colspan="6" class="empty">${T('No disputes yet. Every claim so far has gone unchallenged or been upheld.')}</td></tr>`;
 
-    const LABEL = { JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' };
+    const LABEL = Object.fromEntries(Object.entries({ JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' }).map(([k, v]) => [k, T(v)]));
     const detail = (e) => {
       switch (e.name) {
-        case 'JobPosted': return `job ${e.jobId} · circuit #${e.id} · ${fmt(e.beats)} beats`;
-        case 'Claimed': return `job ${e.jobId} by ${aLink(e.who)}`;
-        case 'Challenged': return `job ${e.jobId} by ${aLink(e.who)} · game ${e.gameId}`;
-        case 'Revealed': case 'Revealed16': case 'Picked': return `game ${e.gameId} · level ${e.level}${e.nodes ? ` · ${e.nodes.length} nodes` : ''}`;
-        case 'ForcedCommitted': case 'ForcedRevealed': return `job ${e.jobId}`;
-        case 'ForcedCaught': return `job ${e.jobId} · ${aLink(e.who)} earns ${okb(e.jackpot)}`;
-        case 'Resolved': return `job ${e.jobId} · ${aLink(e.who)} wins · ${esc(e.reason)}`;
-        case 'Finalized': return `job ${e.jobId}`;
-        case 'Continued': return `job ${e.jobId} continues job ${e.parentJobId}`;
+        case 'JobPosted': return T('job {id} · circuit #{circuit} · {n} beats', { id: e.jobId, circuit: e.id, n: fmt(e.beats) });
+        case 'Claimed': return T('job {id} by {who}', { id: e.jobId, who: aLink(e.who) });
+        case 'Challenged': return T('job {id} by {who} · game {game}', { id: e.jobId, who: aLink(e.who), game: e.gameId });
+        case 'Revealed': case 'Revealed16': case 'Picked': return T('game {game} · level {l}', { game: e.gameId, l: e.level }) + (e.nodes ? T(' · {n} nodes', { n: e.nodes.length }) : '');
+        case 'ForcedCommitted': case 'ForcedRevealed': return T('job {id}', { id: e.jobId });
+        case 'ForcedCaught': return T('job {id} · {who} earns {amt}', { id: e.jobId, who: aLink(e.who), amt: okb(e.jackpot) });
+        case 'Resolved': return T('job {id} · {who} wins · {reason}', { id: e.jobId, who: aLink(e.who), reason: esc(TD(e.reason)) });
+        case 'Finalized': return T('job {id}', { id: e.jobId });
+        case 'Continued': return T('job {id} continues job {parent}', { id: e.jobId, parent: e.parentJobId });
       }
       return '';
     };
@@ -2617,20 +3341,20 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       if (move && prev && prev.moves && prev.gameId === e.gameId) { prev.moves++; prev.last = e; continue; }
       rows.push(move ? { moves: 1, gameId: e.gameId, last: e } : { last: e });
     }
-    $('feedNote').title = gapNote;
+    $('feedNote').title = gapNote ? gapNote() : '';
     $('feed').innerHTML = rows.slice(-8).reverse().map((r) => {
       const e = r.last, t = store.times[e.block];
-      const what = r.moves ? (r.moves === 1 ? LABEL[e.name] : 'dissection') : LABEL[e.name];
-      const info = r.moves && r.moves > 1 ? `game ${e.gameId} · ${r.moves} moves, down to level ${e.level}` : detail(e);
-      return `<tr><td title="${t ? new Date(t * 1000).toISOString() : ''}">${t ? ago(t) : 'block ' + fmt(e.block)}</td><td><a class="ev" href="${EXPLORER}/tx/${e.tx}">${what}</a></td><td>${info}</td><td><a href="${EXPLORER}/tx/${e.tx}" title="${e.tx}">${e.tx.slice(0, 10)}</a></td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="empty">No events found yet.</td></tr>';
+      const what = r.moves ? (r.moves === 1 ? LABEL[e.name] : T('dissection')) : LABEL[e.name];
+      const info = r.moves && r.moves > 1 ? T('game {game} · {n} moves, down to level {l}', { game: e.gameId, n: r.moves, l: e.level }) : detail(e);
+      return `<tr><td title="${t ? new Date(t * 1000).toISOString() : ''}">${t ? ago(t) : T('block {n}', { n: fmt(e.block) })}</td><td><a class="ev" href="${EXPLORER}/tx/${e.tx}">${what}</a></td><td>${info}</td><td><a href="${EXPLORER}/tx/${e.tx}" title="${e.tx}">${e.tx.slice(0, 10)}</a></td></tr>`;
+    }).join('') || `<tr><td colspan="4" class="empty">${T('No events found yet.')}</td></tr>`;
     const pct = (bps) => (bps / 100).toFixed(bps % 100 ? 1 : 0) + '%';
     $('feedNote').textContent = [
-      v2 ? `Bond ${okb(bond)} + ${pct(v2.bondBps)} of the fee` : `Bond ${okb(bond)}`,
-      `${dur(win)} challenge window`,
-      `${pct(feeBps)} protocol fee`,
-      v2 ? `${okb(v2.slashed)} slashed` : '',
-      v2 && v2.runner !== ZERO ? `forced errors by ${short(v2.runner)}` : '',
+      v2 ? T('Bond {amt} + {p} of the fee', { amt: okb(bond), p: pct(v2.bondBps) }) : T('Bond {amt}', { amt: okb(bond) }),
+      T('{t} challenge window', { t: dur(win) }),
+      T('{p} protocol fee', { p: pct(feeBps) }),
+      v2 ? T('{amt} slashed', { amt: okb(v2.slashed) }) : '',
+      v2 && v2.runner !== ZERO ? T('forced errors by {who}', { who: short(v2.runner) }) : '',
     ].filter(Boolean).join(' · ');
   }
 
@@ -2638,11 +3362,15 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     document.querySelectorAll('[data-until]').forEach((el) => { el.textContent = dur(Number(el.dataset.until) - chainNow()); });
   }, 1000);
   const redraw = () => { if (last) render(last); };
+  // The status line is said by a function, so it can be said again in another language.
+  let statusFn = null;
+  const setLive = (dot, fn, title) => { $('liveDot').className = dot; statusFn = fn; $('liveStatus').textContent = fn(); if (title !== undefined) $('liveStatus').title = title; };
+  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // ------------------------------------------------------------ refresh loop
-  let busy = false;
+  let busy = false, jobsDown = false;
   async function refresh() {
     if (busy) return;
     busy = true;
@@ -2665,8 +3393,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       const v2 = isV2 ? { slashed: uint(slashed, 0), bondBps: num(bondBps, 0), runner: runner && runner.length > 2 ? addr(runner, 0) : ZERO } : null;
       const d = { jobs, games, bond: uint(bond, 0), window: num(win, 0), feeBps: num(feeBps, 0), v2 };
       render(d);
-      $('liveDot').className = 'dot on';
-      $('liveStatus').textContent = `Live · block ${fmt(head.n)} · finding transactions…`;
+      setLive('dot on', () => T('Live · block {n} · finding transactions…', { n: fmt(head.n) }));
 
       await scanTail(head.n);
       // claims and live dispute moves the scans missed: look them up by the timestamp the contract keeps
@@ -2682,13 +3409,11 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       save();
       d.complete = true;
       render(d);
-      $('liveDot').className = 'dot on';
-      $('liveStatus').textContent = `Live · block ${fmt(head.n)}`;
+      setLive('dot on', () => T('Live · block {n}', { n: fmt(head.n) }));
     } catch (e) {
-      $('liveDot').className = 'dot err';
-      $('liveStatus').textContent = last ? 'X Layer nodes stopped answering. Showing the last data read; retrying.' : 'X Layer nodes are not answering right now. Retrying every 20 seconds.';
-      $('liveStatus').title = e && e.message ? e.message : String(e);
-      if (!last) $('jobs').innerHTML = '<p class="empty">Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="' + EXPLORER + '/address/' + CONTRACT + '">OKLink</a>.</p>';
+      const wasLast = !!last;
+      setLive('dot err', () => (wasLast ? T('X Layer nodes stopped answering. Showing the last data read; retrying.') : T('X Layer nodes are not answering right now. Retrying every 20 seconds.')), e && e.message ? e.message : String(e));
+      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; }
     } finally {
       busy = false;
       $('liveRefresh').disabled = false;
@@ -2851,13 +3576,13 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   // bond() bondBps() feeBps() window(): what the contract asks of an operator, in plain OKB.
   async function v2Terms() {
     const el = $('tryTerms');
-    if (!V2) { el.innerHTML = 'Overclock v2 is not deployed on X Layer mainnet yet. <a href="#run">Run a job</a> posts the same flow on the testnet copy with free test OKB.'; return; }
-    el.innerHTML = `Overclock v2 on X Layer: <a href="${EXPLORER}/address/${V2}">${short(V2)}</a>.`;
+    if (!V2) { el.innerHTML = T('Overclock v2 is not deployed on X Layer mainnet yet. <a href="#run">Run a job</a> posts the same flow on the testnet copy with free test OKB.'); return; }
+    el.innerHTML = T('Overclock v2 on X Layer: <a href="{href}">{addr}</a>.', { href: `${EXPLORER}/address/${V2}`, addr: short(V2) });
     try {
       const g = async (sel) => BigInt(await call(V2, sel));
       const [bond, bps, fee, win] = await Promise.all([g('0x64c9ec6f'), g('0x761d4a39'), g('0x24a9d853'), g('0x461645bf')]);
       const sample = 200000000000000n; // 0.0002 OKB, the fee in the command below
-      el.innerHTML += ` You pay the fee (${okb(sample)} OKB below). The operator who claims it puts up a bond of ${okb(bond + sample * bps / 10000n)} OKB for that fee (${okb(bond)} OKB plus ${Number(bps) / 100}% of the fee) and loses it if the result is wrong. ${Number(fee) / 100}% of the fee goes to the protocol. Anyone can challenge for ${Math.floor(Number(win) / 60)} minutes.`;
+      el.innerHTML += ' ' + T('You pay the fee ({fee} OKB below). The operator who claims it puts up a bond of {bond} OKB for that fee ({base} OKB plus {pct}% of the fee) and loses it if the result is wrong. {feePct}% of the fee goes to the protocol. Anyone can challenge for {min} minutes.', { fee: okb(sample), bond: okb(bond + sample * bps / 10000n), base: okb(bond), pct: Number(bps) / 100, feePct: Number(fee) / 100, min: Math.floor(Number(win) / 60) });
     } catch (e) { /* the address is enough */ }
   }
 
@@ -2893,9 +3618,9 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const get = async (a, i) => {
       const k = key(a, i);
       if (raw.has(k)) return;
-      onNote(`Reading circuit #${i} of ${short(a)} from X Layer…`);
+      onNote(() => T('Reading circuit #{id} of {addr} from X Layer…', { id: i, addr: short(a) }));
       const [info, nl] = await Promise.all([call(a, SEL.info + word(i)), call(a, SEL.netlist + word(i))]);
-      if (!info || info === '0x') throw new Error(`${short(a)} #${i} is not a TapeOut circuit`);
+      if (!info || info === '0x') throw new Error(T('{addr} #{id} is not a TapeOut circuit', { addr: short(a), id: i }));
       const r = { bytes: TAP02.hexToBytes('0x' + bytesAt(nl, 0)), nIn: Number(BigInt('0x' + slot(info, 0))), nOut: Number(BigInt('0x' + slot(info, 1))), nState: Number(BigInt('0x' + slot(info, 2))), gates: Number(BigInt('0x' + slot(info, 3))) };
       raw.set(k, r);
       for (const e of TAP02.decode(r.bytes, r.nIn)) if (e.op === TAP02.REF) await get(e.cpu, e.id);
@@ -2919,7 +3644,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   // ------------------------------------------------------------ bits
   const bitsFrom = (hex, n) => {
     const h = (hex || '').trim().replace(/^0x/i, '');
-    if (h && !/^[0-9a-f]*$/i.test(h)) throw new Error('inputs and state are hex, like 0x01ff');
+    if (h && !/^[0-9a-f]*$/i.test(h)) throw new Error(T('inputs and state are hex, like 0x01ff'));
     return TAP02.unpack(TAP02.hexToBytes('0x' + (h.length % 2 ? '0' + h : h)), n);
   };
   const hexOf = (bits) => bits.length ? TAP02.bytesToHex(TAP02.pack(bits)) : '0x';
@@ -2928,32 +3653,35 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   // ------------------------------------------------------------ view
   const form = $('tryForm'), out = $('tryOut'), note = $('tryNote');
   let loaded = null; // { cpu, id, ...fetchCircuit }
+  let shown = null; // what show() last drew: drawn again if the language changes
 
   function renderCensus() {
     if (!census) { $('censusSpecs').hidden = true; $('tryList').closest('section').hidden = true; return; }
     const s = census.summary;
     $('censusSpecs').innerHTML = [
-      [fmt(s.circuits), 'circuits on X Layer mainnet'],
-      [fmt(s.tooBigForABlock), 'too big to run once in a block'],
-      [fmt(s.machinesHeldBack), 'machines a block can\'t run 1,000 beats of'],
-      [fmt(s.ownersToReach), 'holders of those circuits'],
+      [fmt(s.circuits), T('circuits on X Layer mainnet')],
+      [fmt(s.tooBigForABlock), T('too big to run once in a block')],
+      [fmt(s.machinesHeldBack), T('machines a block can\'t run 1,000 beats of')],
+      [fmt(s.ownersToReach), T('holders of those circuits')],
     ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
-    $('censusNote').textContent = `Census of all ${fmt(s.processors)} processors at block ${fmt(s.block)} (scripts/census.js).`;
+    $('censusNote').textContent = T('Census of all {n} processors at block {block} (scripts/census.js).', { n: fmt(s.processors), block: fmt(s.block) });
     $('tryList').innerHTML = census.featured.map((c) => {
       const beat = c.gates * GAS_PER_GATE;
-      const reach = beat > BLOCK_GAS ? `<span class="tag bad">${(beat / BLOCK_GAS).toFixed(2)} blocks per run</span>` : `<span class="tag warn">${fmt(Math.floor(BLOCK_GAS / beat))} beats per block</span>`;
-      return `<tr><td><b>${esc(c.processorName || short(c.processor))}</b> <span class="muted">#${c.id}</span></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${reach}</td><td><button type="button" data-cpu="${c.processor}" data-id="${c.id}" data-beats="${c.nState ? 1000 : 1}">Run it</button></td></tr>`;
+      const reach = beat > BLOCK_GAS ? `<span class="tag bad">${T('{n} blocks per run', { n: (beat / BLOCK_GAS).toFixed(2) })}</span>` : `<span class="tag warn">${T('{n} beats per block', { n: fmt(Math.floor(BLOCK_GAS / beat)) })}</span>`;
+      return `<tr><td><b>${esc(c.processorName || short(c.processor))}</b> <span class="muted">#${c.id}</span></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${reach}</td><td><button type="button" data-cpu="${c.processor}" data-id="${c.id}" data-beats="${c.nState ? 1000 : 1}">${T('Run it')}</button></td></tr>`;
     }).join('');
   }
 
-  function setNote(text, bad) { note.textContent = text; note.classList.toggle('bad', !!bad); }
+  // The note under the form: text from a function (or a string), so it can be said again in another language.
+  let noteFn = null, noteBad = false;
+  function setNote(text, bad) { noteFn = typeof text === 'function' ? text : () => text; noteBad = !!bad; note.textContent = noteFn(); note.classList.toggle('bad', noteBad); }
 
   async function run(cpu, id, beats, inputsHex, stateHex) {
     out.hidden = true;
     form.querySelector('button[type=submit]').disabled = true;
     try {
-      if (!/^0x[0-9a-fA-F]{40}$/.test(cpu)) throw new Error('The processor is a 0x address of 40 hex digits.');
-      if (!(id >= 1)) throw new Error('Circuit IDs start at 1.');
+      if (!/^0x[0-9a-fA-F]{40}$/.test(cpu)) throw new Error(T('The processor is a 0x address of 40 hex digits.'));
+      if (!(id >= 1)) throw new Error(T('Circuit IDs start at 1.'));
       if (!loaded || loaded.cpu !== cpu.toLowerCase() || loaded.id !== id) loaded = { cpu: cpu.toLowerCase(), id, ...(await fetchCircuit(cpu, id, setNote)) };
       const { c } = loaded;
       beats = Math.max(1, Math.floor(beats || 1));
@@ -2963,17 +3691,19 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
       let state = bitsFrom(stateHex, c.nState);
       const work = c.nGates * beats;
       const ranBeats = Math.min(beats, Math.max(1, Math.floor(WORK_MAX / Math.max(1, c.nGates))));
-      setNote(`Running ${fmt(ranBeats)} beat${ranBeats > 1 ? 's' : ''} of ${fmt(c.nGates)} gates in this page…`);
+      setNote(() => T('Running {n} beat{s} of {gates} gates in this page…', { n: fmt(ranBeats), s: ranBeats > 1 ? 's' : '', gates: fmt(c.nGates) }));
       const t0 = performance.now();
       let outs = [], first = null;
       const st0 = state;
       for (let b = 0; b < ranBeats;) {
         const until = Math.min(ranBeats, b + Math.max(1, Math.floor(400000 / Math.max(1, c.nGates))));
         for (; b < until; b++) { [state, outs] = TAP02.beat(c, state, ins); if (!first) first = [state, outs]; }
-        if (b < ranBeats) { setNote(`Running in this page: beat ${fmt(b)} of ${fmt(ranBeats)}…`); await new Promise((r) => setTimeout(r)); }
+        if (b < ranBeats) { const at = b; setNote(() => T('Running in this page: beat {n} of {total}…', { n: fmt(at), total: fmt(ranBeats) })); await new Promise((r) => setTimeout(r)); }
       }
       const ms = performance.now() - t0;
-      show({ cpu, id, beats, ranBeats, ms, ins: inputsHex, outs, state, work, stateHex: c.nState ? hexOf(st0) : '' });
+      shown = { cpu, id, beats, ranBeats, ms, ins: inputsHex, outs, state, work, stateHex: c.nState ? hexOf(st0) : '' };
+      checkState = null;
+      show(shown);
       setNote('');
       check(cpu, id, c, st0, ins, first);
       history.replaceState(null, '', `#try?cpu=${cpu}&id=${id}&beats=${beats}`);
@@ -2985,10 +3715,24 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   }
 
   // Run the first beat through TapeOut's own eval()/step() on mainnet and say whether it agrees.
-  async function check(cpu, id, c, st0, ins, [st1, out1]) {
+  let checkState = null; // what the check line says, as [kind, class, detail]: drawn again if the language changes
+  function drawCheck() {
     const el = $('tryCheck');
-    if (c.nGates * GAS_PER_GATE > CHECK_GAS) { el.innerHTML = `<span class="tag same">too big for TapeOut to run even as a free call</span>`; return; }
-    el.innerHTML = `<span class="tag same">checking beat 1 against TapeOut's own ${c.nState ? 'step' : 'eval'}() on mainnet…</span>`;
+    if (!el || !checkState) return;
+    const [kind, cls, fn, err] = checkState;
+    const text = {
+      big: () => T('too big for TapeOut to run even as a free call'),
+      wait: () => T('checking beat 1 against TapeOut\'s own {fn}() on mainnet…', { fn }),
+      ok: () => T('beat 1 matches TapeOut\'s own {fn}() on mainnet, bit for bit', { fn }),
+      diff: () => T('beat 1 differs from TapeOut\'s {fn}(): please open an issue', { fn }),
+      fail: () => T('couldn\'t check against TapeOut: {err}', { err: esc(err) }),
+    }[kind]();
+    el.innerHTML = `<span class="tag ${cls}">${text}</span>`;
+  }
+  async function check(cpu, id, c, st0, ins, [st1, out1]) {
+    const fn = c.nState ? 'step' : 'eval';
+    if (c.nGates * GAS_PER_GATE > CHECK_GAS) { checkState = ['big', 'same', fn]; drawCheck(); return; }
+    checkState = ['wait', 'same', fn]; drawCheck();
     const dyn = (hex) => { const h = hex.slice(2); return word(h.length / 2) + h.padEnd(Math.ceil(h.length / 64) * 64, '0'); };
     try {
       let ok;
@@ -3000,10 +3744,11 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
         const r = await call(cpu, SEL.eval + word(id) + word(64) + dyn(hexOf(ins)));
         ok = bytesAt(r, 0) === hexOf(out1).slice(2);
       }
-      el.innerHTML = ok ? `<span class="tag ok">beat 1 matches TapeOut's own ${c.nState ? 'step' : 'eval'}() on mainnet, bit for bit</span>` : `<span class="tag bad">beat 1 differs from TapeOut's ${c.nState ? 'step' : 'eval'}(): please open an issue</span>`;
+      checkState = [ok ? 'ok' : 'diff', ok ? 'ok' : 'bad', fn];
     } catch (e) {
-      el.innerHTML = `<span class="tag same">couldn't check against TapeOut: ${esc(e.message || e)}</span>`;
+      checkState = ['fail', 'same', fn, e.message || String(e)];
     }
+    drawCheck();
   }
 
   function show(r) {
@@ -3011,28 +3756,29 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const direct = r.work * GAS_PER_GATE;
     const blocks = direct / BLOCK_GAS;
     const fits = blocks <= 1;
-    $('tryTitle').innerHTML = `${esc(name || 'Circuit')} <span class="dim">#${r.id}</span>`;
-    $('tryMeta').innerHTML = `<a href="${EXPLORER}/address/${r.cpu}">${short(r.cpu)}</a>` + (owner ? ` · held by <a href="${EXPLORER}/address/${owner}">${short(owner)}</a>` : '') + ` · ${fmt(c.nIn)} in, ${fmt(c.nOut)} out` + (refs ? ` · REFs ${refs} other circuit${refs > 1 ? 's' : ''}` : '');
+    $('tryTitle').innerHTML = `${esc(name || T('Circuit'))} <span class="dim">#${r.id}</span>`;
+    $('tryMeta').innerHTML = `<a href="${EXPLORER}/address/${r.cpu}">${short(r.cpu)}</a>` + (owner ? ' · ' + T('held by <a href="{href}">{addr}</a>', { href: `${EXPLORER}/address/${owner}`, addr: short(owner) }) : '') + ' · ' + T('{a} in, {b} out', { a: fmt(c.nIn), b: fmt(c.nOut) }) + (refs ? ' · ' + T('REFs {n} other circuit{s}', { n: refs, s: refs > 1 ? 's' : '' }) : '');
     $('trySpecs').innerHTML = [
-      [fmt(gates), 'gates per beat'],
-      [fmt(c.nState), 'state bits'],
-      [fmt(r.beats), r.beats > 1 ? 'beats' : 'beat'],
-      [r.ms < 1000 ? `${Math.max(1, Math.round(r.ms))}<small> ms</small>` : `${(r.ms / 1000).toFixed(1)}<small> s</small>`, r.ranBeats < r.beats ? `to run ${fmt(r.ranBeats)} beats here` : 'to run it in this page'],
+      [fmt(gates), T('gates per beat')],
+      [fmt(c.nState), T('state bits')],
+      [fmt(r.beats), r.beats > 1 ? T('beats') : T('beat')],
+      [r.ms < 1000 ? `${Math.max(1, Math.round(r.ms))}<small> ms</small>` : `${(r.ms / 1000).toFixed(1)}<small> s</small>`, r.ranBeats < r.beats ? T('to run {n} beats here', { n: fmt(r.ranBeats) }) : T('to run it in this page')],
     ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
     const scale = Math.log10(Math.max(direct, HONEST_MAX) * 1.4);
     const bar = (g) => `${Math.max(2, (Math.log10(Math.max(g, 10)) / scale) * 100).toFixed(1)}%`;
     $('tryGas').innerHTML = `
-      <div class="cost"><span>Directly through TapeOut's <code>${c.nState ? 'step' : 'eval'}()</code></span><div class="track"><i class="${fits ? '' : 'over'}" style="width:${bar(direct)}"></i></div><b>${fmt(direct)} gas</b><span class="tag ${fits ? 'ok' : 'bad'}">${fits ? 'fits one transaction' : `${blocks < 10 ? blocks.toFixed(2) : fmt(blocks)} blocks: can't be sent`}</span></div>
-      <div class="cost"><span>Through Overclock, nobody cheats</span><div class="track"><i style="width:${bar(HONEST_MAX)}"></i></div><b>≤ ${fmt(HONEST_MAX)} gas</b><span class="tag ok">${direct > HONEST_MAX ? `${fmt(direct / HONEST_MAX)}× less, at least` : 'flat however many beats'}</span></div>`;
-    $('tryGasNote').textContent = `Direct cost: ${fmt(gates)} gates × ${fmt(r.beats)} beat${r.beats > 1 ? 's' : ''} × ${fmt(GAS_PER_GATE)} gas, the lowest per-gate cost we measured on mainnet; a block holds ${fmt(BLOCK_GAS / 1e6)}M. Overclock's honest path is a claim and a finalize, and stays the same however many beats run: the three jobs we ran on mainnet cost 182K to 2.24M gas.`;
+      <div class="cost"><span>${T('Directly through TapeOut\'s <code>{fn}()</code>', { fn: c.nState ? 'step' : 'eval' })}</span><div class="track"><i class="${fits ? '' : 'over'}" style="width:${bar(direct)}"></i></div><b>${T('{n} gas', { n: fmt(direct) })}</b><span class="tag ${fits ? 'ok' : 'bad'}">${fits ? T('fits one transaction') : T('{n} blocks: can\'t be sent', { n: blocks < 10 ? blocks.toFixed(2) : fmt(blocks) })}</span></div>
+      <div class="cost"><span>${T('Through Overclock, nobody cheats')}</span><div class="track"><i style="width:${bar(HONEST_MAX)}"></i></div><b>≤ ${T('{n} gas', { n: fmt(HONEST_MAX) })}</b><span class="tag ok">${direct > HONEST_MAX ? T('{n}× less, at least', { n: fmt(direct / HONEST_MAX) }) : T('flat however many beats')}</span></div>`;
+    $('tryGasNote').textContent = T('Direct cost: {gates} gates × {n} beat{s} × {per} gas, the lowest per-gate cost we measured on mainnet; a block holds {block}M. Overclock\'s honest path is a claim and a finalize, and stays the same however many beats run: the three jobs we ran on mainnet cost 182K to 2.24M gas.', { gates: fmt(gates), n: fmt(r.beats), s: r.beats > 1 ? 's' : '', per: fmt(GAS_PER_GATE), block: fmt(BLOCK_GAS / 1e6) });
     const outHex = hexOf(r.outs), stHex = hexOf(r.state);
-    $('tryResult').innerHTML = `<div id="tryCheck"></div><div><span class="label">Outputs${r.ranBeats < r.beats ? ` after beat ${fmt(r.ranBeats)}` : ''}</span><code>${outHex}</code></div>` + (c.nState ? `<div><span class="label">State after beat ${fmt(r.ranBeats)}</span><code>${stHex.length > 140 ? stHex.slice(0, 140) + '…' : stHex}</code></div>` : '');
+    $('tryResult').innerHTML = `<div id="tryCheck"></div><div><span class="label">${r.ranBeats < r.beats ? T('Outputs after beat {n}', { n: fmt(r.ranBeats) }) : T('Outputs')}</span><code>${outHex}</code></div>` + (c.nState ? `<div><span class="label">${T('State after beat {n}', { n: fmt(r.ranBeats) })}</span><code>${stHex.length > 140 ? stHex.slice(0, 140) + '…' : stHex}</code></div>` : '');
     $('tryCut').hidden = r.ranBeats === r.beats;
-    $('tryCut').textContent = `This page stops after ${fmt(r.ranBeats)} beats (${fmt(WORK_MAX / 1e6)}M gate evaluations). An operator runs all ${fmt(r.beats)} with the same evaluator.`;
+    $('tryCut').textContent = T('This page stops after {n} beats ({m}M gate evaluations). An operator runs all {total} with the same evaluator.', { n: fmt(r.ranBeats), m: fmt(WORK_MAX / 1e6), total: fmt(r.beats) });
     const stArg = r.stateHex && /[1-9a-f]/i.test(r.stateHex.slice(2)) ? ` state ${r.stateHex}` : '';
-    $('tryPrompt').textContent = `Post an Overclock job for circuit ${r.id} on processor ${r.cpu}, ${fmt(r.beats)} beat${r.beats > 1 ? 's' : ''}, inputs ${r.ins}${stArg}. Tell me the fee first.`;
+    $('tryPrompt').textContent = T('Post an Overclock job for circuit {id} on processor {cpu}, {n} beat{s}, inputs {ins}{state}. Tell me the fee first.', { id: r.id, cpu: r.cpu, n: fmt(r.beats), s: r.beats > 1 ? 's' : '', ins: r.ins, state: stArg });
     v2Terms();
     $('tryCli').textContent = `${V2 ? `OVERCLOCK=${V2} ` : ''}node bin/overclock.js post --cpu ${r.cpu} --id ${r.id} --beats ${r.beats} --inputs ${r.ins}${stArg ? ` --state ${r.stateHex}` : ''} --fee 0.0002`;
+    drawCheck();
     out.hidden = false;
   }
 
@@ -3050,7 +3796,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   });
   for (const id of ['tryCopyPrompt', 'tryCopyLink']) $(id).addEventListener('click', async (e) => {
     const text = id === 'tryCopyLink' ? location.href : $('tryPrompt').textContent;
-    try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = id === 'tryCopyLink' ? 'Copy link to this run' : 'Copy'; }, 1500); } catch (err) { /* clipboard blocked */ }
+    try { await navigator.clipboard.writeText(text); e.target.textContent = T('Copied'); setTimeout(() => { e.target.textContent = id === 'tryCopyLink' ? T('Copy link to this run') : T('Copy'); }, 1500); } catch (err) { /* clipboard blocked */ }
   });
 
   // Open a linked circuit when the view is #try?cpu=…&id=…
@@ -3064,6 +3810,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     if (!loaded || loaded.cpu !== q.get('cpu').toLowerCase()) form.requestSubmit();
   }
   renderCensus();
+  addEventListener('oc:lang', () => { renderCensus(); if (shown) show(shown); note.textContent = noteFn ? noteFn() : ''; });
   addEventListener('hashchange', fromHash);
   fromHash();
 })();
@@ -3083,9 +3830,9 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const $ = (id) => document.getElementById(id);
   let CFG = null;
   try { CFG = JSON.parse($('run-config').textContent); } catch (e) { /* not inlined */ }
-  if (!CFG) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">This page was built without a network to post to.</p>'; return; }
+  if (!CFG) { $('run').querySelector('.runapp').innerHTML = `<p class="empty">${T('This page was built without a network to post to.')}</p>`; return; }
   const NET = CFG.networks[CFG.default];
-  if (!NET?.overclock) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.</p>'; return; }
+  if (!NET?.overclock) { $('run').querySelector('.runapp').innerHTML = '<p class="empty">' + T('No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.') + '</p>'; return; }
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   // Amounts are exact: OKB text <-> wei as BigInt, never through a float.
   const parseOkb = (t) => { const m = /^(\d*)\.?(\d*)$/.exec(t.trim()); if (!m || !(m[1] + m[2]) || m[2].length > 18) return null; return BigInt(m[1] || '0') * 10n ** 18n + BigInt((m[2] + '0'.repeat(18)).slice(0, 18)); };
@@ -3093,6 +3840,10 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // What this script says in words, by element id: [fn, isHtml]. It is said again if the language changes.
+  const said = new Map();
+  function put(id, fn, html) { said.set(id, [fn, !!html]); const el = $(id), v = fn(); if (html) el.innerHTML = v; else el.textContent = v; }
+  function unput(id) { said.delete(id); $(id).innerHTML = ''; }
   // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
   const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', netlist: '0x3fc4be56', info: '0x084d60f1' };
   const JOB_POSTED = '0xd521bb07d01dfe38c9ddc989b6cbe19f6b408f2a298e263da79cd3bbc5278f4d';
@@ -3147,30 +3898,29 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const MACHINES = {
     life: {
       id: NET.machines.life, state: () => lifeState($('runPattern').value), beats: () => Number($('runGens').value),
-      what: (b) => `${fmt(b)} generation${b > 1 ? 's' : ''} of Life`,
+      what: (b) => T('{n} generation{s} of Life', { n: fmt(b), s: b > 1 ? 's' : '' }),
       show: (stateHex) => drawBoard(TAP02.unpack(TAP02.hexToBytes(stateHex), 64)),
     },
     cpu: {
       id: NET.machines.cpu, state: () => CFG.cpuState, beats: () => 16 * Number($('runPasses').value),
-      what: (b) => `${fmt(b)} beats of the 4-bit CPU`,
-      show: (stateHex, start) => { const s = TAP02.unpack(TAP02.hexToBytes(stateHex), 205); const a = nib(s, 0) | (nib(s, 1) << 4), b = nib(s, 2) | (nib(s, 3) << 4); return `<div class="fib"><span class="label">RAM ${start ? 'at the start' : 'after the run'}</span><b>a = ${a}, b = ${b}</b><span class="label">${start ? 'the first two Fibonacci numbers' : 'the last two Fibonacci numbers it computed, mod 256'}</span></div>`; },
+      what: (b) => T('{n} beats of the 4-bit CPU', { n: fmt(b) }),
+      show: (stateHex, start) => { const s = TAP02.unpack(TAP02.hexToBytes(stateHex), 205); const a = nib(s, 0) | (nib(s, 1) << 4), b = nib(s, 2) | (nib(s, 3) << 4); return `<div class="fib"><span class="label">${start ? T('RAM at the start') : T('RAM after the run')}</span><b>a = ${a}, b = ${b}</b><span class="label">${start ? T('the first two Fibonacci numbers') : T('the last two Fibonacci numbers it computed, mod 256')}</span></div>`; },
     },
   };
   let machine = 'life';
   function drawBoard(cells) {
-    return `<div class="lifegrid" role="img" aria-label="8 by 8 board">${cells.map((v) => `<i${v ? ' class="on"' : ''}></i>`).join('')}</div>`;
+    return `<div class="lifegrid" role="img" aria-label="${T('8 by 8 board')}">${cells.map((v) => `<i${v ? ' class="on"' : ''}></i>`).join('')}</div>`;
   }
   function preview() {
     const m = MACHINES[machine];
     for (const k of Object.keys(MACHINES)) { $('pick-' + k).setAttribute('aria-pressed', String(k === machine)); $('opts-' + k).hidden = k !== machine; }
-    $('runStart').innerHTML = `<span class="label">Starting state</span>${m.show(m.state(), true)}`;
+    $('runStart').innerHTML = `<span class="label">${T('Starting state')}</span>${m.show(m.state(), true)}`;
     const b = m.beats();
     const fee = parseOkb($('runFee').value);
-    let terms = '';
-    if (TERMS) {
-      terms = ` The operator who claims it puts up a bond of ${fee === null ? `${okb(TERMS.bond)} OKB plus ${pct(TERMS.bondBps)}% of the fee` : `${okb(bondIf(fee))} OKB`} and loses it if the result is wrong. You put up no bond. ${pct(TERMS.feeBps)}% of the fee goes to the protocol. Anyone can challenge for ${Math.floor(TERMS.window / 60)}m ${String(TERMS.window % 60).padStart(2, '0')}s after the claim.`;
-    }
-    $('runSummary').textContent = `${m.what(b)} on circuit #${m.id}. Fee ${fee === null ? '?' : okb(fee)} OKB plus a little gas.${terms}`;
+    const terms = () => !TERMS ? '' : ' ' + T('The operator who claims it puts up a bond of {bond} and loses it if the result is wrong. You put up no bond. {feePct}% of the fee goes to the protocol. Anyone can challenge for {m}m {s}s after the claim.', {
+      bond: fee === null ? T('{base} OKB plus {pct}% of the fee', { base: okb(TERMS.bond), pct: pct(TERMS.bondBps) }) : `${okb(bondIf(fee))} OKB`,
+      feePct: pct(TERMS.feeBps), m: Math.floor(TERMS.window / 60), s: String(TERMS.window % 60).padStart(2, '0') });
+    put('runSummary', () => T('{what} on circuit #{id}. Fee {fee} OKB plus a little gas.', { what: m.what(b), id: m.id, fee: fee === null ? '?' : okb(fee) }) + terms());
   }
 
   // ------------------------------------------------------------ wallet
@@ -3182,7 +3932,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const fallbackWallets = () => {
     if (found.size) return;
     if (window.okxwallet) found.set('okx', { info: { name: 'OKX Wallet', icon: '' }, provider: window.okxwallet });
-    if (window.ethereum && window.ethereum !== window.okxwallet) found.set('injected', { info: { name: window.ethereum.isMetaMask ? 'MetaMask' : 'Browser wallet', icon: '' }, provider: window.ethereum });
+    if (window.ethereum && window.ethereum !== window.okxwallet) found.set('injected', { info: { name: window.ethereum.isMetaMask ? 'MetaMask' : T('Browser wallet'), icon: '' }, provider: window.ethereum });
   };
   setTimeout(() => { fallbackWallets(); drawWallet(); }, 400);
   // Shared with the owner lookup (web/floor.js), which reads the wallets found here.
@@ -3190,14 +3940,14 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   function drawWallet() {
     const el = $('runWallet');
     if (account) {
-      el.innerHTML = `<span class="tag ok">${esc(walletName)} connected</span> <code>${short(account)}</code> <span class="label" id="runBal"></span>`;
+      el.innerHTML = `<span class="tag ok">${T('{name} connected', { name: esc(walletName) })}</span> <code>${short(account)}</code> <span class="label" id="runBal"></span>`;
       balance();
       return;
     }
     if (!found.size) {
       const u = location.href;
       const okx = 'https://www.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(u));
-      el.innerHTML = `<p class="muted">No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.</p><div class="row"><a class="btn" href="${okx}">Open in OKX Wallet</a></div>`;
+      el.innerHTML = `<p class="muted">${T('No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.')}</p><div class="row"><a class="btn" href="${okx}">${T('Open in OKX Wallet')}</a></div>`;
       return;
     }
     el.innerHTML = '<div class="row"></div>';
@@ -3205,7 +3955,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn';
-      b.innerHTML = (d.info.icon ? `<img alt="" src="${esc(d.info.icon)}">` : '') + 'Connect ' + esc(d.info.name);
+      b.innerHTML = (d.info.icon ? `<img alt="" src="${esc(d.info.icon)}">` : '') + T('Connect {name}', { name: esc(d.info.name) });
       b.onclick = () => connect(d);
       el.firstChild.appendChild(b);
     }
@@ -3233,17 +3983,17 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     try {
       const wei = BigInt(await rpc('eth_getBalance', [account, 'latest']));
       const bal = Number(wei) / 1e18;
-      $('runBal').innerHTML = `${bal.toFixed(4)} OKB` + (bal < 0.001 && NET.faucet ? ` · <a href="${NET.faucet}" target="_blank" rel="noopener">get free test OKB</a>` : '');
+      $('runBal').innerHTML = T('{n} OKB', { n: bal.toFixed(4) }) + (bal < 0.001 && NET.faucet ? ` · <a href="${NET.faucet}" target="_blank" rel="noopener">${T('get free test OKB')}</a>` : '');
     } catch (e) { /* balance is a nicety */ }
   }
 
   // ------------------------------------------------------------ post and follow
-  function setStatus(text, bad) { const s = $('runStatus'); s.textContent = text; s.classList.toggle('bad', !!bad); }
+  function setStatus(text, bad) { $('runStatus').classList.toggle('bad', !!bad); put('runStatus', typeof text === 'function' ? text : () => text); }
   const steps = ['posted', 'claimed', 'window', 'finalized', 'checked'];
   function stepTo(k, detail) {
     const i = steps.indexOf(k);
     steps.forEach((s, j) => { const li = $('st-' + s); li.className = j < i ? 'done' : j === i ? 'now' : ''; });
-    if (detail != null) $('sd-' + k).innerHTML = detail;
+    if (detail != null) put('sd-' + k, () => detail, true);
   }
   const txLink = (h, label) => `<a href="${NET.explorer}/tx/${h}" target="_blank" rel="noopener">${label || short(h)}</a>`;
 
@@ -3252,37 +4002,37 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const tx = { from: account, to: NET.overclock, data };
     if (value) tx.value = value;
     const hash = await wallet.request({ method: 'eth_sendTransaction', params: [tx] });
-    setStatus('Waiting for X Layer to include it…');
+    setStatus(() => T('Waiting for X Layer to include it…'));
     let rc = null;
     for (let i = 0; i < 120 && !rc; i++) { rc = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null); if (!rc) await sleep(1500); }
-    if (!rc) throw new Error('The transaction was sent but not seen yet. Check your wallet for its status.');
-    if (rc.status !== '0x1') throw new Error('The transaction failed on-chain.');
+    if (!rc) throw new Error(T('The transaction was sent but not seen yet. Check your wallet for its status.'));
+    if (rc.status !== '0x1') throw new Error(T('The transaction failed on-chain.'));
     return { hash, rc };
   }
 
   async function post() {
     const m = MACHINES[machine], beats = m.beats(), state = m.state();
     const feeWei = parseOkb($('runFee').value);
-    if (feeWei === null) return setStatus('The fee is an amount of OKB, like 0.0001.', true);
+    if (feeWei === null) return setStatus(() => T('The fee is an amount of OKB, like 0.0001.'), true);
     const value = '0x' + feeWei.toString(16);
     const data = SEL.postJob + '000000000000000000000000' + NET.processor.slice(2).toLowerCase() + word(m.id) + word(192) + word(192 + 32) + word(beats) + word(0) + dyn('0x') + dyn(state);
     $('runPost').disabled = true;
     $('runTrack').hidden = false;
-    ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => { $('sd-' + s).innerHTML = ''; });
-    $('runResult').innerHTML = '';
+    ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => unput('sd-' + s));
+    unput('runResult');
     try {
       await ensureChain();
-      setStatus('Approve the job in your wallet…');
+      setStatus(() => T('Approve the job in your wallet…'));
       stepTo('posted');
       const { hash, rc } = await sendTx({ value, data });
       const log = rc.logs.find((l) => l.topics[0] === JOB_POSTED && l.address.toLowerCase() === NET.overclock.toLowerCase());
       const jobId = Number(BigInt(log.topics[1]));
       history.replaceState(null, '', `#run?job=${jobId}`);
       stepTo('claimed');
-      $('sd-posted').innerHTML = `job ${jobId} · fee ${okb(feeWei)} OKB · ${txLink(hash)}`;
+      put('sd-posted', () => T('job {id} · fee {fee} OKB · {tx}', { id: jobId, fee: okb(feeWei), tx: txLink(hash) }), true);
       await follow(jobId, m, state, beats);
     } catch (e) {
-      setStatus(e.code === 4001 ? 'You declined it in your wallet. Nothing was sent.' : (e.message || String(e)), true);
+      setStatus(e.code === 4001 ? () => T('You declined it in your wallet. Nothing was sent.') : (e.message || String(e)), true);
     } finally {
       $('runPost').disabled = !account;
       balance();
@@ -3296,11 +4046,11 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const btn = $('runFinalize');
     btn.disabled = true;
     try {
-      setStatus('Approve the finalize in your wallet…');
+      setStatus(() => T('Approve the finalize in your wallet…'));
       const { hash } = await sendTx({ data: SEL.finalize + word(followed) });
-      $('sd-finalized').innerHTML = txLink(hash, 'finalize ' + short(hash));
+      put('sd-finalized', () => txLink(hash, T('finalize') + ' ' + short(hash)), true);
     } catch (e) {
-      setStatus(e.code === 4001 ? 'You declined it in your wallet. Nothing was sent.' : (e.message || String(e)), true);
+      setStatus(e.code === 4001 ? () => T('You declined it in your wallet. Nothing was sent.') : (e.message || String(e)), true);
       btn.disabled = false;
     }
   }
@@ -3310,7 +4060,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     if (NET.operatorUrl) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); // wakes the hosted operator if it is asleep
     const win = num(await call(NET.overclock, SEL.window), 0);
     let j;
-    setStatus('Waiting for an operator to run it and claim the result…');
+    setStatus(() => T('Waiting for an operator to run it and claim the result…'));
     for (;;) {
       j = await readJob(jobId);
       if (j.claimant !== '0x0000000000000000000000000000000000000000') break;
@@ -3318,34 +4068,34 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     }
     stepTo('window');
     const bond = BigInt(await call(NET.overclock, SEL.bondFor + word(jobId)));
-    $('sd-claimed').innerHTML = `by <a href="${NET.explorer}/address/${j.claimant}" target="_blank" rel="noopener">${short(j.claimant)}</a>, with a bond of ${okb(bond)} OKB`;
+    put('sd-claimed', () => T('by <a href="{href}" target="_blank" rel="noopener">{who}</a>, with a bond of {bond} OKB', { href: `${NET.explorer}/address/${j.claimant}`, who: short(j.claimant), bond: okb(bond) }), true);
     for (;;) {
       j = await readJob(jobId);
       if (j.finalized) break;
       const left = j.claimedAt + win - await chainNow();
-      const ready = !j.challenged && left <= 0;
-      $('sd-window').textContent = j.challenged ? 'a watcher challenged the claim: the dispute is running' : left > 0 ? `anyone can challenge for another ${Math.floor(left / 60)}m ${String(left % 60).padStart(2, '0')}s` : 'window closed, waiting for the finalize transaction';
+      const challenged = j.challenged, ready = !challenged && left <= 0;
+      put('sd-window', () => challenged ? T('a watcher challenged the claim: the dispute is running') : left > 0 ? T('anyone can challenge for another {m}m {s}s', { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : T('window closed, waiting for the finalize transaction'));
       $('runFinalize').hidden = !ready;
-      setStatus(j.challenged ? 'A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.' : 'The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.');
+      setStatus(() => challenged ? T('A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.') : T('The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.'));
       await sleep(3000);
     }
     $('runFinalize').hidden = true;
-    $('sd-window').textContent = 'closed without a valid challenge';
+    put('sd-window', () => T('closed without a valid challenge'));
     stepTo('checked');
     const cut = j.fee * (TERMS ? TERMS.feeBps : 0n) / 10000n;
-    $('sd-finalized').textContent = `any contract can now read result(${jobId}) · the operator got its bond back and ${okb(j.fee - cut)} OKB of the ${okb(j.fee)} OKB fee`;
-    $('runResult').innerHTML = `<span class="label">Final state on-chain</span>${m.show(j.newState)}`;
-    setStatus('Checking the result in this page…');
+    put('sd-finalized', () => T('any contract can now read result({id}) · the operator got its bond back and {paid} OKB of the {fee} OKB fee', { id: jobId, paid: okb(j.fee - cut), fee: okb(j.fee) }));
+    put('runResult', () => `<span class="label">${T('Final state on-chain')}</span>${m.show(j.newState)}`, true);
+    setStatus(() => T('Checking the result in this page…'));
     try {
       const c = await loadCircuit(NET.processor, m.id);
       let st = TAP02.unpack(TAP02.hexToBytes(state), c.nState), outs = [];
       for (let b = 0; b < beats; b++) { [st, outs] = TAP02.beat(c, st, []); if (b % 2000 === 1999) await sleep(0); }
       const ok = TAP02.bytesToHex(TAP02.pack(st)) === j.newState.toLowerCase() && TAP02.bytesToHex(TAP02.pack(outs)) === j.outputs.toLowerCase();
-      $('sd-checked').innerHTML = ok ? '<span class="tag ok">matches this page\'s own run, bit for bit</span>' : '<span class="tag bad">differs from this page\'s run</span>';
+      put('sd-checked', () => ok ? `<span class="tag ok">${T('matches this page\'s own run, bit for bit')}</span>` : `<span class="tag bad">${T('differs from this page\'s run')}</span>`, true);
       document.querySelector('#st-checked').className = 'done';
-      setStatus(ok ? 'Done. You ran a job on X Layer without trusting the operator.' : 'The final result differs from the run in this page.', !ok);
+      setStatus(() => ok ? T('Done. You ran a job on X Layer without trusting the operator.') : T('The final result differs from the run in this page.'), !ok);
     } catch (e) {
-      $('sd-checked').textContent = `couldn't check it here: ${e.message || e}`;
+      put('sd-checked', () => T('couldn\'t check it here: {err}', { err: e.message || e }));
       setStatus('');
     }
   }
@@ -3374,8 +4124,9 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const wake = () => { if (NET.operatorUrl && location.hash.startsWith('#run')) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); };
   addEventListener('hashchange', wake);
   wake();
-  $('runNet').textContent = NET.name;
-  $('runNote').textContent = NET.chainId === 196 ? '' : ' · free test OKB from the faucet · mainnet opens when its v2 contract is deployed';
+  put('runNet', () => T(NET.name));
+  put('runNote', () => NET.chainId === 196 ? '' : T(' · free test OKB from the faucet · mainnet opens when its v2 contract is deployed'));
+  addEventListener('oc:lang', () => { for (const [id, [fn, html]] of said) { const v = fn(); if (html) $(id).innerHTML = v; else $(id).textContent = v; } drawWallet(); preview(); });
   loadTerms();
   $('runContract').href = `${NET.explorer}/address/${NET.overclock}`;
   preview();
@@ -3658,9 +4409,11 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     return rs.length ? 'running' : 'queued';
   }
   const explorer = (chainId) => (runsDoc && runsDoc.networks && runsDoc.networks[chainId] && runsDoc.networks[chainId].explorer) || (Number(chainId) === 1952 ? `${EXPLORER}-testnet` : EXPLORER);
-  const tag = (s) => `<span class="tag ${STATUS[s][0]}">${STATUS[s][1]}</span>`;
+  const sname = (s) => T(STATUS[s][1]); // 'Queued' in the current language
+  const tag = (s) => `<span class="tag ${STATUS[s][0]}">${sname(s)}</span>`;
   const circuitHref = (c) => `#c/${c.cpu}/${c.id}`;
   const label = (c) => `${c.name || short(c.cpu)} #${c.id}`;
+  const sp = () => (OCI.get() === 'zh' ? '' : ' '); // what joins two sentences
 
   // ------------------------------------------------------------ landing counters and the Floor
   let filter = 'all';
@@ -3673,10 +4426,10 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     set('cSteps', stats.valid ? big(stats.steps) : '—');
     const q = [...circuits.values()].reduce((n, c) => n + (statusOf(c) === 'queued'), 0);
     $('floorSpecs').innerHTML = [
-      [stats.valid ? fmt(stats.run) : '—', `of ${fmt(total)} machines run`],
-      [stats.valid ? fmt(stats.certs) : '—', 'certificates issued'],
-      [stats.valid ? big(stats.steps) : '—', 'steps settled on X Layer'],
-      [fmt(q), 'queued: nothing has run them yet'],
+      [stats.valid ? fmt(stats.run) : '—', T('of {n} machines run', { n: fmt(total) })],
+      [stats.valid ? fmt(stats.certs) : '—', T('certificates issued')],
+      [stats.valid ? big(stats.steps) : '—', T('steps settled on X Layer')],
+      [fmt(q), T('queued: nothing has run them yet')],
     ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
   }
 
@@ -3685,52 +4438,56 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const count = { queued: 0, running: 0, final: 0, certified: 0 };
     for (const c of list) count[statusOf(c)]++;
     $('floorLegend').innerHTML = [['queued', 'var(--cell-off)'], ['running', 'var(--warn)'], ['final', 'var(--blue)'], ['certified', 'var(--accent)']]
-      .map(([s, col]) => `<span style="--k: ${col}">${STATUS[s][1].toLowerCase()} ${fmt(count[s])}</span>`).join('');
-    const cell = (c) => { const s = statusOf(c); return `<a class="cell s-${s}" href="${circuitHref(c)}" title="${esc(label(c))} · ${fmt(c.gates)} gates · ${s}" aria-label="${esc(label(c))}, ${fmt(c.gates)} gates, ${s}"></a>`; };
+      .map(([s, col]) => `<span style="--k: ${col}">${sname(s).toLowerCase()} ${fmt(count[s])}</span>`).join('');
+    const cell = (c) => { const s = statusOf(c), w = sname(s).toLowerCase(); return `<a class="cell s-${s}" href="${circuitHref(c)}" title="${esc(T('{name} · {n} gates · {status}', { name: label(c), n: fmt(c.gates), status: w }))}" aria-label="${esc(T('{name}, {n} gates, {status}', { name: label(c), n: fmt(c.gates), status: w }))}"></a>`; };
     const miners = list.filter((c) => c.kind === 'miner'), machines = list.filter((c) => c.kind !== 'miner');
     let html = '';
     if (filter !== 'miner') {
       machines.sort((a, b) => b.gates - a.gates);
-      html += `<section class="group"><div class="sec-head"><h2>Machines</h2><p class="label">${fmt(machines.length)} machines, biggest first</p></div><div class="cells">${machines.map(cell).join('')}</div></section>`;
+      html += `<section class="group"><div class="sec-head"><h2>${T('Machines')}</h2><p class="label">${T('{n} machines, biggest first', { n: fmt(machines.length) })}</p></div><div class="cells">${machines.map(cell).join('')}</div></section>`;
     }
     if (filter !== 'machine') {
       const shapes = new Map();
       for (const c of miners) { if (!shapes.has(c.shape)) shapes.set(c.shape, []); shapes.get(c.shape).push(c); }
       const groups = [...shapes.values()].sort((a, b) => b.length - a.length || b[0].gates - a[0].gates);
-      html += `<section class="group"><div class="sec-head"><h2>Miners, by shape</h2><p class="label">${fmt(miners.length)} FabX miner circuits in ${fmt(groups.length)} shapes. One certificate can cover a whole shape.</p></div>`
+      html += `<section class="group"><div class="sec-head"><h2>${T('Miners, by shape')}</h2><p class="label">${T('{n} FabX miner circuits in {shapes} shapes. One certificate can cover a whole shape.', { n: fmt(miners.length), shapes: fmt(groups.length) })}</p></div>`
         + groups.map((g) => {
           const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
-          return `<div class="shape"><div class="shapehead"><b>${fmt(c0.gates)} gates</b><span class="muted">${fmt(c0.nIn)} in · ${fmt(c0.nOut)} out · ${fmt(c0.nState)} state bits</span><span class="label">${fmt(g.length)} circuit${g.length > 1 ? 's' : ''}${done ? ` · ${fmt(done)} certified` : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
+          return `<div class="shape"><div class="shapehead"><b>${T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
         }).join('') + '</section>';
     }
     $('floorGrid').innerHTML = html;
     for (const b of document.querySelectorAll('#floorFilters button')) b.setAttribute('aria-pressed', String(b.dataset.f === filter));
     const note = $('floorNote');
-    if (census) note.textContent = `Circuits from the census of X Layer mainnet at block ${fmt(census.summary.block)}, plus anything the runner has run since. ${stats.valid ? `Runs index updated ${esc(runsDoc.updatedAt || 'unknown')}.` : 'No runs index loaded: every circuit shows as queued.'}`;
+    if (census) note.textContent = T('Circuits from the census of X Layer mainnet at block {block}, plus anything the runner has run since.', { block: fmt(census.summary.block) }) + sp() + (stats.valid ? T('Runs index updated {when}.', { when: runsDoc.updatedAt || T('unknown') }) : T('No runs index loaded: every circuit shows as queued.'));
   }
 
   // ------------------------------------------------------------ a circuit
+  const plural = (n) => (n > 1 ? 's' : '');
   function costs(c, run) {
     const beats = run ? run.beats : c.nState ? 1000 : 1;
     const direct = run && run.directGas ? run.directGas : c.gates * GAS_PER_GATE * beats;
     const oc = run && run.gas && run.gas.honestPath ? run.gas.honestPath : EST_OC_GAS;
     const top = Math.max(direct, oc), w = (g) => `max(2px, ${(g / top * 100).toFixed(4)}%)`;
     const ratio = direct / oc, blocks = direct / BLOCK_GAS;
+    const fn = c.nState ? 'step' : 'eval';
+    const beatsS = { n: fmt(beats), s: plural(beats) };
+    const blocksTxt = blocks >= 1 ? T('{n} blocks', { n: blocks.toFixed(blocks < 10 ? 2 : 0) }) : T('{n}% of a block', { n: (blocks * 100).toFixed(1) });
     return `<div class="costs">
-      <div class="cost"><span>Directly through TapeOut's <code>${c.nState ? 'step' : 'eval'}()</code></span><div class="track"><i class="${blocks > 1 ? 'over' : ''}" style="width:${w(direct)}"></i></div><b>${fmt(direct)} gas</b><span class="tag ${blocks > 1 ? 'bad' : 'warn'}">${blocks >= 1 ? `${blocks.toFixed(blocks < 10 ? 2 : 0)} blocks` : `${(blocks * 100).toFixed(1)}% of a block`} · ${okb(direct)} OKB</span></div>
-      <div class="cost"><span>Through Overclock, nobody cheats${run ? '' : ' (estimate)'}</span><div class="track"><i style="width:${w(oc)}"></i></div><b>${run ? '' : '≈ '}${fmt(oc)} gas</b><span class="tag ${ratio >= 1 ? 'ok' : 'same'}">${ratio >= 1 ? `${fmt(ratio)}× less` : 'direct is cheaper here'} · ${okb(oc)} OKB</span></div>
+      <div class="cost"><span>${T('Directly through TapeOut\'s <code>{fn}()</code>', { fn })}</span><div class="track"><i class="${blocks > 1 ? 'over' : ''}" style="width:${w(direct)}"></i></div><b>${T('{n} gas', { n: fmt(direct) })}</b><span class="tag ${blocks > 1 ? 'bad' : 'warn'}">${blocksTxt} · ${okb(direct)} OKB</span></div>
+      <div class="cost"><span>${run ? T('Through Overclock, nobody cheats') : T('Through Overclock, nobody cheats (estimate)')}</span><div class="track"><i style="width:${w(oc)}"></i></div><b>${run ? '' : '≈ '}${T('{n} gas', { n: fmt(oc) })}</b><span class="tag ${ratio >= 1 ? 'ok' : 'same'}">${ratio >= 1 ? T('{n}× less', { n: fmt(ratio) }) : T('direct is cheaper here')} · ${okb(oc)} OKB</span></div>
     </div>
-    <p class="label">${run ? `Measured: the job's post, claim and finalize. Direct is ${run.directGas ? 'the measured or estimated cost of' : 'gates × beats × 2,400 gas for'} ${fmt(beats)} beat${beats > 1 ? 's' : ''} through TapeOut.` : `Nothing has run this circuit yet, so this compares ${fmt(beats)} beat${beats > 1 ? 's' : ''} directly (gates × beats × 2,400 gas) with the honest path of our three mainnet jobs (0.6M to 2.2M gas, whatever the beats).`} OKB at ${GWEI} gwei.</p>`;
+    <p class="label">${run ? (run.directGas ? T('Measured: the job\'s post, claim and finalize. Direct is the measured or estimated cost of {n} beat{s} through TapeOut.', beatsS) : T('Measured: the job\'s post, claim and finalize. Direct is gates × beats × 2,400 gas for {n} beat{s} through TapeOut.', beatsS)) : T('Nothing has run this circuit yet, so this compares {n} beat{s} directly (gates × beats × 2,400 gas) with the honest path of our three mainnet jobs (0.6M to 2.2M gas, whatever the beats).', beatsS)} ${T('OKB at {gwei} gwei.', { gwei: GWEI })}</p>`;
   }
-  const txChips = (list, chainId) => list && list.length ? `<div class="txs">${list.map((t) => `<a href="${explorer(chainId)}/tx/${esc(t.tx)}" target="_blank" rel="noopener"><b>${esc(t.what)}</b> <span>${short(t.tx)}${t.gas ? ` · ${fmt(t.gas)} gas` : ''}</span></a>`).join('')}</div>` : '';
+  const txChips = (list, chainId) => list && list.length ? `<div class="txs">${list.map((t) => `<a href="${explorer(chainId)}/tx/${esc(t.tx)}" target="_blank" rel="noopener"><b>${esc(TD(t.what))}</b> <span>${short(t.tx)}${t.gas ? T(' · {n} gas', { n: fmt(t.gas) }) : ''}</span></a>`).join('')}</div>` : '';
 
   function renderCircuit(cpu, id) {
     const el = $('circuitBody');
     const c = ADDR.test(cpu) ? circuits.get(keyOf(cpu, id)) : null;
     if (!c) {
-      document.title = 'Overclock · Circuit';
-      const link = ADDR.test(cpu) && id >= 1 ? `<a class="btn primary" href="#try?cpu=${esc(cpu)}&id=${id}&beats=1">Run it in your browser <span class="arr">→</span></a>` : '';
-      el.innerHTML = `<div class="intro"><a class="back" href="#floor">← The Floor</a><h1>Circuit not on the Floor</h1><p>${ADDR.test(cpu) ? `${short(cpu)} #${esc(id)} isn't in the census or the runner's index. It may have been taped out after the census, or the link may be wrong.` : 'That link is not a processor address and circuit ID.'}</p></div>${link ? `<div class="cta">${link}</div>` : ''}`;
+      document.title = T('Overclock · Circuit');
+      const link = ADDR.test(cpu) && id >= 1 ? `<a class="btn primary" href="#try?cpu=${esc(cpu)}&id=${id}&beats=1">${T('Run it in your browser')} <span class="arr">→</span></a>` : '';
+      el.innerHTML = `<div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><h1>${T('Circuit not on the Floor')}</h1><p>${ADDR.test(cpu) ? T('{addr} #{id} isn\'t in the census or the runner\'s index. It may have been taped out after the census, or the link may be wrong.', { addr: short(cpu), id: esc(id) }) : T('That link is not a processor address and circuit ID.')}</p></div>${link ? `<div class="cta">${link}</div>` : ''}`;
       return;
     }
     const st = statusOf(c), runs = runsOf(c), certs = certsOf(c);
@@ -3739,47 +4496,55 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     document.title = `Overclock · ${label(c)}`;
     const peers = [...circuits.values()].filter((x) => x.shape === c.shape).length;
     const beatGas = c.gates * GAS_PER_GATE;
-    const reach = beatGas > BLOCK_GAS ? `One beat costs ${(beatGas / BLOCK_GAS).toFixed(2)} blocks of gas: TapeOut can't run it even once in a transaction.` : `TapeOut can run ${fmt(Math.floor(BLOCK_GAS / beatGas))} beat${Math.floor(BLOCK_GAS / beatGas) > 1 ? 's' : ''} in a block.`;
-    const what = `${fmt(c.gates)} gates, ${fmt(c.nIn)} input${c.nIn === 1 ? '' : 's'}, ${fmt(c.nOut)} output${c.nOut === 1 ? '' : 's'}` + (c.nState ? `, ${fmt(c.nState)} bits of state: a machine that takes a step per beat.` : ', no state: one evaluation answers it.') + ' ' + reach
-      + (c.kind === 'miner' ? ` A FabX miner design: ${fmt(peers)} circuit${peers > 1 ? 's' : ''} on X Layer ${peers > 1 ? 'have' : 'has'} exactly this shape.` : peers > 1 ? ` ${fmt(peers)} circuits on X Layer share this shape.` : '');
+    const perBlock = Math.floor(BLOCK_GAS / beatGas);
+    const reach = beatGas > BLOCK_GAS ? T('One beat costs {n} blocks of gas: TapeOut can\'t run it even once in a transaction.', { n: (beatGas / BLOCK_GAS).toFixed(2) }) : T('TapeOut can run {n} beat{s} in a block.', { n: fmt(perBlock), s: plural(perBlock) });
+    const shape = { gates: fmt(c.gates), nIn: fmt(c.nIn), s1: c.nIn === 1 ? '' : 's', nOut: fmt(c.nOut), s2: c.nOut === 1 ? '' : 's', nState: fmt(c.nState) };
+    const what = [
+      c.nState ? T('{gates} gates, {nIn} input{s1}, {nOut} output{s2}, {nState} bits of state: a machine that takes a step per beat.', shape) : T('{gates} gates, {nIn} input{s1}, {nOut} output{s2}, no state: one evaluation answers it.', shape),
+      reach,
+      c.kind === 'miner' ? T('A FabX miner design: {n} circuit{s} on X Layer {have} exactly this shape.', { n: fmt(peers), s: plural(peers), have: peers > 1 ? 'have' : 'has' }) : peers > 1 ? T('{n} circuits on X Layer share this shape.', { n: fmt(peers) }) : '',
+    ].filter(Boolean).join(sp());
     const url = location.href.split('#')[0] + circuitHref(c);
-    const text = `${label(c)} on X Layer: ${STATUS[st][1].toLowerCase()} on Overclock`;
-    const owner = c.owner ? `<a href="#owner?addr=${c.owner}">${short(c.owner)}</a> <a class="muted" href="${EXPLORER}/address/${c.owner}" target="_blank" rel="noopener">explorer</a>` : '<span class="muted">not in the census</span>';
+    const text = T('{name} on X Layer: {status} on Overclock', { name: label(c), status: sname(st).toLowerCase() });
+    const owner = c.owner ? `<a href="#owner?addr=${c.owner}">${short(c.owner)}</a> <a class="muted" href="${EXPLORER}/address/${c.owner}" target="_blank" rel="noopener">${T('explorer')}</a>` : `<span class="muted">${T('not in the census')}</span>`;
     const runCards = runs.length ? runs.map((r) => `<div class="card">
-      <div class="top"><h3>Job ${r.jobId} <span class="dim">on ${esc((runsDoc.networks && runsDoc.networks[r.chainId] && runsDoc.networks[r.chainId].name) || 'chain ' + r.chainId)}</span></h3>${tag(r.status === 'final' ? 'final' : 'running')}</div>
-      <p class="muted">${esc(r.what || '')}</p>
-      <dl class="kv"><dt>Beats</dt><dd>${fmt(r.beats)}</dd><dt>Steps committed</dt><dd>${fmt(r.steps || 0)}</dd><dt>Fee · bond</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>Disputes</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${fmt(r.disputeTxs)} transactions)` : ''}</dd>` : ''}<dt>Contract</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
-      ${r.outcome ? `<p class="muted">${esc(r.outcome)}</p>` : ''}${txChips(r.txs, r.chainId)}</div>`).join('') : `<div class="card"><div class="top"><h3>Not run yet</h3>${tag('queued')}</div><p class="muted">Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.</p></div>`;
-    const certCard = certs.length ? certs.map((x) => `<div class="card"><div class="top"><h3>Certificate</h3><span class="tag ${x.status === 'certified' ? 'ok' : 'bad'}">${x.status === 'certified' ? 'Certified' : 'Failed'}</span></div>
-      <p class="muted">${x.mismatches === 0 ? `This design matched its reference on all ${fmt(x.inputs)} inputs, settled as an Overclock job.` : `${fmt(x.mismatches)} mismatch${x.mismatches > 1 ? 'es' : ''} in ${fmt(x.inputs)} inputs${x.firstFailingInput ? `; first failing input ${esc(x.firstFailingInput)}` : ''}.`}</p>
-      <dl class="kv">${x.reference ? `<dt>Reference</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>Inputs checked</dt><dd>${fmt(x.inputs)}</dd><dt>Mismatches</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>Job</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
-      : `<div class="card"><div class="top"><h3>Certificate</h3><span class="tag same">None yet</span></div><p class="muted">A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit${c.kind === 'miner' ? `; miner certificates are issued per shape, and this shape has ${fmt(peers)} circuit${peers > 1 ? 's' : ''}` : ''}.</p></div>`;
+      <div class="top"><h3>${T('Job {id} <span class="dim">on {net}</span>', { id: r.jobId, net: esc((runsDoc.networks && runsDoc.networks[r.chainId] && runsDoc.networks[r.chainId].name) || T('chain {id}', { id: r.chainId })) })}</h3>${tag(r.status === 'final' ? 'final' : 'running')}</div>
+      <p class="muted">${esc(TD(r.what || ''))}</p>
+      <dl class="kv"><dt>${T('Beats')}</dt><dd>${fmt(r.beats)}</dd><dt>${T('Steps committed')}</dt><dd>${fmt(r.steps || 0)}</dd><dt>${T('Fee · bond')}</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>${T('Disputes')}</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${T('{n} transactions', { n: fmt(r.disputeTxs) })})` : ''}</dd>` : ''}<dt>${T('Contract')}</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
+      ${r.outcome ? `<p class="muted">${esc(TD(r.outcome))}</p>` : ''}${txChips(r.txs, r.chainId)}</div>`).join('') : `<div class="card"><div class="top"><h3>${T('Not run yet')}</h3>${tag('queued')}</div><p class="muted">${T('Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.')}</p></div>`;
+    const certCard = certs.length ? certs.map((x) => `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag ${x.status === 'certified' ? 'ok' : 'bad'}">${x.status === 'certified' ? T('Certified') : T('Failed')}</span></div>
+      <p class="muted">${x.mismatches === 0 ? T('This design matched its reference on all {n} inputs, settled as an Overclock job.', { n: fmt(x.inputs) }) : T('{m} mismatch{es} in {n} inputs', { m: fmt(x.mismatches), es: x.mismatches > 1 ? 'es' : '', n: fmt(x.inputs) }) + (x.firstFailingInput ? T('; first failing input {input}', { input: esc(x.firstFailingInput) }) : '') + T('.')}</p>
+      <dl class="kv">${x.reference ? `<dt>${T('Reference')}</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>${T('Inputs checked')}</dt><dd>${fmt(x.inputs)}</dd><dt>${T('Mismatches')}</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>${T('Job')}</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
+      : `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag same">${T('None yet')}</span></div><p class="muted">${T('A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit')}${c.kind === 'miner' ? T('; miner certificates are issued per shape, and this shape has {n} circuit{s}', { n: fmt(peers), s: plural(peers) }) : ''}${T('.')}</p></div>`;
     el.innerHTML = `
-      <div class="intro"><a class="back" href="#floor">← The Floor</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
-        <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · not in the census snapshot'}</p></div>
-      <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">gates per beat</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">state bits</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">beats run</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">steps settled</span></div></div>
-      <section><div class="sec-head"><h2>What it is</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>Owner</dt><dd>${owner}</dd><dt>Processor</dt><dd><code>${c.cpu}</code></dd><dt>Circuit</dt><dd>#${c.id}</dd></dl>
-        <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">Run it in your browser <span class="arr">→</span></a></div></div></section>
-      <section><div class="sec-head"><h2>Current state</h2></div>${runCards}</section>
-      <section><div class="sec-head"><h2>Certificate</h2></div>${certCard}</section>
-      <section><div class="sec-head"><h2>Direct cost vs Overclock</h2></div><div class="card">${costs(c, run)}</div></section>
-      <section><div class="sec-head"><h2>Share</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
-        <div class="row"><button type="button" class="btn" id="shareCopy">Copy link</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">Post on X</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
+      <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
+        <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</p></div>
+      <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
+      <section><div class="sec-head"><h2>${T('What it is')}</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><code>${c.cpu}</code></dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd></dl>
+        <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a></div></div></section>
+      <section><div class="sec-head"><h2>${T('Current state')}</h2></div>${runCards}</section>
+      <section><div class="sec-head"><h2>${T('Certificate')}</h2></div>${certCard}</section>
+      <section><div class="sec-head"><h2>${T('Direct cost vs Overclock')}</h2></div><div class="card">${costs(c, run)}</div></section>
+      <section><div class="sec-head"><h2>${T('Share')}</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
+        <div class="row"><button type="button" class="btn" id="shareCopy">${T('Copy link')}</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">${T('Post on X')}</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
   }
 
   // ------------------------------------------------------------ owner lookup
-  let ownerAddr = '';
+  let ownerAddr = '', lastQuery = null, noteFn = null;
+  // The note under the form: text from a function, so it can be said again in another language.
+  function say(fn, bad) { noteFn = fn; const note = $('ownerNote'); note.textContent = fn ? fn() : ''; note.classList.toggle('bad', !!bad && !!fn); }
   function renderOwner(addr, quiet) {
-    const out = $('ownerOut'), note = $('ownerNote');
+    const out = $('ownerOut');
     addr = (addr || '').trim();
-    out.innerHTML = ''; note.textContent = ''; note.classList.remove('bad');
+    lastQuery = addr;
+    out.innerHTML = ''; say(null);
     if (!addr) return;
-    if (!ADDR.test(addr)) { note.textContent = 'That is not an address: 0x and 40 hex digits.'; note.classList.add('bad'); return; }
+    if (!ADDR.test(addr)) { say(() => T('That is not an address: 0x and 40 hex digits.'), true); return; }
     ownerAddr = addr;
     const mine = [...circuits.values()].filter((c) => c.owner && c.owner.toLowerCase() === addr.toLowerCase()).sort((a, b) => b.gates - a.gates);
     if (!quiet) history.replaceState(null, '', `#owner?addr=${addr}`);
     if (!mine.length) {
-      out.innerHTML = `<div class="card"><h3>No circuits on the Floor for ${short(addr)}</h3><p class="muted">The census covers the circuits a block can't run (snapshot at block ${census ? fmt(census.summary.block) : '?'}). If this address taped one out since, paste its processor and ID in <a href="#try">Your circuit</a>.</p></div>`;
+      out.innerHTML = `<div class="card"><h3>${T('No circuits on the Floor for {addr}', { addr: short(addr) })}</h3><p class="muted">${T('The census covers the circuits a block can\'t run (snapshot at block {block}). If this address taped one out since, paste its processor and ID in <a href="#try">Your circuit</a>.', { block: census ? fmt(census.summary.block) : '?' })}</p></div>`;
       return;
     }
     const by = { queued: 0, running: 0, final: 0, certified: 0 };
@@ -3788,12 +4553,12 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const SHOW = 50, more = mine.length - SHOW;
     const row = (c) => `<tr><td><a class="ev" href="${circuitHref(c)}"><b>${esc(c.name || short(c.cpu))}</b> <span class="muted">#${c.id}</span></a></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${tag(statusOf(c))}</td></tr>`;
     out.innerHTML = `
-      <div class="specs"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">circuits on the Floor</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">runs</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">certificates</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">queued</span></div></div>
-      <section><div class="sec-head"><h2>Your circuits</h2><p class="label"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${short(addr)}</a></p></div>
-        <div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th class="num">Gates</th><th class="num">State bits</th><th>Status</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
-        ${more > 0 ? `<div class="row"><button type="button" id="ownerMore">Show the other ${fmt(more)}</button></div>` : ''}</section>
-      ${runs.length ? `<section><div class="sec-head"><h2>Runs</h2></div><div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th>Job</th><th>Result</th><th class="num">Gas, Overclock vs direct</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-      ${certs.length ? `<section><div class="sec-head"><h2>Certificates</h2></div><div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th class="num">Inputs checked</th><th class="num">Mismatches</th></tr></thead><tbody>${certs.map(([c, x]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td class="num">${fmt(x.inputs)}</td><td class="num">${fmt(x.mismatches)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+      <div class="specs"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">${T('circuits on the Floor')}</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">${T('runs')}</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">${T('queued')}</span></div></div>
+      <section><div class="sec-head"><h2>${T('Your circuits')}</h2><p class="label"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${short(addr)}</a></p></div>
+        <div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Gates')}</th><th class="num">${T('State bits')}</th><th>${T('Status')}</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
+        ${more > 0 ? `<div class="row"><button type="button" id="ownerMore">${T('Show the other {n}', { n: fmt(more) })}</button></div>` : ''}</section>
+      ${runs.length ? `<section><div class="sec-head"><h2>${T('Runs')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Job')}</th><th>${T('Result')}</th><th class="num">${T('Gas, Overclock vs direct')}</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${certs.length ? `<section><div class="sec-head"><h2>${T('Certificates')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Inputs checked')}</th><th class="num">${T('Mismatches')}</th></tr></thead><tbody>${certs.map(([c, x]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td class="num">${fmt(x.inputs)}</td><td class="num">${fmt(x.mismatches)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
     const btn = $('ownerMore');
     if (btn) btn.addEventListener('click', () => { $('ownerRows').innerHTML = mine.map(row).join(''); btn.remove(); });
   }
@@ -3801,19 +4566,19 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   // The wallet is found by run.js (window.OCWallet); without it, fall back to whatever the browser injects.
   const wallets = () => {
     if (window.OCWallet) return window.OCWallet.wallets();
-    const w = window.okxwallet ? { info: { name: 'OKX Wallet' }, provider: window.okxwallet } : window.ethereum ? { info: { name: 'Browser wallet' }, provider: window.ethereum } : null;
+    const w = window.okxwallet ? { info: { name: 'OKX Wallet' }, provider: window.okxwallet } : window.ethereum ? { info: { name: T('Browser wallet') }, provider: window.ethereum } : null;
     return w ? [w] : [];
   };
   function drawOwnerWallet() {
     const el = $('ownerWallet'), list = wallets();
-    if (!list.length) { el.innerHTML = '<p class="label">No wallet in this browser. Paste an address above, or open this page in OKX Wallet.</p>'; return; }
+    if (!list.length) { el.innerHTML = `<p class="label">${T('No wallet in this browser. Paste an address above, or open this page in OKX Wallet.')}</p>`; return; }
     el.innerHTML = '<div class="row"></div>';
     for (const d of list) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn';
-      b.textContent = `Connect ${d.info.name}`;
+      b.textContent = T('Connect {name}', { name: d.info.name });
       b.onclick = async () => {
-        try { const [a] = await d.provider.request({ method: 'eth_requestAccounts' }); $('ownerInput').value = a; renderOwner(a); } catch (e) { $('ownerNote').textContent = e.code === 4001 ? 'You declined it in your wallet.' : (e.message || String(e)); $('ownerNote').classList.add('bad'); }
+        try { const [a] = await d.provider.request({ method: 'eth_requestAccounts' }); $('ownerInput').value = a; renderOwner(a); } catch (e) { say(e.code === 4001 ? () => T('You declined it in your wallet.') : () => e.message || String(e), true); }
       };
       el.firstChild.appendChild(b);
     }
@@ -3834,9 +4599,13 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   $('ownerForm').addEventListener('submit', (e) => { e.preventDefault(); renderOwner($('ownerInput').value); });
   $('circuitBody').addEventListener('click', async (e) => {
     if (e.target.id !== 'shareCopy') return;
-    try { await navigator.clipboard.writeText($('shareUrl').textContent); e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = 'Copy link'; }, 1500); } catch (err) { /* clipboard blocked */ }
+    try { await navigator.clipboard.writeText($('shareUrl').textContent); e.target.textContent = T('Copied'); setTimeout(() => { e.target.textContent = T('Copy link'); }, 1500); } catch (err) { /* clipboard blocked */ }
   });
   addEventListener('hashchange', route);
+  addEventListener('oc:lang', () => {
+    counters(); renderFloor(); route(); drawOwnerWallet();
+    if (lastQuery != null) renderOwner(lastQuery, true); else if (noteFn) say(noteFn, true);
+  });
   addEventListener('oc:account', (e) => { $('ownerInput').value = e.detail; });
   addEventListener('eip6963:announceProvider', () => setTimeout(drawOwnerWallet, 450));
   refresh();
@@ -3890,15 +4659,12 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
 
   // spec strip
   const g = run.gas;
-  const specs = [
-    [fmt(run.trace.leaves), 'steps in the trace'],
-    [g.directTotal >= 1e9 ? (g.directTotal / 1e9).toFixed(2) + '<small>B</small>' : fmt(Math.round(g.directTotal / 1e6)) + '<small>M</small>', 'gas to run it directly'],
-    [fmt(Math.round((g.claim + g.finalize) / 1000)) + '<small>K</small>', 'gas when no one cheats'],
-    [fmt(Math.round(g.resolveLeaf / 1000)) + '<small>K</small>', 'gas to prove the lie'],
-  ];
-  $('specs').innerHTML = specs.map(([v, k]) => `<div class="spec"><span class="v">${v}</span><span class="label">${k}</span></div>`).join('');
-  $('lieGen').textContent = run.lie.generation;
-  $('leafCount').textContent = fmt(run.trace.leaves);
+  const specsHtml = () => [
+    [fmt(run.trace.leaves), T('steps in the trace')],
+    [g.directTotal >= 1e9 ? (g.directTotal / 1e9).toFixed(2) + '<small>B</small>' : fmt(Math.round(g.directTotal / 1e6)) + '<small>M</small>', T('gas to run it directly')],
+    [fmt(Math.round((g.claim + g.finalize) / 1000)) + '<small>K</small>', T('gas when no one cheats')],
+    [fmt(Math.round(g.resolveLeaf / 1000)) + '<small>K</small>', T('gas to prove the lie')],
+  ].map(([v, k]) => `<div class="spec"><span class="v">${v}</span><span class="label">${k}</span></div>`).join('');
 
   // boards
   const css = getComputedStyle(document.documentElement);
@@ -3916,42 +4682,31 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   function show(n) {
     gen = n;
     $('scrub').value = n;
-    $('genLabel').textContent = 'Gen ' + n;
+    $('genLabel').textContent = T('Gen {n}', { n });
     draw('honest', honest[n]);
     const c = Math.min(n, run.beats);
     draw('cheat', cheat[c], honest[c]);
     const diffs = cheat[c].reduce((a, v, i) => a + (v !== honest[c][i]), 0);
     const tag = $('cheatTag');
-    if (n > run.beats) { tag.className = 'tag bad'; tag.textContent = 'rejected; second job running'; }
-    else if (diffs === 0) { tag.className = 'tag same'; tag.textContent = n > run.lie.beat ? 'matches again' : 'identical so far'; }
-    else { tag.className = 'tag bad'; tag.textContent = `${diffs} cell${diffs > 1 ? 's' : ''} wrong`; }
+    if (n > run.beats) { tag.className = 'tag bad'; tag.textContent = T('rejected; second job running'); }
+    else if (diffs === 0) { tag.className = 'tag same'; tag.textContent = n > run.lie.beat ? T('matches again') : T('identical so far'); }
+    else { tag.className = 'tag bad'; tag.textContent = T('{n} cell{s} wrong', { n: diffs, s: diffs > 1 ? 's' : '' }); }
     const [j1, j2] = run.jobIds ?? [1, 2];
-    $('jobTag').textContent = n > run.beats ? `job ${j2} · posted by the circuit` : `job ${j1}`;
+    $('jobTag').textContent = n > run.beats ? T('job {n} · posted by the circuit', { n: j2 }) : T('job {n}', { n: j1 });
   }
   $('scrub').max = total;
   $('scrub').addEventListener('input', (e) => { stop(); show(Number(e.target.value)); });
-  function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+  function stop() { clearInterval(timer); timer = null; $('play').textContent = T('Play'); }
   $('play').addEventListener('click', () => {
     if (timer) return stop();
     if (gen >= total) show(0);
-    $('play').textContent = 'Pause';
+    $('play').textContent = T('Pause');
     timer = setInterval(() => { if (gen >= total) return stop(); show(gen + 1); }, 140);
   });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   show(reduce ? total : run.lie.beat + 1);
 
-  // TapeOut setup
-  if (run.mode === 'live') $('replayIntro').textContent = `The first Overclock job on X Layer mainnet: ${run.beats} generations of Conway's Game of Life on an ${W}×${H} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.`;
-  if (run.mode === 'live') $('gasNote').textContent = `Gas on X Layer mainnet. Direct is ${run.directSource ?? 'running every gate'}, estimated; the rest are real transactions. Log scale.`;
   const short = (a) => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
-  if (run.addresses) {
-    const where = run.mode === 'live' ? `X Layer mainnet, chain ${run.chainId}, from block ${fmt(run.startBlock)}, real TapeOut contracts` : run.realTapeOut ? `X Layer mainnet fork, chain ${run.chainId}, block ${fmt(run.startBlock)}, real TapeOut contracts` : 'local EVM with a TapeOut-shaped stand-in (fork run pending)';
-    $('modeLine').textContent = `${where} · processor ${short(run.addresses.circuits)} · cell #${run.addresses.cellId} · board #${run.addresses.boardId} · circuit account ${short(run.addresses.circuitAccount)}`;
-    const rowsS = run.setup.filter((e) => !/^deploy (DirectEval|TapeOutFactoryLocal|OpenerLocal)/.test(e.what));
-    const cont = run.log.find((e) => e.fn === 'continueJob');
-    if (cont) rowsS.push(cont);
-    $('setupBody').innerHTML = rowsS.map((e) => `<tr><td>${e.what}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
-  }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => show(gen));
   new MutationObserver(() => show(gen)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -3960,66 +4715,88 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const cellFlat = (F - 2 - run.circuits.latches) / run.circuits.refs - 1;
   const xy = (k) => `(${k % W}, ${Math.floor(k / W)})`;
   function where(q) {
-    const b = Math.floor(q / run.trace.perGeneration), r = q % run.trace.perGeneration;
-    const gtxt = `gen ${b + 1}`;
-    if (r < 2) return `${gtxt}, constant`;
-    if (r < 2 + run.circuits.latches) return `${gtxt}, LATCH read of cell ${xy(r - 2)}`;
-    if (r >= F) return `${gtxt}, LATCH write of cell ${xy(r - F)}`;
+    const b = Math.floor(q / run.trace.perGeneration), r = q % run.trace.perGeneration, p = { g: b + 1 };
+    if (r < 2) return T('gen {g}, constant', p);
+    if (r < 2 + run.circuits.latches) return T('gen {g}, LATCH read of cell {xy}', { ...p, xy: xy(r - 2) });
+    if (r >= F) return T('gen {g}, LATCH write of cell {xy}', { ...p, xy: xy(r - F) });
     const o = r - 2 - run.circuits.latches, k = Math.floor(o / (cellFlat + 1)), w = o % (cellFlat + 1);
-    if (w === cellFlat) return `${gtxt}, cell ${xy(k)} output wire`;
-    if (w < 2) return `${gtxt}, cell ${xy(k)} constant`;
-    if (w < 11) return `${gtxt}, cell ${xy(k)} input ${w - 2}`;
-    return `${gtxt}, cell ${xy(k)} NAND ${w - 10} of ${cellFlat - 11}`;
+    if (w === cellFlat) return T('gen {g}, cell {xy} output wire', { ...p, xy: xy(k) });
+    if (w < 2) return T('gen {g}, cell {xy} constant', { ...p, xy: xy(k) });
+    if (w < 11) return T('gen {g}, cell {xy} input {i}', { ...p, xy: xy(k), i: w - 2 });
+    return T('gen {g}, cell {xy} NAND {i} of {total}', { ...p, xy: xy(k), i: w - 10, total: cellFlat - 11 });
   }
   function span(a, z) {
     const ga = Math.floor(a / run.trace.perGeneration) + 1, gz = Math.floor(z / run.trace.perGeneration) + 1;
     if (a === z) return where(a);
-    return ga === gz ? `gen ${ga}, steps ${fmt(a)}–${fmt(z)}` : `gens ${ga}–${Math.min(gz, run.beats)}`;
+    return ga === gz ? T('gen {g}, steps {a}–{z}', { g: ga, a: fmt(a), z: fmt(z) }) : T('gens {a}–{z}', { a: ga, z: Math.min(gz, run.beats) });
   }
 
-  // ladder: each row shows the part of the parent span the claimant's node disagrees on (a half, or a sixteenth on v2)
-  const rows = [];
-  let parent = { from: 0, to: 2 ** run.trace.depth - 1, level: run.trace.depth };
-  for (const st of run.steps) {
-    const half = 2 ** st.level;
-    const left = st.from === parent.from;
-    const pa = parent.to - parent.from + 1;
-    const lo = (st.from - parent.from) / pa * 100, w = half / pa * 100;
-    const other = left ? lo + w : 0;
-    const final = st.level === 0;
-    rows.push(`<div class="rung${final ? ' final' : ''}"><span>${st.level === 0 ? 'leaf' : 'L' + st.level}</span><div class="bar"><i class="agree" style="left:${other}%;width:${100 - w}%"></i><i style="left:${lo}%;width:${w}%"></i></div><span class="where">${span(st.from, Math.min(st.to, run.trace.leaves - 1))}</span></div>`);
-    parent = st;
+  // Everything the script writes in words: drawn once, and again whenever the language changes.
+  function paint() {
+    $('specs').innerHTML = specsHtml();
+    $('lieHead').textContent = T('The lie, in generation {n}', { n: run.lie.generation });
+    $('leafHead').textContent = T('Narrowing {n} steps down to one', { n: fmt(run.trace.leaves) });
+    show(gen);
+    $('play').textContent = timer ? T('Pause') : T('Play');
+
+    // TapeOut setup
+    if (run.mode === 'live') $('replayIntro').textContent = T('The first Overclock job on X Layer mainnet: {beats} generations of Conway\'s Game of Life on an {w}×{h} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.', { beats: run.beats, w: W, h: H });
+    if (run.mode === 'live') $('gasNote').textContent = T('Gas on X Layer mainnet. Direct is {src}, estimated; the rest are real transactions. Log scale.', { src: TD(run.directSource ?? 'running every gate') });
+    if (run.addresses) {
+      const where = run.mode === 'live' ? T('X Layer mainnet, chain {chain}, from block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : run.realTapeOut ? T('X Layer mainnet fork, chain {chain}, block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : T('local EVM with a TapeOut-shaped stand-in (fork run pending)');
+      $('modeLine').textContent = T('{where} · processor {p} · cell #{cell} · board #{board} · circuit account {acct}', { where, p: short(run.addresses.circuits), cell: run.addresses.cellId, board: run.addresses.boardId, acct: short(run.addresses.circuitAccount) });
+      const rowsS = run.setup.filter((e) => !/^deploy (DirectEval|TapeOutFactoryLocal|OpenerLocal)/.test(e.what));
+      const cont = run.log.find((e) => e.fn === 'continueJob');
+      if (cont) rowsS.push(cont);
+      $('setupBody').innerHTML = rowsS.map((e) => `<tr><td>${TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
+    }
+
+    // ladder: each row shows the part of the parent span the claimant's node disagrees on (a half, or a sixteenth on v2)
+    const rows = [];
+    let parent = { from: 0, to: 2 ** run.trace.depth - 1, level: run.trace.depth };
+    for (const st of run.steps) {
+      const half = 2 ** st.level;
+      const left = st.from === parent.from;
+      const pa = parent.to - parent.from + 1;
+      const lo = (st.from - parent.from) / pa * 100, w = half / pa * 100;
+      const other = left ? lo + w : 0;
+      const final = st.level === 0;
+      rows.push(`<div class="rung${final ? ' final' : ''}"><span>${st.level === 0 ? T('leaf') : 'L' + st.level}</span><div class="bar"><i class="agree" style="left:${other}%;width:${100 - w}%"></i><i style="left:${lo}%;width:${w}%"></i></div><span class="where">${span(st.from, Math.min(st.to, run.trace.leaves - 1))}</span></div>`);
+      parent = st;
+    }
+    $('ladder').innerHTML = rows.join('');
+    $('verdict').innerHTML = [
+      [T('Wrong step'), T('leaf {n}', { n: fmt(run.lie.leaf) })],
+      [T('Where'), where(run.lie.leaf)],
+      [T('Checked on-chain for'), T('{n} gas', { n: fmt(g.resolveLeaf) })],
+      [T('Outcome'), T('cheat loses its {bond} bond', { bond: run.bond })],
+    ].map(([k, v]) => `<div><span class="label">${k}</span><span class="v">${v}</span></div>`).join('');
+
+    // gas, log scale from 1e4 to 1e10
+    const lo = 4, hi = 10;
+    const pct = (v) => (Math.log10(v) - lo) / (hi - lo) * 100;
+    const bars = [
+      [run.directSource ? T('Direct, TapeOut step()') : T('Direct evaluation'), T('{n} generations, every gate', { n: run.beats }), g.directTotal, 'direct'],
+      [T('Direct, one generation'), T('{n} gates', { n: fmt(run.circuits.boardGates) }), g.directOneGeneration, 'direct'],
+      [T('Overclock, honest'), T('claim + finalize'), g.claim + g.finalize, ''],
+      [T('Overclock, whole dispute'), T('{n} transactions', { n: g.disputeTxs }), g.disputeTotal, 'dispute'],
+      [T('Largest dispute transaction'), T('the one-step check'), g.disputeMaxTx, 'dispute'],
+    ];
+    $('gas').innerHTML = bars.map(([n, sub, v, cls]) => {
+      const p = pct(v);
+      const label = p > 70 ? `right:${100 - p}%;margin-right:10px;color:var(--ink)` : `left:calc(${p}% + 6px)`;
+      return `<div class="gas-row"><span class="name">${n}<small>${sub}</small></span><div class="gas-track"><i class="${cls}" style="width:${p}%"></i><span style="${label}">${fmt(v)}</span></div></div>`;
+    }).join('');
+    $('axis').innerHTML = [4, 5, 6, 7, 8, 9, 10].map((e) => `<span style="left:${(e - lo) / (hi - lo) * 100}%">10<sup>${e}</sup></span>`).join('');
+
+    // log
+    const who = { poster: T('poster'), cheat: T('cheat'), operator: T('operator'), watcher: T('watcher'), circuit: T('circuit') };
+    const txs = run.log.filter((e) => e.gas);
+    $('logSummary').textContent = T('Every transaction in the run ({n})', { n: txs.length });
+    $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
+    $('foot').textContent = T('Final board read from Overclock.result() matches an independent Life simulation: {yes}.', { yes: run.matches ? T('yes') : T('no') });
   }
-  $('ladder').innerHTML = rows.join('');
-  $('verdict').innerHTML = [
-    ['Wrong step', `leaf ${fmt(run.lie.leaf)}`],
-    ['Where', where(run.lie.leaf)],
-    ['Checked on-chain for', `${fmt(g.resolveLeaf)} gas`],
-    ['Outcome', `cheat loses its ${run.bond} bond`],
-  ].map(([k, v]) => `<div><span class="label">${k}</span><span class="v">${v}</span></div>`).join('');
-
-  // gas, log scale from 1e4 to 1e10
-  const lo = 4, hi = 10;
-  const pct = (v) => (Math.log10(v) - lo) / (hi - lo) * 100;
-  const bars = [
-    [run.directSource ? 'Direct, TapeOut step()' : 'Direct evaluation', `${run.beats} generations, every gate`, g.directTotal, 'direct'],
-    ['Direct, one generation', `${fmt(run.circuits.boardGates)} gates`, g.directOneGeneration, 'direct'],
-    ['Overclock, honest', 'claim + finalize', g.claim + g.finalize, ''],
-    ['Overclock, whole dispute', `${g.disputeTxs} transactions`, g.disputeTotal, 'dispute'],
-    ['Largest dispute transaction', 'the one-step check', g.disputeMaxTx, 'dispute'],
-  ];
-  $('gas').innerHTML = bars.map(([n, sub, v, cls]) => {
-    const p = pct(v);
-    const label = p > 70 ? `right:${100 - p}%;margin-right:10px;color:var(--ink)` : `left:calc(${p}% + 6px)`;
-    return `<div class="gas-row"><span class="name">${n}<small>${sub}</small></span><div class="gas-track"><i class="${cls}" style="width:${p}%"></i><span style="${label}">${fmt(v)}</span></div></div>`;
-  }).join('');
-  $('axis').innerHTML = [4, 5, 6, 7, 8, 9, 10].map((e) => `<span style="left:${(e - lo) / (hi - lo) * 100}%">10<sup>${e}</sup></span>`).join('');
-
-  // log
-  const who = { poster: 'poster', cheat: 'cheat', operator: 'operator', watcher: 'watcher' };
-  const txs = run.log.filter((e) => e.gas);
-  $('logSummary').textContent = `Every transaction in the run (${txs.length})`;
-  $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${e.what}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
-  $('foot').textContent = `Final board read from Overclock.result() matches an independent Life simulation: ${run.matches ? 'yes' : 'no'}.`;
+  paint();
+  addEventListener('oc:lang', paint);
 })();
 </script>

@@ -61,9 +61,11 @@
     return rs.length ? 'running' : 'queued';
   }
   const explorer = (chainId) => (runsDoc && runsDoc.networks && runsDoc.networks[chainId] && runsDoc.networks[chainId].explorer) || (Number(chainId) === 1952 ? `${EXPLORER}-testnet` : EXPLORER);
-  const tag = (s) => `<span class="tag ${STATUS[s][0]}">${STATUS[s][1]}</span>`;
+  const sname = (s) => T(STATUS[s][1]); // 'Queued' in the current language
+  const tag = (s) => `<span class="tag ${STATUS[s][0]}">${sname(s)}</span>`;
   const circuitHref = (c) => `#c/${c.cpu}/${c.id}`;
   const label = (c) => `${c.name || short(c.cpu)} #${c.id}`;
+  const sp = () => (OCI.get() === 'zh' ? '' : ' '); // what joins two sentences
 
   // ------------------------------------------------------------ landing counters and the Floor
   let filter = 'all';
@@ -76,10 +78,10 @@
     set('cSteps', stats.valid ? big(stats.steps) : '—');
     const q = [...circuits.values()].reduce((n, c) => n + (statusOf(c) === 'queued'), 0);
     $('floorSpecs').innerHTML = [
-      [stats.valid ? fmt(stats.run) : '—', `of ${fmt(total)} machines run`],
-      [stats.valid ? fmt(stats.certs) : '—', 'certificates issued'],
-      [stats.valid ? big(stats.steps) : '—', 'steps settled on X Layer'],
-      [fmt(q), 'queued: nothing has run them yet'],
+      [stats.valid ? fmt(stats.run) : '—', T('of {n} machines run', { n: fmt(total) })],
+      [stats.valid ? fmt(stats.certs) : '—', T('certificates issued')],
+      [stats.valid ? big(stats.steps) : '—', T('steps settled on X Layer')],
+      [fmt(q), T('queued: nothing has run them yet')],
     ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
   }
 
@@ -88,52 +90,56 @@
     const count = { queued: 0, running: 0, final: 0, certified: 0 };
     for (const c of list) count[statusOf(c)]++;
     $('floorLegend').innerHTML = [['queued', 'var(--cell-off)'], ['running', 'var(--warn)'], ['final', 'var(--blue)'], ['certified', 'var(--accent)']]
-      .map(([s, col]) => `<span style="--k: ${col}">${STATUS[s][1].toLowerCase()} ${fmt(count[s])}</span>`).join('');
-    const cell = (c) => { const s = statusOf(c); return `<a class="cell s-${s}" href="${circuitHref(c)}" title="${esc(label(c))} · ${fmt(c.gates)} gates · ${s}" aria-label="${esc(label(c))}, ${fmt(c.gates)} gates, ${s}"></a>`; };
+      .map(([s, col]) => `<span style="--k: ${col}">${sname(s).toLowerCase()} ${fmt(count[s])}</span>`).join('');
+    const cell = (c) => { const s = statusOf(c), w = sname(s).toLowerCase(); return `<a class="cell s-${s}" href="${circuitHref(c)}" title="${esc(T('{name} · {n} gates · {status}', { name: label(c), n: fmt(c.gates), status: w }))}" aria-label="${esc(T('{name}, {n} gates, {status}', { name: label(c), n: fmt(c.gates), status: w }))}"></a>`; };
     const miners = list.filter((c) => c.kind === 'miner'), machines = list.filter((c) => c.kind !== 'miner');
     let html = '';
     if (filter !== 'miner') {
       machines.sort((a, b) => b.gates - a.gates);
-      html += `<section class="group"><div class="sec-head"><h2>Machines</h2><p class="label">${fmt(machines.length)} machines, biggest first</p></div><div class="cells">${machines.map(cell).join('')}</div></section>`;
+      html += `<section class="group"><div class="sec-head"><h2>${T('Machines')}</h2><p class="label">${T('{n} machines, biggest first', { n: fmt(machines.length) })}</p></div><div class="cells">${machines.map(cell).join('')}</div></section>`;
     }
     if (filter !== 'machine') {
       const shapes = new Map();
       for (const c of miners) { if (!shapes.has(c.shape)) shapes.set(c.shape, []); shapes.get(c.shape).push(c); }
       const groups = [...shapes.values()].sort((a, b) => b.length - a.length || b[0].gates - a[0].gates);
-      html += `<section class="group"><div class="sec-head"><h2>Miners, by shape</h2><p class="label">${fmt(miners.length)} FabX miner circuits in ${fmt(groups.length)} shapes. One certificate can cover a whole shape.</p></div>`
+      html += `<section class="group"><div class="sec-head"><h2>${T('Miners, by shape')}</h2><p class="label">${T('{n} FabX miner circuits in {shapes} shapes. One certificate can cover a whole shape.', { n: fmt(miners.length), shapes: fmt(groups.length) })}</p></div>`
         + groups.map((g) => {
           const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
-          return `<div class="shape"><div class="shapehead"><b>${fmt(c0.gates)} gates</b><span class="muted">${fmt(c0.nIn)} in · ${fmt(c0.nOut)} out · ${fmt(c0.nState)} state bits</span><span class="label">${fmt(g.length)} circuit${g.length > 1 ? 's' : ''}${done ? ` · ${fmt(done)} certified` : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
+          return `<div class="shape"><div class="shapehead"><b>${T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
         }).join('') + '</section>';
     }
     $('floorGrid').innerHTML = html;
     for (const b of document.querySelectorAll('#floorFilters button')) b.setAttribute('aria-pressed', String(b.dataset.f === filter));
     const note = $('floorNote');
-    if (census) note.textContent = `Circuits from the census of X Layer mainnet at block ${fmt(census.summary.block)}, plus anything the runner has run since. ${stats.valid ? `Runs index updated ${esc(runsDoc.updatedAt || 'unknown')}.` : 'No runs index loaded: every circuit shows as queued.'}`;
+    if (census) note.textContent = T('Circuits from the census of X Layer mainnet at block {block}, plus anything the runner has run since.', { block: fmt(census.summary.block) }) + sp() + (stats.valid ? T('Runs index updated {when}.', { when: runsDoc.updatedAt || T('unknown') }) : T('No runs index loaded: every circuit shows as queued.'));
   }
 
   // ------------------------------------------------------------ a circuit
+  const plural = (n) => (n > 1 ? 's' : '');
   function costs(c, run) {
     const beats = run ? run.beats : c.nState ? 1000 : 1;
     const direct = run && run.directGas ? run.directGas : c.gates * GAS_PER_GATE * beats;
     const oc = run && run.gas && run.gas.honestPath ? run.gas.honestPath : EST_OC_GAS;
     const top = Math.max(direct, oc), w = (g) => `max(2px, ${(g / top * 100).toFixed(4)}%)`;
     const ratio = direct / oc, blocks = direct / BLOCK_GAS;
+    const fn = c.nState ? 'step' : 'eval';
+    const beatsS = { n: fmt(beats), s: plural(beats) };
+    const blocksTxt = blocks >= 1 ? T('{n} blocks', { n: blocks.toFixed(blocks < 10 ? 2 : 0) }) : T('{n}% of a block', { n: (blocks * 100).toFixed(1) });
     return `<div class="costs">
-      <div class="cost"><span>Directly through TapeOut's <code>${c.nState ? 'step' : 'eval'}()</code></span><div class="track"><i class="${blocks > 1 ? 'over' : ''}" style="width:${w(direct)}"></i></div><b>${fmt(direct)} gas</b><span class="tag ${blocks > 1 ? 'bad' : 'warn'}">${blocks >= 1 ? `${blocks.toFixed(blocks < 10 ? 2 : 0)} blocks` : `${(blocks * 100).toFixed(1)}% of a block`} · ${okb(direct)} OKB</span></div>
-      <div class="cost"><span>Through Overclock, nobody cheats${run ? '' : ' (estimate)'}</span><div class="track"><i style="width:${w(oc)}"></i></div><b>${run ? '' : '≈ '}${fmt(oc)} gas</b><span class="tag ${ratio >= 1 ? 'ok' : 'same'}">${ratio >= 1 ? `${fmt(ratio)}× less` : 'direct is cheaper here'} · ${okb(oc)} OKB</span></div>
+      <div class="cost"><span>${T('Directly through TapeOut\'s <code>{fn}()</code>', { fn })}</span><div class="track"><i class="${blocks > 1 ? 'over' : ''}" style="width:${w(direct)}"></i></div><b>${T('{n} gas', { n: fmt(direct) })}</b><span class="tag ${blocks > 1 ? 'bad' : 'warn'}">${blocksTxt} · ${okb(direct)} OKB</span></div>
+      <div class="cost"><span>${run ? T('Through Overclock, nobody cheats') : T('Through Overclock, nobody cheats (estimate)')}</span><div class="track"><i style="width:${w(oc)}"></i></div><b>${run ? '' : '≈ '}${T('{n} gas', { n: fmt(oc) })}</b><span class="tag ${ratio >= 1 ? 'ok' : 'same'}">${ratio >= 1 ? T('{n}× less', { n: fmt(ratio) }) : T('direct is cheaper here')} · ${okb(oc)} OKB</span></div>
     </div>
-    <p class="label">${run ? `Measured: the job's post, claim and finalize. Direct is ${run.directGas ? 'the measured or estimated cost of' : 'gates × beats × 2,400 gas for'} ${fmt(beats)} beat${beats > 1 ? 's' : ''} through TapeOut.` : `Nothing has run this circuit yet, so this compares ${fmt(beats)} beat${beats > 1 ? 's' : ''} directly (gates × beats × 2,400 gas) with the honest path of our three mainnet jobs (0.6M to 2.2M gas, whatever the beats).`} OKB at ${GWEI} gwei.</p>`;
+    <p class="label">${run ? (run.directGas ? T('Measured: the job\'s post, claim and finalize. Direct is the measured or estimated cost of {n} beat{s} through TapeOut.', beatsS) : T('Measured: the job\'s post, claim and finalize. Direct is gates × beats × 2,400 gas for {n} beat{s} through TapeOut.', beatsS)) : T('Nothing has run this circuit yet, so this compares {n} beat{s} directly (gates × beats × 2,400 gas) with the honest path of our three mainnet jobs (0.6M to 2.2M gas, whatever the beats).', beatsS)} ${T('OKB at {gwei} gwei.', { gwei: GWEI })}</p>`;
   }
-  const txChips = (list, chainId) => list && list.length ? `<div class="txs">${list.map((t) => `<a href="${explorer(chainId)}/tx/${esc(t.tx)}" target="_blank" rel="noopener"><b>${esc(t.what)}</b> <span>${short(t.tx)}${t.gas ? ` · ${fmt(t.gas)} gas` : ''}</span></a>`).join('')}</div>` : '';
+  const txChips = (list, chainId) => list && list.length ? `<div class="txs">${list.map((t) => `<a href="${explorer(chainId)}/tx/${esc(t.tx)}" target="_blank" rel="noopener"><b>${esc(TD(t.what))}</b> <span>${short(t.tx)}${t.gas ? T(' · {n} gas', { n: fmt(t.gas) }) : ''}</span></a>`).join('')}</div>` : '';
 
   function renderCircuit(cpu, id) {
     const el = $('circuitBody');
     const c = ADDR.test(cpu) ? circuits.get(keyOf(cpu, id)) : null;
     if (!c) {
-      document.title = 'Overclock · Circuit';
-      const link = ADDR.test(cpu) && id >= 1 ? `<a class="btn primary" href="#try?cpu=${esc(cpu)}&id=${id}&beats=1">Run it in your browser <span class="arr">→</span></a>` : '';
-      el.innerHTML = `<div class="intro"><a class="back" href="#floor">← The Floor</a><h1>Circuit not on the Floor</h1><p>${ADDR.test(cpu) ? `${short(cpu)} #${esc(id)} isn't in the census or the runner's index. It may have been taped out after the census, or the link may be wrong.` : 'That link is not a processor address and circuit ID.'}</p></div>${link ? `<div class="cta">${link}</div>` : ''}`;
+      document.title = T('Overclock · Circuit');
+      const link = ADDR.test(cpu) && id >= 1 ? `<a class="btn primary" href="#try?cpu=${esc(cpu)}&id=${id}&beats=1">${T('Run it in your browser')} <span class="arr">→</span></a>` : '';
+      el.innerHTML = `<div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><h1>${T('Circuit not on the Floor')}</h1><p>${ADDR.test(cpu) ? T('{addr} #{id} isn\'t in the census or the runner\'s index. It may have been taped out after the census, or the link may be wrong.', { addr: short(cpu), id: esc(id) }) : T('That link is not a processor address and circuit ID.')}</p></div>${link ? `<div class="cta">${link}</div>` : ''}`;
       return;
     }
     const st = statusOf(c), runs = runsOf(c), certs = certsOf(c);
@@ -142,47 +148,55 @@
     document.title = `Overclock · ${label(c)}`;
     const peers = [...circuits.values()].filter((x) => x.shape === c.shape).length;
     const beatGas = c.gates * GAS_PER_GATE;
-    const reach = beatGas > BLOCK_GAS ? `One beat costs ${(beatGas / BLOCK_GAS).toFixed(2)} blocks of gas: TapeOut can't run it even once in a transaction.` : `TapeOut can run ${fmt(Math.floor(BLOCK_GAS / beatGas))} beat${Math.floor(BLOCK_GAS / beatGas) > 1 ? 's' : ''} in a block.`;
-    const what = `${fmt(c.gates)} gates, ${fmt(c.nIn)} input${c.nIn === 1 ? '' : 's'}, ${fmt(c.nOut)} output${c.nOut === 1 ? '' : 's'}` + (c.nState ? `, ${fmt(c.nState)} bits of state: a machine that takes a step per beat.` : ', no state: one evaluation answers it.') + ' ' + reach
-      + (c.kind === 'miner' ? ` A FabX miner design: ${fmt(peers)} circuit${peers > 1 ? 's' : ''} on X Layer ${peers > 1 ? 'have' : 'has'} exactly this shape.` : peers > 1 ? ` ${fmt(peers)} circuits on X Layer share this shape.` : '');
+    const perBlock = Math.floor(BLOCK_GAS / beatGas);
+    const reach = beatGas > BLOCK_GAS ? T('One beat costs {n} blocks of gas: TapeOut can\'t run it even once in a transaction.', { n: (beatGas / BLOCK_GAS).toFixed(2) }) : T('TapeOut can run {n} beat{s} in a block.', { n: fmt(perBlock), s: plural(perBlock) });
+    const shape = { gates: fmt(c.gates), nIn: fmt(c.nIn), s1: c.nIn === 1 ? '' : 's', nOut: fmt(c.nOut), s2: c.nOut === 1 ? '' : 's', nState: fmt(c.nState) };
+    const what = [
+      c.nState ? T('{gates} gates, {nIn} input{s1}, {nOut} output{s2}, {nState} bits of state: a machine that takes a step per beat.', shape) : T('{gates} gates, {nIn} input{s1}, {nOut} output{s2}, no state: one evaluation answers it.', shape),
+      reach,
+      c.kind === 'miner' ? T('A FabX miner design: {n} circuit{s} on X Layer {have} exactly this shape.', { n: fmt(peers), s: plural(peers), have: peers > 1 ? 'have' : 'has' }) : peers > 1 ? T('{n} circuits on X Layer share this shape.', { n: fmt(peers) }) : '',
+    ].filter(Boolean).join(sp());
     const url = location.href.split('#')[0] + circuitHref(c);
-    const text = `${label(c)} on X Layer: ${STATUS[st][1].toLowerCase()} on Overclock`;
-    const owner = c.owner ? `<a href="#owner?addr=${c.owner}">${short(c.owner)}</a> <a class="muted" href="${EXPLORER}/address/${c.owner}" target="_blank" rel="noopener">explorer</a>` : '<span class="muted">not in the census</span>';
+    const text = T('{name} on X Layer: {status} on Overclock', { name: label(c), status: sname(st).toLowerCase() });
+    const owner = c.owner ? `<a href="#owner?addr=${c.owner}">${short(c.owner)}</a> <a class="muted" href="${EXPLORER}/address/${c.owner}" target="_blank" rel="noopener">${T('explorer')}</a>` : `<span class="muted">${T('not in the census')}</span>`;
     const runCards = runs.length ? runs.map((r) => `<div class="card">
-      <div class="top"><h3>Job ${r.jobId} <span class="dim">on ${esc((runsDoc.networks && runsDoc.networks[r.chainId] && runsDoc.networks[r.chainId].name) || 'chain ' + r.chainId)}</span></h3>${tag(r.status === 'final' ? 'final' : 'running')}</div>
-      <p class="muted">${esc(r.what || '')}</p>
-      <dl class="kv"><dt>Beats</dt><dd>${fmt(r.beats)}</dd><dt>Steps committed</dt><dd>${fmt(r.steps || 0)}</dd><dt>Fee · bond</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>Disputes</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${fmt(r.disputeTxs)} transactions)` : ''}</dd>` : ''}<dt>Contract</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
-      ${r.outcome ? `<p class="muted">${esc(r.outcome)}</p>` : ''}${txChips(r.txs, r.chainId)}</div>`).join('') : `<div class="card"><div class="top"><h3>Not run yet</h3>${tag('queued')}</div><p class="muted">Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.</p></div>`;
-    const certCard = certs.length ? certs.map((x) => `<div class="card"><div class="top"><h3>Certificate</h3><span class="tag ${x.status === 'certified' ? 'ok' : 'bad'}">${x.status === 'certified' ? 'Certified' : 'Failed'}</span></div>
-      <p class="muted">${x.mismatches === 0 ? `This design matched its reference on all ${fmt(x.inputs)} inputs, settled as an Overclock job.` : `${fmt(x.mismatches)} mismatch${x.mismatches > 1 ? 'es' : ''} in ${fmt(x.inputs)} inputs${x.firstFailingInput ? `; first failing input ${esc(x.firstFailingInput)}` : ''}.`}</p>
-      <dl class="kv">${x.reference ? `<dt>Reference</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>Inputs checked</dt><dd>${fmt(x.inputs)}</dd><dt>Mismatches</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>Job</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
-      : `<div class="card"><div class="top"><h3>Certificate</h3><span class="tag same">None yet</span></div><p class="muted">A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit${c.kind === 'miner' ? `; miner certificates are issued per shape, and this shape has ${fmt(peers)} circuit${peers > 1 ? 's' : ''}` : ''}.</p></div>`;
+      <div class="top"><h3>${T('Job {id} <span class="dim">on {net}</span>', { id: r.jobId, net: esc((runsDoc.networks && runsDoc.networks[r.chainId] && runsDoc.networks[r.chainId].name) || T('chain {id}', { id: r.chainId })) })}</h3>${tag(r.status === 'final' ? 'final' : 'running')}</div>
+      <p class="muted">${esc(TD(r.what || ''))}</p>
+      <dl class="kv"><dt>${T('Beats')}</dt><dd>${fmt(r.beats)}</dd><dt>${T('Steps committed')}</dt><dd>${fmt(r.steps || 0)}</dd><dt>${T('Fee · bond')}</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>${T('Disputes')}</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${T('{n} transactions', { n: fmt(r.disputeTxs) })})` : ''}</dd>` : ''}<dt>${T('Contract')}</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
+      ${r.outcome ? `<p class="muted">${esc(TD(r.outcome))}</p>` : ''}${txChips(r.txs, r.chainId)}</div>`).join('') : `<div class="card"><div class="top"><h3>${T('Not run yet')}</h3>${tag('queued')}</div><p class="muted">${T('Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.')}</p></div>`;
+    const certCard = certs.length ? certs.map((x) => `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag ${x.status === 'certified' ? 'ok' : 'bad'}">${x.status === 'certified' ? T('Certified') : T('Failed')}</span></div>
+      <p class="muted">${x.mismatches === 0 ? T('This design matched its reference on all {n} inputs, settled as an Overclock job.', { n: fmt(x.inputs) }) : T('{m} mismatch{es} in {n} inputs', { m: fmt(x.mismatches), es: x.mismatches > 1 ? 'es' : '', n: fmt(x.inputs) }) + (x.firstFailingInput ? T('; first failing input {input}', { input: esc(x.firstFailingInput) }) : '') + T('.')}</p>
+      <dl class="kv">${x.reference ? `<dt>${T('Reference')}</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>${T('Inputs checked')}</dt><dd>${fmt(x.inputs)}</dd><dt>${T('Mismatches')}</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>${T('Job')}</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
+      : `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag same">${T('None yet')}</span></div><p class="muted">${T('A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit')}${c.kind === 'miner' ? T('; miner certificates are issued per shape, and this shape has {n} circuit{s}', { n: fmt(peers), s: plural(peers) }) : ''}${T('.')}</p></div>`;
     el.innerHTML = `
-      <div class="intro"><a class="back" href="#floor">← The Floor</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
-        <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · not in the census snapshot'}</p></div>
-      <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">gates per beat</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">state bits</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">beats run</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">steps settled</span></div></div>
-      <section><div class="sec-head"><h2>What it is</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>Owner</dt><dd>${owner}</dd><dt>Processor</dt><dd><code>${c.cpu}</code></dd><dt>Circuit</dt><dd>#${c.id}</dd></dl>
-        <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">Run it in your browser <span class="arr">→</span></a></div></div></section>
-      <section><div class="sec-head"><h2>Current state</h2></div>${runCards}</section>
-      <section><div class="sec-head"><h2>Certificate</h2></div>${certCard}</section>
-      <section><div class="sec-head"><h2>Direct cost vs Overclock</h2></div><div class="card">${costs(c, run)}</div></section>
-      <section><div class="sec-head"><h2>Share</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
-        <div class="row"><button type="button" class="btn" id="shareCopy">Copy link</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">Post on X</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
+      <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
+        <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</p></div>
+      <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
+      <section><div class="sec-head"><h2>${T('What it is')}</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><code>${c.cpu}</code></dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd></dl>
+        <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a></div></div></section>
+      <section><div class="sec-head"><h2>${T('Current state')}</h2></div>${runCards}</section>
+      <section><div class="sec-head"><h2>${T('Certificate')}</h2></div>${certCard}</section>
+      <section><div class="sec-head"><h2>${T('Direct cost vs Overclock')}</h2></div><div class="card">${costs(c, run)}</div></section>
+      <section><div class="sec-head"><h2>${T('Share')}</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
+        <div class="row"><button type="button" class="btn" id="shareCopy">${T('Copy link')}</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">${T('Post on X')}</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
   }
 
   // ------------------------------------------------------------ owner lookup
-  let ownerAddr = '';
+  let ownerAddr = '', lastQuery = null, noteFn = null;
+  // The note under the form: text from a function, so it can be said again in another language.
+  function say(fn, bad) { noteFn = fn; const note = $('ownerNote'); note.textContent = fn ? fn() : ''; note.classList.toggle('bad', !!bad && !!fn); }
   function renderOwner(addr, quiet) {
-    const out = $('ownerOut'), note = $('ownerNote');
+    const out = $('ownerOut');
     addr = (addr || '').trim();
-    out.innerHTML = ''; note.textContent = ''; note.classList.remove('bad');
+    lastQuery = addr;
+    out.innerHTML = ''; say(null);
     if (!addr) return;
-    if (!ADDR.test(addr)) { note.textContent = 'That is not an address: 0x and 40 hex digits.'; note.classList.add('bad'); return; }
+    if (!ADDR.test(addr)) { say(() => T('That is not an address: 0x and 40 hex digits.'), true); return; }
     ownerAddr = addr;
     const mine = [...circuits.values()].filter((c) => c.owner && c.owner.toLowerCase() === addr.toLowerCase()).sort((a, b) => b.gates - a.gates);
     if (!quiet) history.replaceState(null, '', `#owner?addr=${addr}`);
     if (!mine.length) {
-      out.innerHTML = `<div class="card"><h3>No circuits on the Floor for ${short(addr)}</h3><p class="muted">The census covers the circuits a block can't run (snapshot at block ${census ? fmt(census.summary.block) : '?'}). If this address taped one out since, paste its processor and ID in <a href="#try">Your circuit</a>.</p></div>`;
+      out.innerHTML = `<div class="card"><h3>${T('No circuits on the Floor for {addr}', { addr: short(addr) })}</h3><p class="muted">${T('The census covers the circuits a block can\'t run (snapshot at block {block}). If this address taped one out since, paste its processor and ID in <a href="#try">Your circuit</a>.', { block: census ? fmt(census.summary.block) : '?' })}</p></div>`;
       return;
     }
     const by = { queued: 0, running: 0, final: 0, certified: 0 };
@@ -191,12 +205,12 @@
     const SHOW = 50, more = mine.length - SHOW;
     const row = (c) => `<tr><td><a class="ev" href="${circuitHref(c)}"><b>${esc(c.name || short(c.cpu))}</b> <span class="muted">#${c.id}</span></a></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${tag(statusOf(c))}</td></tr>`;
     out.innerHTML = `
-      <div class="specs"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">circuits on the Floor</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">runs</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">certificates</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">queued</span></div></div>
-      <section><div class="sec-head"><h2>Your circuits</h2><p class="label"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${short(addr)}</a></p></div>
-        <div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th class="num">Gates</th><th class="num">State bits</th><th>Status</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
-        ${more > 0 ? `<div class="row"><button type="button" id="ownerMore">Show the other ${fmt(more)}</button></div>` : ''}</section>
-      ${runs.length ? `<section><div class="sec-head"><h2>Runs</h2></div><div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th>Job</th><th>Result</th><th class="num">Gas, Overclock vs direct</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-      ${certs.length ? `<section><div class="sec-head"><h2>Certificates</h2></div><div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th class="num">Inputs checked</th><th class="num">Mismatches</th></tr></thead><tbody>${certs.map(([c, x]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td class="num">${fmt(x.inputs)}</td><td class="num">${fmt(x.mismatches)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+      <div class="specs"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">${T('circuits on the Floor')}</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">${T('runs')}</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">${T('queued')}</span></div></div>
+      <section><div class="sec-head"><h2>${T('Your circuits')}</h2><p class="label"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${short(addr)}</a></p></div>
+        <div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Gates')}</th><th class="num">${T('State bits')}</th><th>${T('Status')}</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
+        ${more > 0 ? `<div class="row"><button type="button" id="ownerMore">${T('Show the other {n}', { n: fmt(more) })}</button></div>` : ''}</section>
+      ${runs.length ? `<section><div class="sec-head"><h2>${T('Runs')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Job')}</th><th>${T('Result')}</th><th class="num">${T('Gas, Overclock vs direct')}</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${certs.length ? `<section><div class="sec-head"><h2>${T('Certificates')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Inputs checked')}</th><th class="num">${T('Mismatches')}</th></tr></thead><tbody>${certs.map(([c, x]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td class="num">${fmt(x.inputs)}</td><td class="num">${fmt(x.mismatches)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
     const btn = $('ownerMore');
     if (btn) btn.addEventListener('click', () => { $('ownerRows').innerHTML = mine.map(row).join(''); btn.remove(); });
   }
@@ -204,19 +218,19 @@
   // The wallet is found by run.js (window.OCWallet); without it, fall back to whatever the browser injects.
   const wallets = () => {
     if (window.OCWallet) return window.OCWallet.wallets();
-    const w = window.okxwallet ? { info: { name: 'OKX Wallet' }, provider: window.okxwallet } : window.ethereum ? { info: { name: 'Browser wallet' }, provider: window.ethereum } : null;
+    const w = window.okxwallet ? { info: { name: 'OKX Wallet' }, provider: window.okxwallet } : window.ethereum ? { info: { name: T('Browser wallet') }, provider: window.ethereum } : null;
     return w ? [w] : [];
   };
   function drawOwnerWallet() {
     const el = $('ownerWallet'), list = wallets();
-    if (!list.length) { el.innerHTML = '<p class="label">No wallet in this browser. Paste an address above, or open this page in OKX Wallet.</p>'; return; }
+    if (!list.length) { el.innerHTML = `<p class="label">${T('No wallet in this browser. Paste an address above, or open this page in OKX Wallet.')}</p>`; return; }
     el.innerHTML = '<div class="row"></div>';
     for (const d of list) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn';
-      b.textContent = `Connect ${d.info.name}`;
+      b.textContent = T('Connect {name}', { name: d.info.name });
       b.onclick = async () => {
-        try { const [a] = await d.provider.request({ method: 'eth_requestAccounts' }); $('ownerInput').value = a; renderOwner(a); } catch (e) { $('ownerNote').textContent = e.code === 4001 ? 'You declined it in your wallet.' : (e.message || String(e)); $('ownerNote').classList.add('bad'); }
+        try { const [a] = await d.provider.request({ method: 'eth_requestAccounts' }); $('ownerInput').value = a; renderOwner(a); } catch (e) { say(e.code === 4001 ? () => T('You declined it in your wallet.') : () => e.message || String(e), true); }
       };
       el.firstChild.appendChild(b);
     }
@@ -237,9 +251,13 @@
   $('ownerForm').addEventListener('submit', (e) => { e.preventDefault(); renderOwner($('ownerInput').value); });
   $('circuitBody').addEventListener('click', async (e) => {
     if (e.target.id !== 'shareCopy') return;
-    try { await navigator.clipboard.writeText($('shareUrl').textContent); e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = 'Copy link'; }, 1500); } catch (err) { /* clipboard blocked */ }
+    try { await navigator.clipboard.writeText($('shareUrl').textContent); e.target.textContent = T('Copied'); setTimeout(() => { e.target.textContent = T('Copy link'); }, 1500); } catch (err) { /* clipboard blocked */ }
   });
   addEventListener('hashchange', route);
+  addEventListener('oc:lang', () => {
+    counters(); renderFloor(); route(); drawOwnerWallet();
+    if (lastQuery != null) renderOwner(lastQuery, true); else if (noteFn) say(noteFn, true);
+  });
   addEventListener('oc:account', (e) => { $('ownerInput').value = e.detail; });
   addEventListener('eip6963:announceProvider', () => setTimeout(drawOwnerWallet, 450));
   refresh();

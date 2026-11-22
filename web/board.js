@@ -167,12 +167,13 @@
     const res = await batch(calls);
     for (const list of res) for (const l of list) addLog(rawLog(l));
   }
-  let gapNote = '';
+  let gapNote = null;
   async function scanTail(latest) {
     let from = store.scanned + 1;
     if (from > latest) return;
     if (latest - from + 1 > TAIL) {
-      gapNote = `Blocks ${from.toLocaleString('en-US')}–${(latest - TAIL).toLocaleString('en-US')} were not scanned for events in this browser; claims and dispute moves in them are found from their timestamps.`;
+      const [a, z] = [from.toLocaleString('en-US'), (latest - TAIL).toLocaleString('en-US')];
+      gapNote = () => T('Blocks {a}–{z} were not scanned for events in this browser; claims and dispute moves in them are found from their timestamps.', { a, z });
       from = latest - TAIL + 1;
     }
     await scan(from, latest);
@@ -209,12 +210,12 @@
   const txLink = (tx, label, cls = '') => `<a class="${cls}" href="${EXPLORER}/tx/${tx}" title="${tx}"><b>${label}</b> <span>${tx.slice(0, 8)}</span></a>`;
   const dur = (s) => {
     s = Math.max(0, Math.round(s));
-    if (s < 60) return `${s}s`;
-    if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
-    if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
-    return `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h`;
+    if (s < 60) return T('{s}s', { s });
+    if (s < 3600) return T('{m}m {s}s', { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') });
+    if (s < 86400) return T('{h}h {m}m', { h: Math.floor(s / 3600), m: Math.floor(s % 3600 / 60) });
+    return T('{d}d {h}h', { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600) });
   };
-  const ago = (t) => (t ? dur(chainNow() - t) + ' ago' : '');
+  const ago = (t) => (t ? T('{t} ago', { t: dur(chainNow() - t) }) : '');
   let headTs = 0, headAt = 0;
   const chainNow = () => headTs + (Date.now() - headAt) / 1000;
   const countdown = (until) => `<span data-until="${until}">${dur(until - chainNow())}</span>`;
@@ -257,76 +258,77 @@
     const live = games.filter((g) => g.level !== 255 && g.deadline !== 0);
 
     $('liveSpecs').innerHTML = [
-      [fmt(jobs.length), 'jobs posted'],
-      [fmt(finals.length), 'finalized'],
-      [fmt(caught.length), ['cheats caught', forcedCaught.size ? `${forcedCaught.size} forced error${forcedCaught.size > 1 ? 's' : ''} caught` : '', live.length ? `${live.length} dispute${live.length > 1 ? 's' : ''} live` : ''].filter(Boolean).join(' · ')],
-      [okb(paid).replace(' OKB', '<small> OKB</small>'), 'fees paid out'],
+      [fmt(jobs.length), T('jobs posted')],
+      [fmt(finals.length), T('finalized')],
+      [fmt(caught.length), [T('cheats caught'), forcedCaught.size ? T('{n} forced error{s} caught', { n: forcedCaught.size, s: forcedCaught.size > 1 ? 's' : '' }) : '', live.length ? T('{n} dispute{s} live', { n: live.length, s: live.length > 1 ? 's' : '' }) : ''].filter(Boolean).join(' · ')],
+      [okb(paid).replace(' OKB', '<small> OKB</small>'), T('fees paid out')],
     ].map(([v, k]) => `<div class="spec"><span class="v">${v}</span><span class="label">${k}</span></div>`).join('');
 
     // the landing's live line: the newest job, read from the chain like everything else here
     const hero = $('heroLive');
     if (hero && jobs.length) {
       const j = jobs[jobs.length - 1];
-      const st = j.finalized ? 'finalized' : j.challenged ? 'in dispute' : j.claimant !== ZERO ? 'claimed' : 'open';
-      hero.innerHTML = `<i></i><span>Live on X Layer · job ${j.jobId} ${st} · ${fmt(j.beats * (j.flat + j.nState))} steps${d.complete ? ` · ${fmt(caught.length)} cheat${caught.length === 1 ? '' : 's'} caught` : ''}</span>`;
+      const st = T(j.finalized ? 'finalized' : j.challenged ? 'in dispute' : j.claimant !== ZERO ? 'claimed' : 'open');
+      hero.innerHTML = `<i></i><span>${T('Live on X Layer · job {id} {status} · {steps} steps', { id: j.jobId, status: st, steps: fmt(j.beats * (j.flat + j.nState)) })}${d.complete ? T(' · {n} cheat{s} caught', { n: fmt(caught.length), s: caught.length === 1 ? '' : 's' }) : ''}</span>`;
       hero.hidden = false;
       if ($('heroTag')) $('heroTag').hidden = true;
     }
     // jobs, newest first
     const jobHtml = [...jobs].reverse().map((j) => {
       let cls, tag, until = '';
-      if (j.finalized) { cls = 's-final'; tag = '<span class="tag ok">finalized</span>'; }
-      else if (j.challenged) { cls = 's-dispute'; tag = '<span class="tag bad">in dispute</span>'; }
+      if (j.finalized) { cls = 's-final'; tag = `<span class="tag ok">${T('finalized')}</span>`; }
+      else if (j.challenged) { cls = 's-dispute'; tag = `<span class="tag bad">${T('in dispute')}</span>`; }
       else if (j.claimant !== ZERO) {
         const end = j.claimedAt + win;
         cls = 's-claimed';
-        tag = end <= chainNow() ? '<span class="tag warn">ready to finalize</span>' : '<span class="tag warn">claimed</span>';
-        until = end > chainNow() ? `<dt>Finalizes in</dt><dd>${countdown(end)}</dd>` : '';
-      } else { cls = 's-open'; tag = '<span class="tag same">open</span>'; }
+        tag = end <= chainNow() ? `<span class="tag warn">${T('ready to finalize')}</span>` : `<span class="tag warn">${T('claimed')}</span>`;
+        until = end > chainNow() ? `<dt>${T('Finalizes in')}</dt><dd>${countdown(end)}</dd>` : '';
+      } else { cls = 's-open'; tag = `<span class="tag same">${T('open')}</span>`; }
       const ev = byJob.get(j.jobId) || [];
       const links = [];
       let pending = null;
+      const claimedB = `<b>${T('claimed')}</b>`;
       for (const e of ev) {
-        if (e.name === 'JobPosted') links.push(txLink(e.tx, 'posted'));
-        else if (e.name === 'Continued') links.push(txLink(e.tx, `continues #${e.parentJobId}`));
-        else if (e.name === 'Claimed') { pending = links.length; links.push(txLink(e.tx, 'claimed')); }
-        else if (e.name === 'ForcedCommitted') links.push(txLink(e.tx, 'runner committed'));
+        if (e.name === 'JobPosted') links.push(txLink(e.tx, T('posted')));
+        else if (e.name === 'Continued') links.push(txLink(e.tx, T('continues #{id}', { id: e.parentJobId })));
+        else if (e.name === 'Claimed') { pending = links.length; links.push(txLink(e.tx, T('claimed'))); }
+        else if (e.name === 'ForcedCommitted') links.push(txLink(e.tx, T('runner committed')));
         else if (e.name === 'ForcedRevealed') {
-          if (pending != null) links[pending] = links[pending].replace('<b>claimed</b>', '<b>forced claim</b>');
-          links.push(txLink(e.tx, 'forced error revealed, bond refunded', 'ok'));
-        } else if (e.name === 'ForcedCaught') links.push(txLink(e.tx, `forced error caught · jackpot ${okb(e.jackpot)}`, 'ok'));
-        else if (e.name === 'Challenged') links.push(txLink(e.tx, `challenged · game ${e.gameId}`, 'lie'));
+          if (pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('forced claim')}</b>`);
+          links.push(txLink(e.tx, T('forced error revealed, bond refunded'), 'ok'));
+        } else if (e.name === 'ForcedCaught') links.push(txLink(e.tx, T('forced error caught · jackpot {amt}', { amt: okb(e.jackpot) }), 'ok'));
+        else if (e.name === 'Challenged') links.push(txLink(e.tx, T('challenged · game {id}', { id: e.gameId }), 'lie'));
         else if (e.name === 'Resolved') {
           if (forcedCaught.has(e.gameId)) { // its ForcedCaught link above is this transaction
-            if (pending != null) links[pending] = links[pending].replace('<b>claimed</b>', '<b>forced claim</b>');
+            if (pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('forced claim')}</b>`);
           } else {
             const won = challengerWon(e) && !stale(e);
-            if (won && pending != null) links[pending] = links[pending].replace('<b>claimed</b>', '<b>wrong claim</b>').replace('class=""', 'class="lie"');
-            links.push(txLink(e.tx, stale(e) ? 'refunded' : won ? 'cheat caught' : 'claim upheld', won ? 'ok' : ''));
+            if (won && pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('wrong claim')}</b>`).replace('class=""', 'class="lie"');
+            links.push(txLink(e.tx, stale(e) ? T('refunded') : won ? T('cheat caught') : T('claim upheld'), won ? 'ok' : ''));
           }
-        } else if (e.name === 'Finalized') links.push(txLink(e.tx, 'finalized', 'ok'));
+        } else if (e.name === 'Finalized') links.push(txLink(e.tx, T('finalized'), 'ok'));
       }
       const square = j.nState > 0 && j.nState <= 4096 && Number.isInteger(Math.sqrt(j.nState));
-      const states = square ? `<div class="states"><figure><canvas data-state="${j.state}" data-n="${j.nState}" aria-label="Starting state"></canvas><figcaption>start state</figcaption></figure>${j.claimant !== ZERO ? `<figure><canvas data-state="${j.newState}" data-n="${j.nState}" aria-label="Claimed final state"></canvas><figcaption>${j.finalized ? 'final state' : 'claimed state'}</figcaption></figure>` : ''}</div>` : '';
+      const states = square ? `<div class="states"><figure><canvas data-state="${j.state}" data-n="${j.nState}" aria-label="${T('Starting state')}"></canvas><figcaption>${T('start state')}</figcaption></figure>${j.claimant !== ZERO ? `<figure><canvas data-state="${j.newState}" data-n="${j.nState}" aria-label="${T('Claimed final state')}"></canvas><figcaption>${j.finalized ? T('final state') : T('claimed state')}</figcaption></figure>` : ''}</div>` : '';
       return `<article class="ticket ${cls}">
-        <div class="top"><h3>Job ${j.jobId}</h3>${tag}</div>
+        <div class="top"><h3>${T('Job {id}', { id: j.jobId })}</h3>${tag}</div>
         <dl class="kv">
-          <dt>Circuit</dt><dd>#${j.id} on ${aLink(j.cpu)}</dd>
-          <dt>Run</dt><dd>${fmt(j.beats)} beat${j.beats === 1 ? '' : 's'} · ${fmt(j.beats * (j.flat + j.nState))} steps</dd>
-          <dt>Fee</dt><dd>${okb(j.fee)}</dd>
-          ${v2 ? `<dt>Bond</dt><dd>${okb(bondOf(j))}</dd>` : ''}
-          ${j.parent ? `<dt>Continues</dt><dd>job ${j.parent - 1}</dd>` : ''}
-          <dt>Operator</dt><dd>${j.claimant !== ZERO ? aLink(j.claimant) : 'none yet'}</dd>
+          <dt>${T('Circuit')}</dt><dd>${T('#{id} on {addr}', { id: j.id, addr: aLink(j.cpu) })}</dd>
+          <dt>${T('Run')}</dt><dd>${T('{n} beat{s}', { n: fmt(j.beats), s: j.beats === 1 ? '' : 's' })} · ${T('{n} steps', { n: fmt(j.beats * (j.flat + j.nState)) })}</dd>
+          <dt>${T('Fee')}</dt><dd>${okb(j.fee)}</dd>
+          ${v2 ? `<dt>${T('Bond')}</dt><dd>${okb(bondOf(j))}</dd>` : ''}
+          ${j.parent ? `<dt>${T('Continues')}</dt><dd>${T('job {id}', { id: j.parent - 1 })}</dd>` : ''}
+          <dt>${T('Operator')}</dt><dd>${j.claimant !== ZERO ? aLink(j.claimant) : T('none yet')}</dd>
           ${until}
         </dl>
         ${states}
-        <div class="txs">${links.join('') || '<span class="empty">transactions not found yet</span>'}</div>
+        <div class="txs">${links.join('') || `<span class="empty">${T('transactions not found yet')}</span>`}</div>
       </article>`;
     });
-    $('jobs').innerHTML = jobHtml.join('') || '<p class="empty">No jobs posted yet.</p>';
+    $('jobs').innerHTML = jobHtml.join('') || `<p class="empty">${T('No jobs posted yet.')}</p>`;
     $('jobs').querySelectorAll('canvas[data-state]').forEach((cv) => drawState(cv, cv.dataset.state, Number(cv.dataset.n)));
 
-    const TURN = ['claimant to reveal', 'challenger to pick', 'challenger to prove the step'];
+    const TURN = [T('claimant to reveal'), T('challenger to pick'), T('challenger to prove the step')];
     $('games').innerHTML = [...games].reverse().map((g) => {
       const ev = byGame.get(g.gameId) || [];
       const res = ev.find((e) => e.name === 'Resolved');
@@ -334,33 +336,33 @@
       const moves = ev.filter((e) => MOVES.has(e.name));
       const fc = forcedCaught.get(g.gameId);
       const open = g.level !== 255 && g.deadline !== 0;
-      const where = open ? `level ${g.level} · ${TURN[g.turn] || 'settling'} · ${countdown(g.deadline)} left` : `${moves.length} moves`;
-      let outcome = 'open';
+      const where = open ? T('level {l} · {turn} · {left} left', { l: g.level, turn: TURN[g.turn] || T('settling'), left: countdown(g.deadline) }) : T('{n} moves', { n: moves.length });
+      let outcome = T('open');
       if (res) {
         const won = challengerWon(res);
         // v2 splits the loser's bond: half to the winner, half to the slashed pool (none of it on a refund or a forced error)
-        const split = v2 && !stale(res) && !fc ? ' <small>half the loser\'s bond slashed</small>' : '';
-        const tagged = fc ? `<span class="tag ok">forced error caught</span> jackpot ${okb(fc.jackpot)}` : stale(res) ? '<span class="tag same">refunded</span>' : won ? '<span class="tag ok">cheat caught</span>' : '<span class="tag warn">claim upheld</span>';
-        outcome = `${tagged} ${esc(res.reason)}${split}`;
+        const split = v2 && !stale(res) && !fc ? ` <small>${T('half the loser\'s bond slashed')}</small>` : '';
+        const tagged = fc ? `<span class="tag ok">${T('forced error caught')}</span> ${T('jackpot {amt}', { amt: okb(fc.jackpot) })}` : stale(res) ? `<span class="tag same">${T('refunded')}</span>` : won ? `<span class="tag ok">${T('cheat caught')}</span>` : `<span class="tag warn">${T('claim upheld')}</span>`;
+        outcome = `${tagged} ${esc(TD(res.reason))}${split}`;
       }
-      else if (!open) outcome = 'settled';
-      const moveLinks = moves.map((e) => txLink(e.tx, `${e.name === 'Picked' ? 'pick' : 'reveal'} L${e.level}`)).join('');
-      const txs = [start ? txLink(start.tx, 'challenge', 'lie') : '', moves.length ? `<details><summary>${moves.length} moves</summary><div class="txs">${moveLinks}</div></details>` : '', res ? txLink(res.tx, 'resolve', 'ok') : ''].join('');
+      else if (!open) outcome = T('settled');
+      const moveLinks = moves.map((e) => txLink(e.tx, T(e.name === 'Picked' ? 'pick L{l}' : 'reveal L{l}', { l: e.level }))).join('');
+      const txs = [start ? txLink(start.tx, T('challenge'), 'lie') : '', moves.length ? `<details><summary>${T('{n} moves', { n: moves.length })}</summary><div class="txs">${moveLinks}</div></details>` : '', res ? txLink(res.tx, T('resolve'), 'ok') : ''].join('');
       return `<tr><td>${g.gameId}</td><td>${g.jobId}</td><td>${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="empty">No disputes yet. Every claim so far has gone unchallenged or been upheld.</td></tr>';
+    }).join('') || `<tr><td colspan="6" class="empty">${T('No disputes yet. Every claim so far has gone unchallenged or been upheld.')}</td></tr>`;
 
-    const LABEL = { JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' };
+    const LABEL = Object.fromEntries(Object.entries({ JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' }).map(([k, v]) => [k, T(v)]));
     const detail = (e) => {
       switch (e.name) {
-        case 'JobPosted': return `job ${e.jobId} · circuit #${e.id} · ${fmt(e.beats)} beats`;
-        case 'Claimed': return `job ${e.jobId} by ${aLink(e.who)}`;
-        case 'Challenged': return `job ${e.jobId} by ${aLink(e.who)} · game ${e.gameId}`;
-        case 'Revealed': case 'Revealed16': case 'Picked': return `game ${e.gameId} · level ${e.level}${e.nodes ? ` · ${e.nodes.length} nodes` : ''}`;
-        case 'ForcedCommitted': case 'ForcedRevealed': return `job ${e.jobId}`;
-        case 'ForcedCaught': return `job ${e.jobId} · ${aLink(e.who)} earns ${okb(e.jackpot)}`;
-        case 'Resolved': return `job ${e.jobId} · ${aLink(e.who)} wins · ${esc(e.reason)}`;
-        case 'Finalized': return `job ${e.jobId}`;
-        case 'Continued': return `job ${e.jobId} continues job ${e.parentJobId}`;
+        case 'JobPosted': return T('job {id} · circuit #{circuit} · {n} beats', { id: e.jobId, circuit: e.id, n: fmt(e.beats) });
+        case 'Claimed': return T('job {id} by {who}', { id: e.jobId, who: aLink(e.who) });
+        case 'Challenged': return T('job {id} by {who} · game {game}', { id: e.jobId, who: aLink(e.who), game: e.gameId });
+        case 'Revealed': case 'Revealed16': case 'Picked': return T('game {game} · level {l}', { game: e.gameId, l: e.level }) + (e.nodes ? T(' · {n} nodes', { n: e.nodes.length }) : '');
+        case 'ForcedCommitted': case 'ForcedRevealed': return T('job {id}', { id: e.jobId });
+        case 'ForcedCaught': return T('job {id} · {who} earns {amt}', { id: e.jobId, who: aLink(e.who), amt: okb(e.jackpot) });
+        case 'Resolved': return T('job {id} · {who} wins · {reason}', { id: e.jobId, who: aLink(e.who), reason: esc(TD(e.reason)) });
+        case 'Finalized': return T('job {id}', { id: e.jobId });
+        case 'Continued': return T('job {id} continues job {parent}', { id: e.jobId, parent: e.parentJobId });
       }
       return '';
     };
@@ -372,20 +374,20 @@
       if (move && prev && prev.moves && prev.gameId === e.gameId) { prev.moves++; prev.last = e; continue; }
       rows.push(move ? { moves: 1, gameId: e.gameId, last: e } : { last: e });
     }
-    $('feedNote').title = gapNote;
+    $('feedNote').title = gapNote ? gapNote() : '';
     $('feed').innerHTML = rows.slice(-8).reverse().map((r) => {
       const e = r.last, t = store.times[e.block];
-      const what = r.moves ? (r.moves === 1 ? LABEL[e.name] : 'dissection') : LABEL[e.name];
-      const info = r.moves && r.moves > 1 ? `game ${e.gameId} · ${r.moves} moves, down to level ${e.level}` : detail(e);
-      return `<tr><td title="${t ? new Date(t * 1000).toISOString() : ''}">${t ? ago(t) : 'block ' + fmt(e.block)}</td><td><a class="ev" href="${EXPLORER}/tx/${e.tx}">${what}</a></td><td>${info}</td><td><a href="${EXPLORER}/tx/${e.tx}" title="${e.tx}">${e.tx.slice(0, 10)}</a></td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="empty">No events found yet.</td></tr>';
+      const what = r.moves ? (r.moves === 1 ? LABEL[e.name] : T('dissection')) : LABEL[e.name];
+      const info = r.moves && r.moves > 1 ? T('game {game} · {n} moves, down to level {l}', { game: e.gameId, n: r.moves, l: e.level }) : detail(e);
+      return `<tr><td title="${t ? new Date(t * 1000).toISOString() : ''}">${t ? ago(t) : T('block {n}', { n: fmt(e.block) })}</td><td><a class="ev" href="${EXPLORER}/tx/${e.tx}">${what}</a></td><td>${info}</td><td><a href="${EXPLORER}/tx/${e.tx}" title="${e.tx}">${e.tx.slice(0, 10)}</a></td></tr>`;
+    }).join('') || `<tr><td colspan="4" class="empty">${T('No events found yet.')}</td></tr>`;
     const pct = (bps) => (bps / 100).toFixed(bps % 100 ? 1 : 0) + '%';
     $('feedNote').textContent = [
-      v2 ? `Bond ${okb(bond)} + ${pct(v2.bondBps)} of the fee` : `Bond ${okb(bond)}`,
-      `${dur(win)} challenge window`,
-      `${pct(feeBps)} protocol fee`,
-      v2 ? `${okb(v2.slashed)} slashed` : '',
-      v2 && v2.runner !== ZERO ? `forced errors by ${short(v2.runner)}` : '',
+      v2 ? T('Bond {amt} + {p} of the fee', { amt: okb(bond), p: pct(v2.bondBps) }) : T('Bond {amt}', { amt: okb(bond) }),
+      T('{t} challenge window', { t: dur(win) }),
+      T('{p} protocol fee', { p: pct(feeBps) }),
+      v2 ? T('{amt} slashed', { amt: okb(v2.slashed) }) : '',
+      v2 && v2.runner !== ZERO ? T('forced errors by {who}', { who: short(v2.runner) }) : '',
     ].filter(Boolean).join(' · ');
   }
 
@@ -393,11 +395,15 @@
     document.querySelectorAll('[data-until]').forEach((el) => { el.textContent = dur(Number(el.dataset.until) - chainNow()); });
   }, 1000);
   const redraw = () => { if (last) render(last); };
+  // The status line is said by a function, so it can be said again in another language.
+  let statusFn = null;
+  const setLive = (dot, fn, title) => { $('liveDot').className = dot; statusFn = fn; $('liveStatus').textContent = fn(); if (title !== undefined) $('liveStatus').title = title; };
+  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // ------------------------------------------------------------ refresh loop
-  let busy = false;
+  let busy = false, jobsDown = false;
   async function refresh() {
     if (busy) return;
     busy = true;
@@ -420,8 +426,7 @@
       const v2 = isV2 ? { slashed: uint(slashed, 0), bondBps: num(bondBps, 0), runner: runner && runner.length > 2 ? addr(runner, 0) : ZERO } : null;
       const d = { jobs, games, bond: uint(bond, 0), window: num(win, 0), feeBps: num(feeBps, 0), v2 };
       render(d);
-      $('liveDot').className = 'dot on';
-      $('liveStatus').textContent = `Live · block ${fmt(head.n)} · finding transactions…`;
+      setLive('dot on', () => T('Live · block {n} · finding transactions…', { n: fmt(head.n) }));
 
       await scanTail(head.n);
       // claims and live dispute moves the scans missed: look them up by the timestamp the contract keeps
@@ -437,13 +442,11 @@
       save();
       d.complete = true;
       render(d);
-      $('liveDot').className = 'dot on';
-      $('liveStatus').textContent = `Live · block ${fmt(head.n)}`;
+      setLive('dot on', () => T('Live · block {n}', { n: fmt(head.n) }));
     } catch (e) {
-      $('liveDot').className = 'dot err';
-      $('liveStatus').textContent = last ? 'X Layer nodes stopped answering. Showing the last data read; retrying.' : 'X Layer nodes are not answering right now. Retrying every 20 seconds.';
-      $('liveStatus').title = e && e.message ? e.message : String(e);
-      if (!last) $('jobs').innerHTML = '<p class="empty">Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="' + EXPLORER + '/address/' + CONTRACT + '">OKLink</a>.</p>';
+      const wasLast = !!last;
+      setLive('dot err', () => (wasLast ? T('X Layer nodes stopped answering. Showing the last data read; retrying.') : T('X Layer nodes are not answering right now. Retrying every 20 seconds.')), e && e.message ? e.message : String(e));
+      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; }
     } finally {
       busy = false;
       $('liveRefresh').disabled = false;

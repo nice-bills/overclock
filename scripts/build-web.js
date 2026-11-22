@@ -1,6 +1,6 @@
 // Inline web/demo-run.json, the mainnet run web/live-run.json (which the replay prefers), the job board script and its event snapshot,
 // the circuit census (docs/census.json), the runner's index (web/runs.json), the evaluator (src/tap02.js), web/try.js,
-// web/run.js and web/floor.js with their network configs into web/index.html, producing one
+// web/run.js and web/floor.js with their network configs, and the language switch (web/i18n.js with the Chinese dictionary web/i18n-zh.js) into web/index.html, producing one
 // self-contained page (web/overclock.html) that can be uploaded as a DeWEB site or opened from disk.
 //
 //   node scripts/build-web.js [run.json] [out.html]
@@ -36,6 +36,8 @@ const census = existsSync('docs/census.json')
   : 'null';
 const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+const i18nZh = readFileSync('web/i18n-zh.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+const i18nJs = readFileSync('web/i18n.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 // The runner's index (docs/runs-schema.md). The page also fetches a fresh copy when it is served over HTTP.
 const runs = existsSync('web/runs.json') ? json('web/runs.json') : 'null';
 // Where "Run a job" posts, always the v2 contract: mainnet (196) when deployments/196.json has `v2Overclock`, else the
@@ -80,6 +82,8 @@ const swap = (s, from, to) => {
 let html = swap(page, '<script id="run-data" type="application/json">null</script>', `<script id="run-data" type="application/json">${run}</script>`);
 html = swap(html, '<script id="live-run-data" type="application/json">null</script>', `<script id="live-run-data" type="application/json">${live}</script>`);
 html = swap(html, '<script id="board-data" type="application/json">null</script>', `<script id="board-data" type="application/json">${snapshot}</script>`);
+html = swap(html, '<script src="i18n-zh.js"></script>', `<script>\n${i18nZh}</script>`);
+html = swap(html, '<script src="i18n.js"></script>', `<script>\n${i18nJs}</script>`);
 html = swap(html, '<script src="board.js"></script>', `<script>\n${board}</script>`);
 html = swap(html, '<script id="census-data" type="application/json">null</script>', `<script id="census-data" type="application/json">${census}</script>`);
 html = swap(html, '<script src="tap02.js"></script>', `<script>\n${tap02}</script>`);
