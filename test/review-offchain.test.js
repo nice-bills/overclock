@@ -122,7 +122,9 @@ test('review H-2: a 4-billion-beat job claimed with junk keeps the watcher busy,
     w.only = new Set([${big}, ${victim}]);
     for (;;) { try { await w.tick(); } catch (e) { console.error(e.message); } await new Promise((r) => setTimeout(r, 500)); }
   `;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', src], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'] });
+  const file = join(dir, 'watch.mjs');
+  writeFileSync(file, src);
+  const child = spawn(process.execPath, [file], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
@@ -130,6 +132,8 @@ test('review H-2: a 4-billion-beat job claimed with junk keeps the watcher busy,
     await sleep(15000); // a watcher polls every few seconds; it gets 15 s, the window is 600 s here and 120 s on testnet
     assert.ok(!(await challengedJobs()).includes(victim), `the watcher never reached the lie (watcher said: ${out.trim() || 'nothing'})`);
     assert.ok(!(await challengedJobs()).includes(big), 'nor did it challenge the junk claim');
+    assert.equal(child.exitCode, null, 'the watcher is still running: busy tracing the huge job, not crashed');
+    assert.doesNotMatch(out, /re-ran job/, 'it never finished re-running anything');
   } finally {
     child.kill('SIGKILL');
   }
@@ -148,7 +152,7 @@ test('review M-1: another local user who plants a cached trace under the shared 
   const saved = process.env.TMPDIR;
   process.env.TMPDIR = shared; // what os.tmpdir() returns: /tmp for everyone on a normal host
   try {
-    const jobId = await post('toggle', 300);
+    const jobId = await post('toggle', 100000); // over 2^16 leaves, so the root comes from the cached chunk roots
     const job = await readJob(oc, jobId);
     const { c } = circuits.toggle;
     const FAULT = 7;
