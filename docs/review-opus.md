@@ -89,7 +89,7 @@ reveal.
 4. **"Watchers earn even when nobody cheats" / "Overclock plants forced errors"** (README step 7, submission step 5, film shot 11). No deployment has a runner: testnet `runner` is zero and the `deploy.js` default is none. Forced errors have only run on a local chain. Also, anyone can empty the jackpot pool with `sweep()` (R-8), and the runner can empty it too (R-4).
 5. **The testnet runs use TapeOutLocal, not TapeOut.** `testnet-run.md` says so, but the README's "Try it free on testnet" text doesn't, and it suggests the real stack.
 6. **The testnet window is 120 s, and the mainnet deploy default is 600 s.** `security-audit.md` L-2 says to use hours. No doc names the window planned for the v2 mainnet deploy.
-7. **The resolveLeaf number differs between docs:** 911,340 in the README and submission, 910,976 in the audit table. Use one figure everywhere, taken from a fresh `npm run demo`.
+7. **The resolveLeaf number differs between docs.** A fresh `npm run demo` gives 911,340 (bound 1,721,630), which matches the README and submission. `security-audit.md`'s I-1 table still says 910,976, so update the audit.
 8. **"A lie on a big job always risks more than the job pays"** (README step 6). True only when `bondBps >= 10,000`, which is a deploy argument, and only once per round: see R-3.
 9. **The submission says the demo video is "to be added".** The MCP `certify` and `get_certificate` tools that shot 10 needs do exist (`src/mcp.js`).
 10. **The film's Rules say "Say only what exists",** but shot 11's voiceover says Overclock plants forced errors, and no deployment runs a forced-error runner (see 4).
