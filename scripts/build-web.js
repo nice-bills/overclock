@@ -45,10 +45,12 @@ const { toState, fibonacciMachine } = await import('../src/cpu4.js');
 const { pack, bytesToHex } = await import('../src/tap02.js');
 const t = JSON.parse(readFileSync('deployments/1952.json', 'utf8'));
 const m = JSON.parse(readFileSync('deployments/196.json', 'utf8'));
+// A deployment file is v2 when it records bondBps (scripts/deploy-stack.js and scripts/deploy.js write it); `v2Overclock` overrides.
+const v2Of = (d) => d.v2Overclock || (d.bondBps !== undefined ? d.overclock : null);
 const OKB = { name: 'OKB', symbol: 'OKB', decimals: 18 };
 const runConfig = JSON.stringify({
   // Add `v2Overclock` to deployments/1952.json when the v2 testnet deployment is ready.
-  default: m.v2Overclock ? 'mainnet' : 'testnet',
+  default: v2Of(m) ? 'mainnet' : 'testnet',
   cpuState: bytesToHex(pack(toState(fibonacciMachine()))),
   networks: {
     testnet: {
@@ -56,7 +58,7 @@ const runConfig = JSON.stringify({
       chain: { chainId: '0x7a0', chainName: 'X Layer Testnet', nativeCurrency: OKB, rpcUrls: ['https://testrpc.xlayer.tech'], blockExplorerUrls: ['https://www.oklink.com/x-layer-testnet'] },
       explorer: 'https://www.oklink.com/x-layer-testnet', faucet: 'https://www.okx.com/xlayer/faucet',
       operatorUrl: 'https://overclock-mcp-testnet.onrender.com/',
-      overclock: t.v2Overclock || null, processor: t.machines.life.processor,
+      overclock: v2Of(t), processor: t.machines.life.processor,
       machines: { life: t.machines.life.circuitId, cpu: t.machines.cpu.circuitId },
     },
     mainnet: {
@@ -64,7 +66,7 @@ const runConfig = JSON.stringify({
       chain: { chainId: '0xc4', chainName: 'X Layer', nativeCurrency: OKB, rpcUrls: ['https://rpc.xlayer.tech'], blockExplorerUrls: ['https://www.oklink.com/x-layer'] },
       explorer: 'https://www.oklink.com/x-layer', faucet: '', operatorUrl: '',
       // Single deployment slot: set deployments/196.json:v2Overclock when deployed.
-      overclock: m.v2Overclock || null, processor: m.machines?.life?.processor || t.machines.life.processor,
+      overclock: v2Of(m), processor: m.machines?.life?.processor || t.machines.life.processor,
       machines: m.machines || t.machines,
     },
   },
