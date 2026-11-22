@@ -10,6 +10,15 @@
 //
 // Challenger: re-runs every claim, challenges any whose trace root or result differs from its own,
 // plays the 16-way dissection, and proves the one wrong step.
+//
+// Liveness (docs/security-audit.md, off-chain H-1 and H-2). A tick never stops on one job:
+//   - open games are played first, the soonest deadline first, and again every `gamePollMs` while a
+//     trace is being computed, so a long trace never costs a dispute on timeout;
+//   - claims are visited soonest deadline first;
+//   - a job over `maxLeaves` trace leaves is skipped and logged, not traced; every trace has a timeout
+//     (`traceTimeoutMs`, and for a watcher no later than the claim's window end);
+//   - each job is tried on its own: an error is logged loudly and retried with backoff (`retry`), and a
+//     claim counts as checked only once it was found correct or the challenge has landed.
 
 import { traceJob, Tree, layout } from './trace.js';
 import { depsOf, resultPos, revealNodes, Bisector } from './game.js';
@@ -17,13 +26,43 @@ import { pack, bytesToHex, hexToBytes, unpack } from './tap02.js';
 import { keccak256, AbiCoder, randomBytes, hexlify } from 'ethers';
 import { loadCircuit, readJob, readGame, isStale, Turn, CLOSED } from './chain.js';
 
+// Largest trace an agent computes unless told otherwise: 2^30 leaves, about a billion steps, which one
+// machine streams in well under the testnet's two-minute window (README: 1e9 steps end to end in ~137 s).
+export const MAX_LEAVES = 2 ** 30;
+export const TRACE_TIMEOUT_MS = 10 * 60_000;
+
+export class TraceTooBig extends Error {
+  constructor(jobId, n, max) {
+    super(`job ${jobId} has ${n.toLocaleString('en-US')} trace leaves, over this agent's limit of ${max.toLocaleString('en-US')} (maxLeaves): not traced`);
+    Object.assign(this, { jobId, n, max });
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const short = (e) => e?.shortMessage ?? e?.message ?? String(e);
+
 class Agent {
   // settle(receipt): optional wait after each transaction, for RPCs whose reads can lag a block
   // stream: jobs with more than `above` trace leaves use the streaming engine (src/stream-trace.js)
   // instead of holding the whole trace in memory; its other keys (dir, workers, ...) go to it
-  constructor({ oc, signer, name, log = () => {}, circuits = new Map(), settle = null, stream = { above: 2 ** 27 } }) {
+  // maxLeaves: jobs with more trace leaves are skipped (logged once), never traced
+  // traceTimeoutMs: a streamed trace that runs longer is abandoned
+  // retry: { baseMs, maxMs }: backoff between attempts on one job after an error
+  // gamePollMs: how often open games are played while a trace is being computed
+  constructor({
+    oc, signer, name, log = () => {}, circuits = new Map(), settle = null, stream = { above: 2 ** 22 },
+    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000,
+  }) {
     this.settle = settle;
     this.stream = stream;
+    this.maxLeaves = maxLeaves;
+    this.traceTimeoutMs = traceTimeoutMs;
+    this.retry = { baseMs: 2000, maxMs: 30_000, ...retry };
+    this.gamePollMs = gamePollMs;
+    this.failures = new Map(); // job key -> { n, next }: errors so far and when to try again
+    this.tooBig = new Set(); // job keys skipped for size (logged once)
+    this.inflight = new Map(); // trace key -> promise of a trace being computed
+    this.playing = false;
     this.oc = oc.connect(signer);
     this.signer = signer;
     this.name = name;
@@ -48,28 +87,74 @@ class Agent {
     return this._runner;
   }
 
-  async trace(job, fault = -1) {
+  // The trace of a job (cached). Refuses a job over maxLeaves, and keeps playing open games while it runs.
+  async trace(job, fault = -1, { deadline } = {}) {
     const k = `${job.jobId}:${fault}`;
-    if (!this.traces.has(k)) {
+    if (this.traces.has(k)) return this.traces.get(k);
+    if (!this.inflight.has(k)) {
       const c = await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits);
-      const started = Date.now();
-      if (this.stream && layout(c, job.beats).n > this.stream.above) {
-        const { above, ...opts } = this.stream;
-        const { streamedTrace } = await import('./stream-trace.js');
-        this.traces.set(k, await streamedTrace(c, job, { ...opts, fault }));
-        return this.traces.get(k);
-      }
-      const t = traceJob(c, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat, fault });
-      const tree = new Tree(t.leaves);
-      this.traces.set(k, { t, tree, c, ms: Date.now() - started });
+      const { n } = layout(c, job.beats);
+      if (n > this.maxLeaves) throw new TraceTooBig(job.jobId, n, this.maxLeaves);
+      const p = this.#build(c, job, fault, n, deadline ?? Date.now() + this.traceTimeoutMs)
+        .then((r) => { this.traces.set(k, r); return r; })
+        .finally(() => this.inflight.delete(k));
+      this.inflight.set(k, p);
     }
-    return this.traces.get(k);
+    return this.whilePlaying(this.inflight.get(k));
+  }
+
+  async #build(c, job, fault, n, deadline) {
+    const started = Date.now();
+    if (this.stream && n > this.stream.above) {
+      const { above, ...opts } = this.stream;
+      const { streamedTrace } = await import('./stream-trace.js');
+      return streamedTrace(c, job, { log: (what) => this.log({ who: this.name, level: 'error', what }), ...opts, fault, deadline });
+    }
+    // in memory: at most stream.above leaves (4M by default), so the event loop is held only briefly
+    await new Promise((r) => setImmediate(r));
+    const t = traceJob(c, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat, fault });
+    return { t, tree: new Tree(t.leaves), c, ms: Date.now() - started };
+  }
+
+  // Wait for p, playing open games every gamePollMs meanwhile (not when already inside the games).
+  async whilePlaying(p) {
+    if (this.playing) return p;
+    for (;;) {
+      let timer;
+      const done = await Promise.race([p.then(() => true, () => true), new Promise((r) => { timer = setTimeout(() => r(false), this.gamePollMs); })]);
+      clearTimeout(timer);
+      if (done) return p;
+      await this.games$();
+    }
+  }
+
+  // Play open games, logging (not throwing) any error.
+  async games$(now) {
+    if (this.playing) return;
+    this.playing = true;
+    try { await this.playGames(now ?? (await this.now())); } catch (e) { this.log({ who: this.name, level: 'error', what: `could not play open games: ${short(e)}` }); } finally { this.playing = false; }
+  }
+
+  // Backoff bookkeeping for one job key.
+  due(key) { const f = this.failures.get(key); return !f || Date.now() >= f.next; }
+  failed(key, e, what) {
+    const n = (this.failures.get(key)?.n ?? 0) + 1;
+    const wait = Math.min(this.retry.baseMs * 2 ** (n - 1), this.retry.maxMs);
+    this.failures.set(key, { n, next: Date.now() + wait });
+    this.log({ who: this.name, level: 'error', what: `${what} (attempt ${n}): ${short(e)}; retrying in ${(wait / 1000).toFixed(1)} s`, error: short(e) });
+  }
+  skipBig(key, e) {
+    if (this.tooBig.has(key)) return;
+    this.tooBig.add(key);
+    this.log({ who: this.name, level: 'error', what: `skips ${e.message}`, leaves: e.n, maxLeaves: e.max });
   }
 
   // Drop a settled job's traces: a big job's trace and tree take hundreds of MB.
   forget(jobId) {
     for (const [k, v] of this.traces) if (k.startsWith(`${jobId}:`)) { v.tree.release?.(); this.traces.delete(k); }
   }
+
+  playGames() {}
 
   async send(what, fn, ...args) {
     const value = args.at(-1)?.value !== undefined ? args.pop() : undefined;
@@ -94,58 +179,90 @@ export class Operator extends Agent {
     this.forcedDone = new Set(); // jobs already forced once: the next claim is honest
     this.mine = new Map(); // jobId -> fault used
     this.skip = new Set();
+    this.closed = new Set(); // games known to be over
+    this.lastError = new Map(); // jobId -> the last error handling it (claim_job reports it)
   }
 
   async tick() {
     const me = await this.address();
     const window = (this._window ??= Number(await this.oc.window()));
     const now = await this.now();
+    await this.games$(now); // our open disputes come first: a missed reveal loses the bond
     const nJobs = Number(await this.oc.jobCount());
     for (let i = 0; i < nJobs; i++) {
       if (this.only && !this.only.has(i)) continue;
-      if (this.skip.has(i)) continue;
-      const job = await readJob(this.oc, i);
-      if (job.finalized) { this.skip.add(i); this.forget(i); continue; }
-      if (job.claimant === '0x0000000000000000000000000000000000000000') {
-        this.salts.delete(i); // a forced claim that was caught needs no reveal
-        let fault = this.lie(job, { flat: job.flat, block: job.flat + job.nState });
-        if (fault === null) continue; // this operator passes on the job
-        if (fault < 0 && !this.forcedDone.has(i) && me === (await this.forcedRunner())) {
-          const leaf = this.forced(job, { flat: job.flat, block: job.flat + job.nState });
-          if (leaf !== null && leaf >= 0) {
-            const salt = hexlify(randomBytes(32));
-            await this.send('commits to a forced error', 'commitForced', i, keccak256(AbiCoder.defaultAbiCoder().encode(['uint256', 'bytes32'], [i, salt])));
-            this.salts.set(i, salt);
-            this.forcedDone.add(i);
-            fault = leaf;
-          }
-        }
-        const { t, tree, ms } = await this.trace(job, fault);
-        this.mine.set(i, fault);
-        this.log({ who: this.name, what: fault >= 0 ? `computed ${t.n} leaves and corrupted leaf ${fault}` : `computed ${t.n} leaves`, ms });
-        await this.send(fault >= 0 ? 'claims a wrong result' : 'claims the result', 'claim', i, tree.root, bytesToHex(pack(t.outputs)), bytesToHex(pack(t.newState)), { value: await this.oc.bondFor(i) });
-      } else if (this.salts.has(i) && job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
-        // our forced error went unnoticed: own up and get the bond back, then claim honestly
-        await this.send('reveals its forced error', 'revealForced', i, this.salts.get(i));
-        this.salts.delete(i);
-        this.mine.delete(i);
-        for (const k of [...this.traces.keys()]) if (k.startsWith(`${i}:`) && k !== `${i}:-1`) this.traces.delete(k);
-      } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
-        await this.send('finalizes', 'finalize', i);
-        this.skip.add(i);
-        this.forget(i);
+      if (this.skip.has(i) || !this.due(i)) continue;
+      try {
+        await this.job(i, me, window, now);
+        this.failures.delete(i);
+        this.lastError.delete(i);
+      } catch (e) {
+        this.lastError.set(i, e);
+        if (e instanceof TraceTooBig) { this.skip.add(i); this.skipBig(i, e); } else this.failed(i, e, `could not handle job ${i}`);
       }
     }
+  }
+
+  async job(i, me, window, now) {
+    const job = await readJob(this.oc, i);
+    if (job.finalized) { this.skip.add(i); this.forget(i); return; }
+    if (job.claimant === '0x0000000000000000000000000000000000000000') {
+      this.salts.delete(i); // a forced claim that was caught needs no reveal
+      let fault = this.lie(job, { flat: job.flat, block: job.flat + job.nState });
+      if (fault === null) return; // this operator passes on the job
+      if (fault < 0 && !this.forcedDone.has(i) && me === (await this.forcedRunner())) {
+        const leaf = this.forced(job, { flat: job.flat, block: job.flat + job.nState });
+        if (leaf !== null && leaf >= 0) {
+          const salt = hexlify(randomBytes(32));
+          await this.send('commits to a forced error', 'commitForced', i, keccak256(AbiCoder.defaultAbiCoder().encode(['uint256', 'bytes32'], [i, salt])));
+          this.salts.set(i, salt);
+          this.forcedDone.add(i);
+          fault = leaf;
+        }
+      }
+      const { t, tree, ms } = await this.trace(job, fault);
+      this.mine.set(i, fault);
+      this.log({ who: this.name, what: fault >= 0 ? `computed ${t.n} leaves and corrupted leaf ${fault}` : `computed ${t.n} leaves`, ms });
+      await this.send(fault >= 0 ? 'claims a wrong result' : 'claims the result', 'claim', i, tree.root, bytesToHex(pack(t.outputs)), bytesToHex(pack(t.newState)), { value: await this.oc.bondFor(i) });
+    } else if (this.salts.has(i) && job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
+      // our forced error went unnoticed: own up and get the bond back, then claim honestly
+      await this.send('reveals its forced error', 'revealForced', i, this.salts.get(i));
+      this.salts.delete(i);
+      this.mine.delete(i);
+      for (const k of [...this.traces.keys()]) if (k.startsWith(`${i}:`) && k !== `${i}:-1`) this.traces.delete(k);
+    } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
+      await this.send('finalizes', 'finalize', i);
+      this.skip.add(i);
+      this.forget(i);
+    }
+  }
+
+  // Answer every open game on our claims, the soonest deadline first.
+  async playGames() {
+    const me = await this.address();
     const nGames = Number(await this.oc.gameCount());
+    const open = [];
     for (let g = 0; g < nGames; g++) {
-      const game = await readGame(this.oc, g);
-      if (game.level === CLOSED || game.turn !== Turn.Claimant) continue;
-      // (a forced error that gets caught needs no reveal: the contract refunds the runner)
-      const job = await readJob(this.oc, game.jobId);
-      if (job.claimant.toLowerCase() !== me || !this.mine.has(Number(game.jobId))) continue;
-      if (await isStale(this.oc, g, game.jobId)) continue; // a game against an earlier claim of ours
-      const { tree } = await this.trace(job, this.mine.get(Number(game.jobId)));
-      await this.send(`reveals level ${game.level}`, 'reveal16', g, revealNodes(tree, game.level, game.index));
+      if (this.closed.has(g)) continue;
+      try {
+        const game = await readGame(this.oc, g);
+        if (game.level === CLOSED) { this.closed.add(g); continue; }
+        if (game.turn === Turn.Claimant && this.mine.has(Number(game.jobId))) open.push(game);
+      } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read game ${g}: ${short(e)}` }); }
+    }
+    open.sort((a, b) => a.deadline - b.deadline);
+    for (const game of open) {
+      const g = Number(game.gameId);
+      try {
+        // (a forced error that gets caught needs no reveal: the contract refunds the runner)
+        const job = await readJob(this.oc, game.jobId);
+        if (job.claimant.toLowerCase() !== me) continue;
+        if (await isStale(this.oc, g, game.jobId)) continue; // a game against an earlier claim of ours
+        const { tree } = await this.trace(job, this.mine.get(Number(game.jobId)));
+        await this.send(`reveals level ${game.level}`, 'reveal16', g, revealNodes(tree, game.level, game.index));
+      } catch (e) {
+        this.log({ who: this.name, level: 'error', what: `could not answer game ${g} (deadline ${game.deadline}): ${short(e)}` });
+      }
     }
   }
 }
@@ -153,73 +270,114 @@ export class Operator extends Agent {
 export class Challenger extends Agent {
   constructor(opts) {
     super(opts);
-    this.checked = new Set(); // `${jobId}:${traceRoot}:${claimedAt}`
+    this.checked = new Set(); // `${jobId}:${traceRoot}:${claimedAt}`: found correct, or our challenge has landed
     this.games = new Map(); // gameId -> Bisector
   }
 
   async tick() {
-    const me = await this.address();
     const window = (this._window ??= Number(await this.oc.window()));
     const now = await this.now();
+    await this.games$(now); // open disputes first: they have the nearest deadlines
     const nJobs = Number(await this.oc.jobCount());
+    const claims = [];
     for (let i = 0; i < nJobs; i++) {
       if (this.only && !this.only.has(i)) continue;
-      const job = await readJob(this.oc, i);
+      let job;
+      try { job = await readJob(this.oc, i); } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read job ${i}: ${short(e)}` }); continue; }
       // other games on the claim don't matter: each is decided on its own, so a cheat's
       // accomplice challenging first can't keep this watcher out
       if (job.finalized || job.claimant === '0x0000000000000000000000000000000000000000') continue;
       if (now >= job.claimedAt + window) continue;
       if ([...this.games.values()].some((b) => b.jobId === i)) continue; // already playing this claim
       const key = `${i}:${job.traceRoot}:${job.claimedAt}`;
-      if (this.checked.has(key)) continue;
-      this.checked.add(key);
-      const { t, tree, c } = await this.trace(job);
-      if (tree.root !== job.traceRoot) {
-        this.log({ who: this.name, what: `re-ran job ${i}: trace root differs, challenging` });
-        const { events } = await this.send('challenges', 'challenge', i, { value: await this.oc.bondFor(i) });
-        const gameId = events.find((e) => e.name === 'Challenged').args.gameId;
-        const bis = new Bisector(tree);
-        bis.jobId = i;
-        this.games.set(Number(gameId), bis);
-        continue;
-      }
-      const claimed = [...unpack(hexToBytes(job.outputs), job.nOut), ...unpack(hexToBytes(job.newState), job.nState)];
-      const honest = [...t.outputs, ...t.newState];
-      const k = honest.findIndex((v, idx) => v !== claimed[idx]);
-      if (k < 0) {
-        this.log({ who: this.name, what: `re-ran job ${i}: claim is correct` });
-        this.forget(i);
-        continue;
-      }
-      const pos = resultPos(c, job.beats, k);
-      this.log({ who: this.name, what: `re-ran job ${i}: trace is right but result bit ${k} is not` });
-      await this.send('disputes the result', 'disputeOutput', i, k, [{ pos, bit: t.leaves[pos], siblings: tree.proof(pos) }], { value: await this.oc.bondFor(i) });
+      if (this.checked.has(key) || this.tooBig.has(key) || !this.due(key)) continue;
+      claims.push({ i, job, key });
     }
-    for (const [g, bis] of this.games) {
-      const game = await readGame(this.oc, g);
-      if (game.level === CLOSED) { this.games.delete(g); continue; }
-      if (game.challenger.toLowerCase() !== me) continue;
-      if (await isStale(this.oc, g, game.jobId)) {
-        // another watcher already overturned this claim
-        await this.send('takes its bond back from a game on an overturned claim', 'timeout', g);
-        this.games.delete(g);
-      } else if (game.turn === Turn.Challenger) {
-        const which = bis.choose(game.level, game.index, [...(await this.oc.pending(g))]);
-        await this.send(`picks node ${which} at level ${game.level}`, 'pick16', g, which);
-      } else if (game.turn === Turn.Leaf) {
-        const job = await readJob(this.oc, game.jobId);
-        const { t, c } = await this.trace(job);
-        const q = game.index;
-        const deps = q < t.n ? depsOf(c, q, job.beats).map((pos) => ({ pos, bit: t.leaves[pos], siblings: bis.siblings(pos, q) })) : [];
-        this.log({ who: this.name, what: `narrowed the dispute to leaf ${q}`, leaf: q, deps: deps.length });
-        const { events } = await this.send('proves the wrong step', 'resolveLeaf', g, deps);
-        const fc = events.find((e) => e.name === 'ForcedCaught');
-        if (fc) this.log({ who: this.name, what: `caught a forced error on job ${fc.args.jobId} and earned a jackpot of ${fc.args.jackpot}`, jackpot: fc.args.jackpot.toString() });
-        this.games.delete(g);
-      } else if (game.turn === Turn.Claimant && now > game.deadline) {
-        await this.send('claims a timeout', 'timeout', g);
-        this.games.delete(g);
+    claims.sort((a, b) => a.job.claimedAt - b.job.claimedAt); // the soonest window end first
+    for (const { i, job, key } of claims) {
+      try {
+        await this.check(i, job, key, now, window);
+        this.failures.delete(key);
+      } catch (e) {
+        if (e instanceof TraceTooBig) { this.skipBig(key, e); continue; }
+        const left = job.claimedAt + window - (await this.now().catch(() => now));
+        this.failed(key, e, `COULD NOT CHECK job ${i}, whose claim can be challenged for another ${Math.max(0, left)} s`);
       }
+    }
+  }
+
+  // Re-run one claim; challenge it if it is wrong. Marks it checked only when that is settled.
+  async check(i, job, key, now, window) {
+    const left = Math.max(0, job.claimedAt + window - now) * 1000;
+    const { t, tree, c } = await this.trace(job, -1, { deadline: Date.now() + Math.min(this.traceTimeoutMs, left) });
+    if (tree.root !== job.traceRoot) {
+      this.log({ who: this.name, what: `re-ran job ${i}: trace root differs, challenging` });
+      const { events } = await this.send('challenges', 'challenge', i, { value: await this.oc.bondFor(i) });
+      this.checked.add(key);
+      const gameId = events.find((e) => e.name === 'Challenged').args.gameId;
+      const bis = new Bisector(tree);
+      bis.jobId = i;
+      this.games.set(Number(gameId), bis);
+      return;
+    }
+    const claimed = [...unpack(hexToBytes(job.outputs), job.nOut), ...unpack(hexToBytes(job.newState), job.nState)];
+    const honest = [...t.outputs, ...t.newState];
+    const k = honest.findIndex((v, idx) => v !== claimed[idx]);
+    if (k < 0) {
+      this.log({ who: this.name, what: `re-ran job ${i}: claim is correct` });
+      this.checked.add(key);
+      this.forget(i);
+      return;
+    }
+    const pos = resultPos(c, job.beats, k);
+    this.log({ who: this.name, what: `re-ran job ${i}: trace is right but result bit ${k} is not` });
+    await this.send('disputes the result', 'disputeOutput', i, k, [{ pos, bit: t.leaves[pos], siblings: tree.proof(pos) }], { value: await this.oc.bondFor(i) });
+    this.checked.add(key);
+  }
+
+  // Our open games, the soonest deadline first; each on its own, so one failure doesn't stop the rest.
+  async playGames(now) {
+    const me = await this.address();
+    const open = [];
+    for (const [g, bis] of this.games) {
+      try {
+        const game = await readGame(this.oc, g);
+        if (game.level === CLOSED) { this.games.delete(g); continue; }
+        if (game.challenger.toLowerCase() !== me) continue;
+        open.push({ g, bis, game });
+      } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read game ${g}: ${short(e)}` }); }
+    }
+    open.sort((a, b) => a.game.deadline - b.game.deadline);
+    for (const { g, bis, game } of open) {
+      try {
+        await this.move(g, bis, game, now);
+      } catch (e) {
+        this.log({ who: this.name, level: 'error', what: `could not move in game ${g} (deadline ${game.deadline}): ${short(e)}` });
+      }
+    }
+  }
+
+  async move(g, bis, game, now) {
+    if (await isStale(this.oc, g, game.jobId)) {
+      // another watcher already overturned this claim
+      await this.send('takes its bond back from a game on an overturned claim', 'timeout', g);
+      this.games.delete(g);
+    } else if (game.turn === Turn.Challenger) {
+      const which = bis.choose(game.level, game.index, [...(await this.oc.pending(g))]);
+      await this.send(`picks node ${which} at level ${game.level}`, 'pick16', g, which);
+    } else if (game.turn === Turn.Leaf) {
+      const job = await readJob(this.oc, game.jobId);
+      const { t, c } = await this.trace(job);
+      const q = game.index;
+      const deps = q < t.n ? depsOf(c, q, job.beats).map((pos) => ({ pos, bit: t.leaves[pos], siblings: bis.siblings(pos, q) })) : [];
+      this.log({ who: this.name, what: `narrowed the dispute to leaf ${q}`, leaf: q, deps: deps.length });
+      const { events } = await this.send('proves the wrong step', 'resolveLeaf', g, deps);
+      const fc = events.find((e) => e.name === 'ForcedCaught');
+      if (fc) this.log({ who: this.name, what: `caught a forced error on job ${fc.args.jobId} and earned a jackpot of ${fc.args.jackpot}`, jackpot: fc.args.jackpot.toString() });
+      this.games.delete(g);
+    } else if (game.turn === Turn.Claimant && now > game.deadline) {
+      await this.send('claims a timeout', 'timeout', g);
+      this.games.delete(g);
     }
   }
 }

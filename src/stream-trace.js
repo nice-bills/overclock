@@ -16,10 +16,10 @@
 // Positions, leaf hashes and padding are exactly trace.js's: leaf = keccak256(uint8 bit), padding
 // leaves past the trace are bytes32(0), depth = ceil(log2 n).
 
-import { createHash, hash as cryptoHash } from 'node:crypto';
+import { createHash, createHmac, hash as cryptoHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { availableParallelism, tmpdir } from 'node:os';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { availableParallelism, homedir } from 'node:os';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { keccak_256 } from '@noble/hashes/sha3';
 import { NAND, LATCH } from './tap02.js';
@@ -229,9 +229,42 @@ if (!isMainThread && workerData?.overclockStream) {
   });
 }
 
+// ------------------------------------------------------------------ the cache directory
+
+export class TraceTimeout extends Error {}
+
+// Where checkpoints are kept by default: a per-user cache, never a shared tmp dir (off-chain review M-1).
+//   OVERCLOCK_CACHE_DIR, else $XDG_CACHE_HOME/overclock/stream, else ~/.cache/overclock/stream
+export const defaultCacheDir = (env = process.env) => env.OVERCLOCK_CACHE_DIR || join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'overclock', 'stream');
+
+// Make `dir` a private (0700) directory of ours, or say why it can't be one. Returns null when it is fine.
+export function privateDir(dir) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = statSync(dir);
+  if (!st.isDirectory()) return `${dir} is not a directory`;
+  if (typeof process.getuid === 'function' && st.uid !== process.getuid()) return `${dir} belongs to another user`;
+  if (st.mode & 0o077) {
+    try { chmodSync(dir, 0o700); } catch (e) { return `${dir} is open to other users and can't be made private: ${e.message}`; }
+  }
+  return null;
+}
+
+// A per-user secret (in the cache root, mode 0600) that signs every saved trace, so a file planted or
+// changed by anyone who does not hold it is ignored.
+const secrets = new Map();
+function cacheSecret(root) {
+  if (secrets.has(root)) return secrets.get(root);
+  const f = join(root, '.secret');
+  let k = null;
+  try { k = readFileSync(f); if (k.length !== 32 || (statSync(f).mode & 0o077)) k = null; } catch { /* none yet */ }
+  if (!k) { k = randomBytes(32); writeFileSync(f, k, { mode: 0o600 }); chmodSync(f, 0o600); }
+  secrets.set(root, k);
+  return k;
+}
+
 // ------------------------------------------------------------------ the trace
 
-const VERSION = 1;
+const VERSION = 2;
 
 export class StreamTrace {
   // c: loaded circuit. opts: { state, inputs, beats, perBeat, fault } as for traceJob, plus
@@ -240,8 +273,17 @@ export class StreamTrace {
   //   chunkBits  log2 of the chunk size (default 16 = 65,536 leaves)
   //   taskChunks chunks handed to a worker at a time
   //   onProgress(doneChunks, totalChunks)
+  //   deadline   a Date.now() value: past it, the build stops with TraceTimeout
+  //   log(text)  told when the cache can't be used
+  // A cache folder is used only if it is private to this user (0700), and a saved trace only if its
+  // signature checks out and its states and result match a fresh serial pass (see _load).
   static async build(c, opts = {}) {
-    const { state = [], inputs = [], beats = 1, perBeat = false, fault = -1, chunkBits = 16, dir = null, workers = availableParallelism(), taskChunks = 8, onProgress } = opts;
+    const { state = [], inputs = [], beats = 1, perBeat = false, fault = -1, chunkBits = 16, workers = availableParallelism(), taskChunks = 8, onProgress, deadline = Infinity, log = () => {} } = opts;
+    let { dir = null } = opts;
+    if (dir) {
+      const why = privateDir(dir);
+      if (why) { log(`stream cache not used: ${why}`); dir = null; }
+    }
     if (chunkBits < 4) throw new Error('chunkBits must be at least 4');
     const P = compile(c);
     const st0 = new Uint8Array(P.S);
@@ -253,13 +295,13 @@ export class StreamTrace {
       .update(JSON.stringify([VERSION, beats, perBeat, fault, chunkBits, P.F, P.S, P.nIn]))
       .update(P.kind).update(P.X).update(P.Y).update(inp).update(st0).digest('hex');
     const self = new StreamTrace();
-    Object.assign(self, { c, P, n, beats, perBeat, fault, chunkBits, CH, nChunks, inp, key, st0, dir: dir && join(dir, key.slice(0, 16)) });
+    Object.assign(self, { c, P, n, beats, perBeat, fault, chunkBits, CH, nChunks, inp, key, st0, deadline, root: dir, dir: dir && join(dir, key.slice(0, 16)) });
     self.depth = 0;
     while (2 ** self.depth < n) self.depth++;
     self.table = buildTable();
     self.cache = new Map();
     self.runner = new Runner(P, { inputs: inp, perBeat, fault, nIn: P.nIn });
-    if (self.dir && self._load()) return self;
+    if (self.dir && await self._load()) return self;
     await self._compute({ workers, taskChunks, onProgress });
     self._upper();
     if (self.dir) self._save();
@@ -293,7 +335,9 @@ export class StreamTrace {
     // the serial pass: a fast evaluator, no hashing, handing each task its starting state
     const r = new Runner(P, { inputs: this.inp, perBeat: this.perBeat, fault: this.fault, nIn: P.nIn });
     try {
+      const late = () => { if (Date.now() > this.deadline) throw new TraceTimeout(`trace of ${n.toLocaleString('en-US')} leaves timed out (${Math.round(done / nChunks * 100)}% done)`); };
       for (let id = 0; id < nTasks; id++) {
+        late();
         const c0 = id * taskChunks, c1 = Math.min(c0 + taskChunks, nChunks), beat = Math.floor((c0 * CH) / P.B);
         if (r.cur < 0) r.seek(beat, this.st0);
         while (r.cur < beat) r.next();
@@ -301,13 +345,14 @@ export class StreamTrace {
         if (inline) { store(t, runTask(inline, t)); continue; }
         while (!free.length && !failure) await new Promise((res) => { wake = res; });
         if (failure) throw failure;
+        late();
         pending.set(id, t);
         free.pop().postMessage(t);
       }
-      while (r.cur < beats - 1) r.next();
+      for (let k = 0; r.cur < beats - 1; k++) { r.next(); if ((k & 0xffff) === 0) late(); }
       this.outputs = Array.from(P.outPos, (p) => r.buf[p]);
       this.newState = Array.from(r.buf.subarray(P.F, P.B));
-      while (pending.size && !failure) await new Promise((res) => { wake = res; });
+      while (pending.size && !failure) { await new Promise((res) => { wake = res; setTimeout(res, 1000); }); late(); }
       if (failure) throw failure;
     } finally {
       await Promise.all(pool.map((wk) => wk.terminate()));
@@ -329,27 +374,58 @@ export class StreamTrace {
     }
   }
 
-  _save() {
-    mkdirSync(this.dir, { recursive: true });
-    const meta = { version: VERSION, key: this.key, n: this.n, beats: this.beats, chunkBits: this.chunkBits, nChunks: this.nChunks, depth: this.depth, outputs: this.outputs, newState: this.newState };
-    writeFileSync(join(this.dir, 'roots.bin'), this.roots);
-    writeFileSync(join(this.dir, 'states.bin'), this.states);
-    writeFileSync(join(this.dir, 'meta.json'), JSON.stringify(meta)); // last: its presence means the rest is whole
+  _mac(meta) {
+    return createHmac('sha256', cacheSecret(this.root)).update(JSON.stringify(meta)).update(this.roots).update(this.states).digest();
   }
 
-  _load() {
+  _save() {
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const meta = { version: VERSION, key: this.key, n: this.n, beats: this.beats, chunkBits: this.chunkBits, nChunks: this.nChunks, depth: this.depth };
+    writeFileSync(join(this.dir, 'roots.bin'), this.roots, { mode: 0o600 });
+    writeFileSync(join(this.dir, 'states.bin'), this.states, { mode: 0o600 });
+    // last: its presence means the rest is whole. The result is not stored: _load recomputes it.
+    writeFileSync(join(this.dir, 'meta.json'), JSON.stringify({ ...meta, mac: this._mac(meta).toString('hex') }), { mode: 0o600 });
+  }
+
+  // A saved trace is used only if (1) its signature, under this user's secret, covers its files, and (2) a
+  // fresh serial pass (the fast evaluator, no hashing) gives the same checkpoint states. The outputs and
+  // new state always come from that pass, never from the file.
+  async _load() {
+    let m, roots, states;
     try {
-      const m = JSON.parse(readFileSync(join(this.dir, 'meta.json'), 'utf8'));
-      if (m.key !== this.key) return false;
-      this.roots = readFileSync(join(this.dir, 'roots.bin'));
-      this.states = new Uint8Array(readFileSync(join(this.dir, 'states.bin')));
-      if (this.roots.length !== this.nChunks * 32 || this.states.length !== this.nChunks * this.P.S) return false;
-      this.outputs = m.outputs;
-      this.newState = m.newState;
-      this.resumed = true;
-      this._upper();
-      return true;
+      m = JSON.parse(readFileSync(join(this.dir, 'meta.json'), 'utf8'));
+      if (m.version !== VERSION || m.key !== this.key) return false;
+      roots = readFileSync(join(this.dir, 'roots.bin'));
+      states = new Uint8Array(readFileSync(join(this.dir, 'states.bin')));
     } catch { return false; }
+    if (roots.length !== this.nChunks * 32 || states.length !== this.nChunks * this.P.S) return false;
+    this.roots = roots;
+    this.states = states;
+    const { mac, ...meta } = m;
+    const want = this._mac(meta), got = Buffer.from(String(mac ?? ''), 'hex');
+    if (got.length !== want.length || !timingSafeEqual(got, want)) return this._reject();
+    const { P, CH, nChunks, beats } = this;
+    const r = new Runner(P, { inputs: this.inp, perBeat: this.perBeat, fault: this.fault, nIn: P.nIn });
+    r.seek(0, this.st0);
+    for (let c = 0; c < nChunks; c++) {
+      const beat = Math.floor((c * CH) / P.B);
+      while (r.cur < beat) r.next();
+      const s = this.states.subarray(c * P.S, (c + 1) * P.S);
+      for (let j = 0; j < P.S; j++) if (s[j] !== r.stIn[j]) return this._reject();
+      if ((c & 0xff) === 0) { if (Date.now() > this.deadline) throw new TraceTimeout('trace check timed out'); await new Promise((res) => setImmediate(res)); }
+    }
+    while (r.cur < beats - 1) r.next();
+    this.outputs = Array.from(P.outPos, (p) => r.buf[p]);
+    this.newState = Array.from(r.buf.subarray(P.F, P.B));
+    this.resumed = true;
+    this._upper();
+    return true;
+  }
+
+  _reject() {
+    this.roots = this.states = null;
+    rmSync(this.dir, { recursive: true, force: true });
+    return false;
   }
 
   // Delete the checkpoints on disk.
@@ -412,7 +488,7 @@ export class StreamTrace {
 export async function streamedTrace(c, job, opts = {}) {
   const started = Date.now();
   const { fault = -1, ...rest } = opts;
-  const tree = await StreamTrace.build(c, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat, fault, dir: join(tmpdir(), 'overclock-stream'), ...rest });
+  const tree = await StreamTrace.build(c, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat, fault, dir: defaultCacheDir(), ...rest });
   const leaves = new Proxy({}, { get: (_, k) => (typeof k === 'string' && /^\d+$/.test(k) ? tree.leaf(Number(k)) : undefined) });
   return { t: { n: tree.n, outputs: tree.outputs, newState: tree.newState, leaves }, tree, c, ms: Date.now() - started };
 }

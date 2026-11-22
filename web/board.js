@@ -21,7 +21,9 @@
   const params = new URLSearchParams(location.search);
   let snap = null;
   try { snap = JSON.parse($('board-data').textContent); } catch (e) { /* none inlined */ }
-  const CONTRACT = (params.get('contract') || DEFAULT).toLowerCase();
+  // ?contract= picks another deployment; anything but an address is ignored (it reaches innerHTML below)
+  const asked = (params.get('contract') || '').toLowerCase();
+  const CONTRACT = /^0x[0-9a-f]{40}$/.test(asked) ? asked : DEFAULT.toLowerCase();
   if (snap && snap.contract.toLowerCase() !== CONTRACT) snap = null;
   const DEPLOY_BLOCK = snap ? snap.deployBlock : Number(params.get('from')) || (CONTRACT === DEFAULT.toLowerCase() ? DEFAULT_BLOCK : 0);
   $('contractLink').href = `${EXPLORER}/address/${CONTRACT}`;
@@ -398,7 +400,7 @@
   // The status line is said by a function, so it can be said again in another language.
   let statusFn = null;
   const setLive = (dot, fn, title) => { $('liveDot').className = dot; statusFn = fn; $('liveStatus').textContent = fn(); if (title !== undefined) $('liveStatus').title = title; };
-  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
+  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -446,7 +448,7 @@
     } catch (e) {
       const wasLast = !!last;
       setLive('dot err', () => (wasLast ? T('X Layer nodes stopped answering. Showing the last data read; retrying.') : T('X Layer nodes are not answering right now. Retrying every 20 seconds.')), e && e.message ? e.message : String(e));
-      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; }
+      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; }
     } finally {
       busy = false;
       $('liveRefresh').disabled = false;

@@ -18,13 +18,22 @@
 // OVERCLOCK_PRIVATE_KEY is an opt-in fallback for unattended agents (a bot defending claims
 // overnight): it signs without asking, so use a dedicated wallet holding only what it needs.
 // Hosted (a claude.ai connector), set PUBLIC_URL to the server's public address; approval pages
-// are served from it. --read-only serves the read-only tools alone.
+// are served from it. --read-only serves the read-only tools alone (and starts no operator or runner).
+//
+// Spending limits with OVERCLOCK_PRIVATE_KEY (src/mcp.js): OVERCLOCK_MAX_FEE (OKB, default 0.01) is the most one
+// transaction may carry (fee, bond or price), OVERCLOCK_MAX_PER_DAY (OKB, default 0.1) the most all of them may
+// carry in a UTC day.
+//
+// HTTP mode only answers /mcp for its own host names (127.0.0.1, localhost and --host at the port, the PUBLIC_URL
+// host, and OVERCLOCK_ALLOWED_HOSTS=host:port,...), which stops DNS rebinding. With OVERCLOCK_HTTP_TOKEN set,
+// every /mcp request needs "Authorization: Bearer <token>"; with OVERCLOCK_PRIVATE_KEY it must be set. Sessions are
+// capped: OVERCLOCK_MAX_SESSIONS in all (default 500), OVERCLOCK_MAX_SESSIONS_PER_IP (default 50).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual, createHash } from 'node:crypto';
 import { JsonRpcProvider, Wallet } from 'ethers';
 import { WalletBridge } from '../src/wallet.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -61,7 +70,13 @@ const { resolveDeployment } = await import('../src/config.js');
 const resolved = resolveDeployment(chainId, { env: process.env });
 const dep = resolved.dep;
 if (resolved.version === 'v1') console.error(`overclock-mcp: deployments/${chainId}.json is an earlier contract version (v1); redeploy with scripts/deploy-stack.js to serve v2`);
+const TOKEN = env('OVERCLOCK_HTTP_TOKEN');
+if (http && signer && !TOKEN) {
+  console.error('overclock-mcp: --http with OVERCLOCK_PRIVATE_KEY needs OVERCLOCK_HTTP_TOKEN: anyone who reaches the port could spend the key');
+  process.exit(1);
+}
 const ctx = {
+  spend: { maxFee: env('OVERCLOCK_MAX_FEE'), maxPerDay: env('OVERCLOCK_MAX_PER_DAY') },
   provider, signer, wallet, readOnly, approvalWaitMs: env('OVERCLOCK_APPROVAL_WAIT_MS') && Number(env('OVERCLOCK_APPROVAL_WAIT_MS')),
   overclock: resolved.overclock, factory: resolved.factory, machines: resolved.machines,
   world: env('WORLD') ?? dep.world?.address,
@@ -77,22 +92,24 @@ if (env('CERTIFY_FIXTURE')) {
 // and finalizing them, so jobs posted through this server come back with a result. Meant for a
 // testnet or a dedicated wallet that holds only the bond and gas. The same wallet keeps the network's
 // Overclock World running, if it has one.
-if (env('OVERCLOCK_OPERATOR_KEY') && ctx.overclock) {
+if (readOnly && (env('OVERCLOCK_OPERATOR_KEY') || env('OVERCLOCK_RUNNER') === '1')) console.error('overclock-mcp: --read-only: OVERCLOCK_OPERATOR_KEY and OVERCLOCK_RUNNER are ignored; no operator, keeper or runner runs');
+if (env('OVERCLOCK_OPERATOR_KEY') && ctx.overclock && !readOnly) {
   const { Contract } = await import('ethers');
   const { Operator } = await import('../src/agents.js');
-  const { artifact } = await import('../src/chain.js');
+  const { artifact, waitForBlock } = await import('../src/chain.js');
   const opWallet = new Wallet(env('OVERCLOCK_OPERATOR_KEY'), provider);
   const op = new Operator({
     oc: new Contract(ctx.overclock, artifact('Overclock').abi, provider), signer: opWallet, name: 'operator',
-    log: (e) => console.error(`overclock-mcp: operator ${e.what}${e.tx ? ` ${e.tx}` : ''}`),
-    settle: async (rc) => { while ((await provider.getBlockNumber()) < rc.blockNumber) await new Promise((r) => setTimeout(r, 1000)); },
+    log: (e) => console.error(`overclock-mcp: operator ${e.level === 'error' ? 'ALERT ' : ''}${e.what}${e.tx ? ` ${e.tx}` : ''}`),
+    settle: waitForBlock(provider),
+    ...(env('OVERCLOCK_MAX_LEAVES') ? { maxLeaves: Number(env('OVERCLOCK_MAX_LEAVES')) } : {}),
   });
   console.error(`overclock-mcp: operator ${opWallet.address} claims jobs on ${ctx.overclock}`);
   // An Overclock World on this network (deployments/<chainId>.json "world"): keep it moving too.
   const keeper = dep.world ? new (await import('../src/agents.js')).WorldKeeper({
     world: new Contract(dep.world.address, artifact('World').abi, provider), oc: new Contract(ctx.overclock, artifact('Overclock').abi, provider), signer: opWallet,
     log: (e) => console.error(`overclock-mcp: keeper ${e.what}${e.tx ? ` ${e.tx}` : ''}`),
-    settle: async (rc) => { while ((await provider.getBlockNumber()) < rc.blockNumber) await new Promise((r) => setTimeout(r, 1000)); },
+    settle: waitForBlock(provider),
   }) : null;
   if (keeper) console.error(`overclock-mcp: keeper advances the world at ${dep.world.address}`);
   (async () => {
@@ -106,7 +123,7 @@ if (env('OVERCLOCK_OPERATOR_KEY') && ctx.overclock) {
 
 // OVERCLOCK_RUNNER=1 (with RUNNER_KEY, see scripts/runner.js): also run the census runner here, next to the
 // built-in operator, resuming from RUNNER_STATE. Point RUNNER_STATE and RUNNER_RUNS at a persistent disk.
-if (env('OVERCLOCK_RUNNER') === '1' && ctx.overclock && env('RUNNER_KEY')) {
+if (env('OVERCLOCK_RUNNER') === '1' && ctx.overclock && env('RUNNER_KEY') && !readOnly) {
   const { runnerFromEnv } = await import('../src/runner.js');
   runnerFromEnv({ env: { ...process.env, RPC_URL, OVERCLOCK: ctx.overclock }, log: (e) => console.error(`overclock-mcp: runner ${e.what}${e.tx ? ` ${e.tx}` : ''}`) })
     .then((r) => r.run({ watch: true }))
@@ -141,7 +158,33 @@ if (http) {
   const sessions = new Map(); // session id -> { transport, server, ctx, seen }
   const bridges = new Map(); // approval page token -> WalletBridge
   const origin = (req) => PUBLIC_URL ?? `${String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0]}://${req.headers.host}`;
-  const json = (res, code, error) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', error, id: null }));
+  const json = (res, code, error, headers = {}) => res.writeHead(code, { 'content-type': 'application/json', ...headers }).end(JSON.stringify({ jsonrpc: '2.0', error, id: null }));
+  // DNS rebinding: a page on evil.example that resolves to 127.0.0.1 is same-origin with us, but its
+  // requests still say Host: evil.example. Only our own names are answered.
+  const hosts = () => {
+    const p = srv.address().port;
+    const list = new Set([`127.0.0.1:${p}`, `localhost:${p}`, `[::1]:${p}`, `${host}:${p}`]);
+    if (PUBLIC_URL) list.add(new URL(PUBLIC_URL).host);
+    for (const h of (env('OVERCLOCK_ALLOWED_HOSTS') ?? '').split(',').map((x) => x.trim()).filter(Boolean)) list.add(h);
+    return [...list].map((h) => h.toLowerCase());
+  };
+  const digest = (x) => createHash('sha256').update(String(x)).digest();
+  const authorized = (req) => !TOKEN || timingSafeEqual(digest(req.headers.authorization ?? ''), digest(`Bearer ${TOKEN}`));
+  const MAX_SESSIONS = Number(env('OVERCLOCK_MAX_SESSIONS') ?? 500), PER_IP = Number(env('OVERCLOCK_MAX_SESSIONS_PER_IP') ?? 50);
+  const ipOf = (req) => (PUBLIC_URL && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress);
+  // Room for one more session from ip: drop that ip's (or anyone's) least recently used idle session if
+  // a cap is reached. False when every session in the way has a transaction waiting.
+  const room = (ip) => {
+    const evict = (pick) => {
+      const idle = [...sessions].filter(([, s]) => pick(s) && !s.ctx.wallet?.pending.size).sort((a, b) => a[1].seen - b[1].seen)[0];
+      if (!idle) return false;
+      idle[1].transport.close(); sessions.delete(idle[0]);
+      return true;
+    };
+    if ([...sessions.values()].filter((s) => s.ip === ip).length >= PER_IP && !evict((s) => s.ip === ip)) return false;
+    if (sessions.size >= MAX_SESSIONS && !evict(() => true)) return false;
+    return true;
+  };
 
   const srv = createHttpServer(async (req, res) => {
     // MOVED_TO: this server was replaced; send every request (and connector) to the new address
@@ -154,6 +197,8 @@ if (http) {
     if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }).end('overclock-mcp: MCP endpoint at /mcp\n'); return; }
     if (req.url === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(landing(origin(req))); return; }
     if (!req.url.startsWith('/mcp')) { res.writeHead(404).end(); return; }
+    if (!hosts().includes(String(req.headers.host ?? '').toLowerCase())) { json(res, 403, { code: -32000, message: `Host ${req.headers.host} is not allowed (OVERCLOCK_ALLOWED_HOSTS adds one)` }); return; }
+    if (!authorized(req)) { json(res, 401, { code: -32001, message: 'Unauthorized: send Authorization: Bearer <OVERCLOCK_HTTP_TOKEN>' }, { 'www-authenticate': 'Bearer' }); return; }
     let body;
     if (req.method === 'POST') {
       let raw = '';
@@ -166,6 +211,8 @@ if (http) {
     if (!s) {
       if (req.method === 'GET' && /text\/html/.test(req.headers.accept ?? '')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(landing(origin(req))); return; }
       if (req.method !== 'POST') { json(res, 400, { code: -32000, message: 'No session; send initialize first' }); return; }
+      const ip = ipOf(req);
+      if (!room(ip)) { json(res, 429, { code: -32000, message: 'Too many open sessions; try again later' }); return; }
       const sctx = { ...base };
       if (walletOn) {
         sctx.wallet = newBridge();
@@ -174,12 +221,13 @@ if (http) {
       }
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(), enableJsonResponse: true,
+        enableDnsRebindingProtection: true, allowedHosts: hosts(),
         onsessioninitialized: (id) => sessions.set(id, s),
       });
       transport.onclose = () => { sessions.delete(transport.sessionId); if (sctx.wallet) bridges.delete(sctx.wallet.token); };
       const server = createServer(sctx);
       await server.connect(transport);
-      s = { transport, server, ctx: sctx };
+      s = { transport, server, ctx: sctx, ip };
     }
     s.seen = Date.now();
     try {

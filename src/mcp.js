@@ -36,6 +36,39 @@ const bitsOf = (h, n) => unpack(hexToBytes(h), n);
 const bitString = (bits) => bits.join('');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Spending limits for the opt-in private key (off-chain review M-2): text the model reads can be written by
+// strangers (on-chain names, revert reasons), so an unattended agent must not be able to pay out the key.
+// Every transaction the key sends is checked: its value (fee, bond, price) at most maxFee, and all of them
+// together at most maxPerDay per UTC day. Both are OKB decimal strings; bin/overclock-mcp.js reads them from
+// OVERCLOCK_MAX_FEE and OVERCLOCK_MAX_PER_DAY.
+export const SPEND_DEFAULTS = { maxFee: '0.01', maxPerDay: '0.1' };
+export function spendGuard(signer, spend = {}) {
+  const maxFee = parseEther(String(spend.maxFee ?? SPEND_DEFAULTS.maxFee));
+  const maxPerDay = parseEther(String(spend.maxPerDay ?? SPEND_DEFAULTS.maxPerDay));
+  spend.days ??= {};
+  const check = (v) => {
+    if (v > maxFee) throw new Error(`Refused: this transaction would send ${formatEther(v)} OKB, over the limit of ${formatEther(maxFee)} OKB per transaction (OVERCLOCK_MAX_FEE).`);
+    const day = new Date().toISOString().slice(0, 10), used = spend.days[day] ?? 0n;
+    if (used + v > maxPerDay) throw new Error(`Refused: this transaction would send ${formatEther(v)} OKB, and ${formatEther(used)} OKB went out today; the daily limit is ${formatEther(maxPerDay)} OKB (OVERCLOCK_MAX_PER_DAY).`);
+    return day;
+  };
+  const send = async (tx) => {
+    const v = BigInt(tx.value ?? 0);
+    const day = check(v);
+    spend.days[day] = (spend.days[day] ?? 0n) + v; // reserved before sending, so parallel calls can't both pass
+    try { return await signer.sendTransaction(tx); } catch (e) { spend.days[day] -= v; throw e; }
+  };
+  return new Proxy(signer, {
+    get(t, k) {
+      if (k === 'sendTransaction') return send;
+      if (k === 'connect') return (p) => spendGuard(t.connect(p), spend);
+      if (k === 'spendCheck') return (v) => { check(BigInt(v)); };
+      const v = Reflect.get(t, k, t);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+}
+
 // Ready-made machines anyone can run by name. Where they live depends on the network: on X Layer
 // mainnet the circuits below; elsewhere deployments/<chainId>.json (scripts/deploy-stack.js) says.
 export const MACHINES = {
@@ -69,6 +102,7 @@ export function createServer(ctx) {
     ].join('\n'),
   });
   ctx.circuitCache ??= new Map();
+  if (ctx.signer && !ctx.signer.spendCheck) ctx.signer = spendGuard(ctx.signer, (ctx.spend ??= {}));
   // Without an Overclock address only the TapeOut tools (circuits, local runs, tapeouts) are offered.
   const oc = ctx.overclock ? new Contract(ctx.overclock, artifact('Overclock').abi, ctx.provider) : null;
   const ocTool = oc ? server.registerTool.bind(server) : () => {};
@@ -517,7 +551,11 @@ export function createServer(ctx) {
     return run.result;
   }
   const tx = (name, fn) => safe(async (args) => {
-    if (ctx.signer) return labelled(name, () => fn(args));
+    if (ctx.signer) {
+      // a fee over the limit is refused up front, before anything runs (the signer checks every send too)
+      if (args?.fee !== undefined) ctx.signer.spendCheck(parseEther(String(args.fee)));
+      return labelled(name, () => fn(args));
+    }
     await ctx.ensureWallet?.();
     const run = { id: String(ctx.nextRun++), tool: name, done: false };
     run.promise = labelled(name, () => fn(args)).then((r) => { run.result = r; }, (e) => { run.error = e; }).finally(() => { run.done = true; });
@@ -580,6 +618,8 @@ export function createServer(ctx) {
     const before = (ctx.log ?? []).length;
     await ctx.operator.tick();
     const j = await readJob(oc, jobId);
+    // the operator logs and retries errors on its own; the tool says what went wrong this time
+    if (j.claimant === ZERO && ctx.operator.lastError.has(jobId)) throw ctx.operator.lastError.get(jobId);
     return { jobId, claimant: j.claimant, traceRoot: j.traceRoot, actions: (ctx.log ?? []).slice(before) };
   }));
 

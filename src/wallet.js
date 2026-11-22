@@ -129,7 +129,7 @@ export class WalletBridge {
       this.lastSeen = Date.now();
       json(200, {
         chainId: this.chainId, address: this.address,
-        pending: [...this.pending.values()].map(({ id, tx, label, picked }) => ({ id, tx, label, picked })),
+        pending: [...this.pending.values()].map(({ id, tx, label, picked, pickedBy }) => ({ id, tx, label, picked, pickedBy })),
       });
       return true;
     }
@@ -154,13 +154,18 @@ export class WalletBridge {
       const p = this.pending.get(Number(m.id));
       if (!p) { json(404, { error: 'no such request' }); return; }
       if (rest === '/picked') {
+        // a claim: the first page to pick a request is the only one that may send it (off-chain review M-3)
+        const by = typeof m.page === 'string' ? m.page.slice(0, 64) : '';
+        if (p.picked && p.pickedBy !== by) { json(409, { error: 'picked by another page' }); return; }
         p.picked = true;
+        p.pickedBy = by;
         clearTimeout(p.timer);
         p.timer = setTimeout(() => p.expire('The wallet prompt was not answered in time.'), APPROVE_MS);
         json(200, { ok: true });
         return;
       }
       if (rest === '/result') {
+        if (p.picked && typeof m.page === 'string' && p.pickedBy !== m.page.slice(0, 64)) { json(409, { error: 'picked by another page' }); return; }
         this.pending.delete(p.id);
         clearTimeout(p.timer);
         if (typeof m.hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(m.hash)) p.resolve(m.hash);
@@ -200,13 +205,18 @@ class BridgeSigner extends AbstractSigner {
       gas: toQuantity((BigInt(gas) * 12n) / 10n), chainId: toQuantity(this.bridge.chainId),
     };
     const label = describe(tx, req);
+    // the account's next nonce now: the answer must be a transaction sent after this request (L-4)
+    const nonce = await this.provider.getTransactionCount(from, 'pending');
     const hash = await this.bridge.request(req, label);
     const sent = await this.#find(hash);
-    // The page could be anything that can reach localhost; only accept the transaction we asked for.
+    // The page could be anything that can reach localhost; only accept the transaction we asked for,
+    // on this chain, and not an older identical one.
     const same = sent.from.toLowerCase() === from.toLowerCase()
       && (sent.to ?? '').toLowerCase() === (req.to ?? '').toLowerCase()
       && sent.data.toLowerCase() === req.data.toLowerCase()
-      && sent.value === BigInt(req.value);
+      && sent.value === BigInt(req.value)
+      && sent.nonce >= nonce
+      && (sent.chainId == null || BigInt(sent.chainId) === 0n || BigInt(sent.chainId) === BigInt(this.bridge.chainId));
     if (!same) throw new Error(`Transaction ${hash} is not the one that was requested; ignoring it.`);
     this.bridge.log({ what: 'approved', hash, label });
     return sent;
@@ -267,6 +277,7 @@ ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(
 const CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')};
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>'&#'+c.charCodeAt(0)+';');
+const PAGE=Math.random().toString(36).slice(2)+Date.now().toString(36);
 const found=new Map();let wallet=null,name=null,account=null,busy=false,current=null;const done=new Set(),hist=[];
 window.addEventListener('eip6963:announceProvider',(e)=>{found.set(e.detail.info.uuid,e.detail);drawWallets();});
 window.dispatchEvent(new Event('eip6963:requestProvider'));
@@ -286,7 +297,7 @@ function drawWallets(){
   for(const [k,d] of found){const b=document.createElement('button');b.innerHTML=(d.info.icon?'<img alt="" src="'+esc(d.info.icon)+'">':'')+esc(d.info.name);b.onclick=()=>connect(d);el.appendChild(b);}
   $('conn').replaceChildren(el);
 }
-async function post(p,body){await fetch(CFG.base+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});}
+async function post(p,body){return fetch(CFG.base+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});}
 async function ensureChain(){
   const id=await wallet.request({method:'eth_chainId'});
   if(Number(id)===CFG.chainId)return;
@@ -304,21 +315,26 @@ async function connect(d){
 }
 async function disconnect(){account=null;await post('/connect',{address:null});drawWallets();}
 async function approve(r){
-  busy=true;current=r.id;drawReqs([r]);await post('/picked',{id:r.id});
-  try{await ensureChain();const hash=await wallet.request({method:'eth_sendTransaction',params:[{from:r.tx.from,to:r.tx.to,data:r.tx.data,value:r.tx.value,gas:r.tx.gas}]});
-    done.add(r.id);await post('/result',{id:r.id,hash});hist.unshift({label:r.label,hash});
+  busy=true;current=r.id;drawReqs([r]);
+  // claim it first: if another window (or this page before a reload) has it, leave it to that one
+  let claim=null;try{claim=await post('/picked',{id:r.id,page:PAGE});}catch{}
+  if(!claim||!claim.ok){busy=false;current=null;return;}
+  try{await ensureChain();const hash=await wallet.request({method:'eth_sendTransaction',params:[{from:r.tx.from,to:r.tx.to,data:r.tx.data,value:r.tx.value,gas:r.tx.gas,chainId:r.tx.chainId}]});
+    done.add(r.id);await post('/result',{id:r.id,page:PAGE,hash});hist.unshift({label:r.label,hash});
     $('doneMsg').hidden=false;$('doneMsg').textContent='Approved. Go back to Claude to see the result.';}
-  catch(e){done.add(r.id);await post('/result',{id:r.id,error:e.message||String(e)});hist.unshift({label:r.label,error:e.message||String(e)});}
+  catch(e){done.add(r.id);await post('/result',{id:r.id,page:PAGE,error:e.message||String(e)});hist.unshift({label:r.label,error:e.message||String(e)});}
   busy=false;drawHist();drawReqs([]);
 }
-function drawReqs(open){$('reqs').innerHTML=open.length?open.map((r)=>'<li>'+esc(r.label)+(r.id===current?' <span class="mute">· waiting for you in the wallet</span>':'')+'</li>').join(''):'<li class="mute">Nothing waiting.</li>';}
+const elsewhere=(r)=>r.picked&&r.pickedBy!==PAGE;
+function drawReqs(open){$('reqs').innerHTML=open.length?open.map((r)=>'<li>'+esc(r.label)+(r.id===current?' <span class="mute">· waiting for you in the wallet</span>':elsewhere(r)?' <span class="mute">· open in another window: approve it there</span>':'')+'</li>').join(''):'<li class="mute">Nothing waiting.</li>';}
 function drawHist(){if(!hist.length)return;$('hist').innerHTML=hist.slice(0,20).map((h)=>'<li>'+esc(h.label)+'<br>'+(h.hash?(CFG.explorer?'<a href="'+CFG.explorer+h.hash+'" target="_blank" rel="noopener"><code>'+h.hash+'</code></a>':'<code>'+h.hash+'</code>'):'<span class="bad">'+esc(h.error)+'</span>')+'</li>').join('');}
 async function poll(){
   try{const s=await (await fetch(CFG.base+'/state',{cache:'no-store'})).json();
     if(account&&!s.address)await post('/connect',{address:account,wallet:name});
     const open=s.pending.filter((r)=>!done.has(r.id));
     if(!busy)drawReqs(open);
-    if(account&&!busy&&open.length)approve(open[0]);
+    const mine=open.filter((r)=>!elsewhere(r));
+    if(account&&!busy&&mine.length)approve(mine[0]);
   }catch{}
   setTimeout(poll,1000);
 }

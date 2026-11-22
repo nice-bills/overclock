@@ -82,3 +82,9 @@ export async function isStale(oc, gameId, jobId) {
 
 export const Turn = { Claimant: 0, Challenger: 1, Leaf: 2, Done: 3 };
 export const CLOSED = 255;
+
+// settle(receipt) for the agents: wait until `provider` itself has seen the receipt's block. X Layer's public
+// RPC is load-balanced, so a read right after a send can land on a node a block behind (off-chain review L-1).
+export const waitForBlock = (provider, every = 1000) => async (rc) => {
+  while ((await provider.getBlockNumber()) < rc.blockNumber) await new Promise((r) => setTimeout(r, every));
+};

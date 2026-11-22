@@ -4,6 +4,10 @@
 //   PRIVATE_KEY  key for commands that send transactions
 //   OVERCLOCK    address of the Overclock contract (default: the X Layer mainnet deployment, the first version:
 //                `job` and `trace` read it, but operator, watch and post need a v2 contract, which asks a per-job bond)
+//   OVERCLOCK_MAX_LEAVES   operator and watch skip (and log) any job with more trace leaves (default 2^30)
+//   OVERCLOCK_TRACE_TIMEOUT_MS  give up on one trace after this long (default 600000; a watcher also stops at
+//                the claim's window end)
+//   OVERCLOCK_CACHE_DIR    where streamed traces are checkpointed (default ~/.cache/overclock/stream, kept 0700)
 //
 //   overclock operator [--lie-at LEAF]     claim open jobs and defend the claims
 //   overclock watch                        re-run every claim and challenge wrong ones
@@ -16,7 +20,7 @@
 
 import { JsonRpcProvider, Wallet, Contract, parseEther, formatEther } from 'ethers';
 import { Operator, Challenger, WorldKeeper } from '../src/agents.js';
-import { artifact, loadCircuit, readJob } from '../src/chain.js';
+import { artifact, loadCircuit, readJob, waitForBlock } from '../src/chain.js';
 import { traceJob, Tree } from '../src/trace.js';
 import { hexToBytes, bytesToHex, pack, unpack, load } from '../src/tap02.js';
 import { cellCircuit, boardCircuit } from '../src/life.js';
@@ -30,7 +34,13 @@ const env = (k) => { if (!process.env[k]) { console.error(`set ${k}`); process.e
 const provider = () => new JsonRpcProvider(env('RPC_URL'));
 const signer = () => new Wallet(env('PRIVATE_KEY'), provider());
 const overclock = (runner) => new Contract(process.env.OVERCLOCK || XLAYER.overclock, artifact('Overclock').abi, runner);
-const log = (e) => console.log(`${new Date().toISOString()} ${e.who} ${e.what}${e.gas ? ` (${e.gas} gas, ${e.tx})` : ''}`);
+const log = (e) => (e.level === 'error' ? console.error : console.log)(`${new Date().toISOString()} ${e.level === 'error' ? 'ALERT ' : ''}${e.who} ${e.what}${e.gas ? ` (${e.gas} gas, ${e.tx})` : ''}`);
+// what every agent here shares: wait for the read side after each send, and the size and time limits
+const agentOpts = (s) => ({
+  settle: waitForBlock(s.provider), log,
+  ...(process.env.OVERCLOCK_MAX_LEAVES ? { maxLeaves: Number(process.env.OVERCLOCK_MAX_LEAVES) } : {}),
+  ...(process.env.OVERCLOCK_TRACE_TIMEOUT_MS ? { traceTimeoutMs: Number(process.env.OVERCLOCK_TRACE_TIMEOUT_MS) } : {}),
+});
 
 async function loop(agent) {
   const every = Number(flag('poll', 4000));
@@ -54,17 +64,17 @@ switch (cmd) {
   case 'operator': {
     const lieAt = flag('lie-at');
     const s = signer();
-    await loop(new Operator({ oc: overclock(s), signer: s, name: 'operator', log, lie: lieAt ? () => Number(lieAt) : undefined }));
+    await loop(new Operator({ oc: overclock(s), signer: s, name: 'operator', ...agentOpts(s), lie: lieAt ? () => Number(lieAt) : undefined }));
     break;
   }
   case 'watch': {
     const s = signer();
-    await loop(new Challenger({ oc: overclock(s), signer: s, name: 'watcher', log }));
+    await loop(new Challenger({ oc: overclock(s), signer: s, name: 'watcher', ...agentOpts(s) }));
     break;
   }
   case 'keeper': {
     const s = signer();
-    await loop(new WorldKeeper({ world: new Contract(flag('world'), artifact('World').abi, s), oc: overclock(s), signer: s, log }));
+    await loop(new WorldKeeper({ world: new Contract(flag('world'), artifact('World').abi, s), oc: overclock(s), signer: s, log, settle: waitForBlock(s.provider) }));
     break;
   }
   case 'post': {

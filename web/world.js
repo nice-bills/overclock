@@ -250,7 +250,7 @@
       setStatus('Approve it in your wallet…');
       const tx = { from: account, to: NET.world, data, value: '0x' + value.toString(16) };
       const gas = BigInt(await rpc('eth_estimateGas', [tx]));
-      const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ ...tx, gas: '0x' + ((gas * 13n) / 10n).toString(16) }] });
+      const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ ...tx, gas: '0x' + ((gas * 13n) / 10n).toString(16), chainId: '0x' + NET.chainId.toString(16) }] });
       setStatus(waiting);
       let rc = null;
       for (let i = 0; i < 120 && !rc; i++) { rc = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null); if (!rc) await sleep(1500); }

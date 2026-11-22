@@ -179,8 +179,11 @@
   const txLink = (h, label) => `<a href="${NET.explorer}/tx/${h}" target="_blank" rel="noopener">${label || short(h)}</a>`;
 
   // Send one transaction to the Overclock contract from the connected wallet and wait for it to be mined.
+  // Every send checks the wallet's network first, and names the chain, so a wallet that switched networks since
+  // refuses it instead of sending to the same address on another chain.
   async function sendTx({ value, data }) {
-    const tx = { from: account, to: NET.overclock, data };
+    await ensureChain();
+    const tx = { from: account, to: NET.overclock, data, chainId: '0x' + NET.chainId.toString(16) };
     if (value) tx.value = value;
     const hash = await wallet.request({ method: 'eth_sendTransaction', params: [tx] });
     setStatus(() => T('Waiting for X Layer to include it…'));

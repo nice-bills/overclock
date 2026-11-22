@@ -136,13 +136,15 @@ export function upsertCertificate(path, cert, now = Date.now()) {
 
 // ---- the runner -----------------------------------------------------------------------------
 
+const SKIP = Symbol('skip');
+
 export class Runner {
   /// oc: Overclock contract connected to the signer. local: { circuits, transistors } of the
   /// processor the runner owns (mirror target, and where benches are taped out).
   constructor({
     oc, signer, provider, source = null, mode = 'mirror', local = null, queue, statePath, runsPath, refs = {},
     fee = parseEther('0.00001'), floor = parseEther('0.0005'), reserve = parseEther('0.0003'), maxPerDay = parseEther('0.01'),
-    maxSteps = 20_000_000, parallel = 1, attempts = 3, pollMs = 5000, stuckLimit = 30, stream = { above: 2 ** 27 }, settle = null,
+    maxSteps = 20_000_000, parallel = 1, attempts = 3, pollMs = 5000, stuckLimit = 30, stream = { above: 2 ** 22 }, settle = null,
     log = () => {}, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), clock = () => Date.now(), limit = Infinity, only = null,
   }) {
     Object.assign(this, { oc, signer, provider, source, mode, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, sleep, clock });
@@ -207,6 +209,26 @@ export class Runner {
     return null;
   }
 
+  /// Mirroring mints transistors for the whole circuit before any job exists, so one item could spend
+  /// past the daily cap and the floor (off-chain review L-5). Check the most it can cost first: one
+  /// transistor per gate and state bit, less what we hold. SKIP when it can never fit in a day.
+  async mintBlock(q) {
+    if (this.mode !== 'mirror' || !this.local?.transistors) return null;
+    let price = 0n, held = 0n;
+    try {
+      price = await this.local.transistors.mintPrice();
+      held = (await this.local.transistors.balanceOf(this.me, 0)) + (await this.local.transistors.balanceOf(this.me, 1));
+    } catch { return null; } // not a TapeOut transistor contract we can price
+    const units = BigInt((q.gates ?? 0) + (q.nState ?? 0)) - held;
+    const cost = units > 0n ? units * price : 0n;
+    if (cost === 0n) return null;
+    if (cost > this.maxPerDay) { this.skipWhy = `mirroring may mint up to ${formatEther(cost)} OKB of transistors, over the daily cap of ${formatEther(this.maxPerDay)} OKB`; return SKIP; }
+    if (this.spentToday() + cost > this.maxPerDay) return `daily cap ${formatEther(this.maxPerDay)} OKB would be passed by mirroring ${q.name} #${q.id} (up to ${formatEther(cost)} OKB of transistors)`;
+    const spare = (await this.balance()) - this.floor - this.reserve - this.fee;
+    if (cost > spare) return `mirroring ${q.name} #${q.id} may mint up to ${formatEther(cost)} OKB of transistors, which would take the balance under the floor`;
+    return null;
+  }
+
   // ---- loop
 
   async tick() {
@@ -219,7 +241,8 @@ export class Runner {
     while (this.active().length < this.parallel && !this.stopped) {
       const q = this.queue.find((c) => !this.st.items[c.key]);
       if (!q) break;
-      const why = await this.budgetBlock();
+      const why = (await this.budgetBlock()) ?? (await this.mintBlock(q));
+      if (why === SKIP) { this.st.items[q.key] = { key: q.key, kind: q.kind, phase: 'skipped', error: this.skipWhy, attempts: 0, txs: [] }; this.log({ what: `skips ${q.name} #${q.id}: ${this.skipWhy}`, key: q.key }); this.save(); continue; }
       if (why) {
         if (this.pausedWhy !== why) this.log({ what: `paused: ${why}` });
         this.pausedWhy = this.paused = why;
@@ -556,7 +579,7 @@ export async function runnerFromEnv({ env = process.env, opts = {}, log = () => 
     statePath: path('RUNNER_STATE', `runner-state-${chainId}.json`), runsPath: path('RUNNER_RUNS', 'web/runs.json'),
     fee: eth('RUNNER_FEE', '0.00001'), floor: eth('RUNNER_FLOOR', '0.0005'), reserve: eth('RUNNER_RESERVE', '0.0003'), maxPerDay: eth('RUNNER_MAX_PER_DAY', '0.01'),
     maxSteps: num('RUNNER_MAX_STEPS', 20_000_000), parallel: num('RUNNER_PARALLEL', 1), pollMs: num('RUNNER_POLL_MS', 5000),
-    stream: env.RUNNER_STREAM_DIR ? { above: 2 ** 27, dir: env.RUNNER_STREAM_DIR } : { above: 2 ** 27 },
+    stream: env.RUNNER_STREAM_DIR ? { above: 2 ** 22, dir: env.RUNNER_STREAM_DIR } : { above: 2 ** 22 },
     ...opts,
   });
 }
