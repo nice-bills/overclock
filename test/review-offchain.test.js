@@ -113,7 +113,7 @@ test('review H-2: a 4-billion-beat job claimed with junk keeps the watcher busy,
   const watcherKey = keys[2];
   const dir = mkdtempSync(join(tmpdir(), 'review-h2-'));
   const src = `
-    import { JsonRpcProvider, Wallet, Contract } from 'ethers';
+    import { JsonRpcProvider, Wallet, Contract } from ${JSON.stringify(import.meta.resolve('ethers'))};
     import { Challenger } from ${JSON.stringify(new URL('../src/agents.js', import.meta.url).href)};
     import { artifact } from ${JSON.stringify(new URL('../src/chain.js', import.meta.url).href)};
     const p = new JsonRpcProvider(${JSON.stringify(url)}, undefined, { cacheTimeout: -1 });
@@ -132,7 +132,7 @@ test('review H-2: a 4-billion-beat job claimed with junk keeps the watcher busy,
     await sleep(15000); // a watcher polls every few seconds; it gets 15 s, the window is 600 s here and 120 s on testnet
     assert.ok(!(await challengedJobs()).includes(victim), `the watcher never reached the lie (watcher said: ${out.trim() || 'nothing'})`);
     assert.ok(!(await challengedJobs()).includes(big), 'nor did it challenge the junk claim');
-    assert.equal(child.exitCode, null, 'the watcher is still running: busy tracing the huge job, not crashed');
+    assert.equal(child.exitCode, null, `the watcher is still running: busy tracing the huge job, not crashed (exit ${child.exitCode} ${child.signalCode}: ${out.slice(-600)})`);
     assert.doesNotMatch(out, /re-ran job/, 'it never finished re-running anything');
   } finally {
     child.kill('SIGKILL');
