@@ -77,9 +77,9 @@ try {
     const lieLeaf = Math.floor(BEATS * 0.37) * L.B + built.signals.sum[0];
     say(`scenario lie: job ${jobId}, the cheat corrupts leaf ${lieLeaf.toLocaleString()} (beat ${Math.floor(lieLeaf / L.B).toLocaleString()})`);
     let lied = false;
-    const cheat = new Operator({ oc, signer: cheatS, name: 'cheat', stream, log, lie: () => (lied ? null : ((lied = true), lieLeaf)) });
-    const op = new Operator({ oc, signer: honestS, name: 'operator', stream, log });
-    const watch = new Challenger({ oc, signer: watcherS, name: 'watcher', stream, log });
+    const cheat = new Operator({ oc, signer: cheatS, name: 'cheat', stream, log, maxLeaves: Infinity, lie: () => (lied ? null : ((lied = true), lieLeaf)) });
+    const op = new Operator({ oc, signer: honestS, name: 'operator', stream, log, maxLeaves: Infinity });
+    const watch = new Challenger({ oc, signer: watcherS, name: 'watcher', stream, log, maxLeaves: Infinity });
     cheat.only = op.only = watch.only = new Set([jobId]);
     const events = [];
     watch.log = (e) => { events.push(e); log(e); };
@@ -107,7 +107,7 @@ try {
   if (SCENARIO === 'honest' || SCENARIO === 'both') {
     const jobId = await post();
     say(`scenario honest: job ${jobId}`);
-    const op = new Operator({ oc, signer: honestS, name: 'operator', stream, log });
+    const op = new Operator({ oc, signer: honestS, name: 'operator', stream, log, maxLeaves: Infinity });
     op.only = new Set([jobId]);
     await stage('honest operator claims', () => op.tick());
     const claimed = await StreamTrace.build(c, { state: toState(m0), beats: BEATS, workers: WORKERS, dir });
