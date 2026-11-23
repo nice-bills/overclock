@@ -787,7 +787,7 @@ async function owed() {
   sum += await oc.slashed();
   for (const s of signers) sum += await oc.owed(s.address); // payouts that could not be pushed
   const nGames = Number(await oc.gameCount());
-  for (let g = 0; g < nGames; g++) { const gm = await oc.games(g); if (Number(gm.level) !== 255) sum += await bondOf(gm.jobId); }
+  for (let g = 0; g < nGames; g++) { const gm = await oc.games(g); if (Number(gm.level) !== 255) sum += await oc.gameBond(g); }
   return sum;
 }
 

@@ -241,3 +241,104 @@ test('R-9: a payout burns at most PAY_GAS and copies no return data', async () =
   }
   console.log(`    R-9: finalize to a gas burner ${used.burn} gas, to a return bomb ${used.bomb} gas`);
 });
+
+// ------------------------------------------------------------------ R-3 (Medium, known)
+
+test('R-3: each claim proven wrong doubles the job\'s bond, so stalling a job round after round costs a liar geometrically more', async () => {
+  const jobId = await post(INPUTS, parseEther('2'));
+  const { t, H, wrong, deps } = wrongOutput(INPUTS);
+  const B0 = await oc.bondFor(jobId);
+  const start = await bal(attacker.address);
+  let gas = 0n, paid = 0n;
+  for (let i = 0; i < 4; i++) {
+    const B = await oc.bondFor(jobId);
+    assert.equal(B, B0 << BigInt(i), `round ${i}: the bond is 2^${i} times the first`);
+    assert.equal(await oc.strikes(jobId), BigInt(i));
+    if (i > 0) await assert.rejects(oc.connect(attacker).claim.staticCall(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B / 2n }), 'the old bond is refused');
+    gas += cost(await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B, gasLimit: 500_000 })));
+    paid += B;
+    await send(oc.connect(watcher).disputeOutput(jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
+  }
+  const lost = start - (await bal(attacker.address)) - gas;
+  console.log(`    R-3: four lies cost the liar ${lost} wei (${lost / B0}x the first bond)`);
+  assert.equal(lost, paid, 'the liar lost every bond it put up');
+  assert.equal(lost, B0 * 15n, 'bonds of 1, 2, 4 and 8 times the first');
+  // an honest operator then claims at the doubled bond, finalizes and gets it back in full
+  const B = await oc.bondFor(jobId);
+  assert.equal(B, B0 * 16n);
+  await send(oc.connect(operator).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: B }));
+  await warp(WINDOW + 1);
+  const o0 = await bal(operator.address);
+  const g = cost(await send(oc.connect(operator).finalize(jobId)));
+  assert.equal((await bal(operator.address)) - o0 + g, B + parseEther('2'));
+});
+
+test('R-3: a game opened before a strike settles and refunds at its own bond', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const { H, wrong, deps } = wrongOutput(INPUTS);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B }));
+  const stale = events(await send(oc.connect(operator).challenge(jobId, { value: B })), 'Challenged')[0].gameId;
+  await send(oc.connect(watcher).disputeOutput(jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
+  assert.equal(await oc.bondFor(jobId), 2n * B);
+  const o0 = await bal(operator.address);
+  await send(oc.connect(watcher).timeout(stale));
+  assert.equal((await bal(operator.address)) - o0, B, 'the stale game gets back what it put up, not the doubled bond');
+});
+
+// ------------------------------------------------------------------ R-4 (Medium, privileged)
+
+test('R-4: the forced-error runner cannot empty the slashed pool by catching its own forced error', async () => {
+  // fill the pool: an ordinary liar is caught
+  const j0 = await post([0, 1, 1, 0, 1, 0, 0, 1], parseEther('3'));
+  const a = wrongOutput([0, 1, 1, 0, 1, 0, 0, 1]);
+  const B0 = await oc.bondFor(j0);
+  await send(oc.connect(attacker).claim(j0, a.H.root, bytesToHex(pack(a.wrong)), '0x', { value: B0 }));
+  await send(oc.connect(watcher).disputeOutput(j0, 0, a.deps, { value: B0 }));
+  const pool = await oc.slashed();
+  assert.ok(pool > 0n);
+  // the runner posts its own job with a fee big enough that one bond covers the whole pool
+  const inputs = [1, 1, 1, 0, 0, 0, 1, 0];
+  const r0 = await bal(runner.address), x0 = await bal(accomplice.address);
+  let rgas = 0n, xgas = 0n;
+  const rcPost = await send(oc.connect(runner).postJob(await cpu.getAddress(), popId, bytesToHex(pack(inputs)), '0x', 1, false, { value: pool }));
+  rgas += cost(rcPost);
+  const jobId = events(rcPost, 'JobPosted')[0].jobId;
+  const f = wrongOutput(inputs);
+  const B = await oc.bondFor(jobId);
+  rgas += cost(await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, SALT))));
+  rgas += cost(await send(oc.connect(runner).claim(jobId, f.H.root, bytesToHex(pack(f.wrong)), '0x', { value: B })));
+  // its accomplice "catches" it in one transaction
+  xgas += cost(await send(oc.connect(accomplice).disputeOutput(jobId, 0, f.deps, { value: B })));
+  // then the runner claims honestly and takes its own fee back (feeBps is 0 on this instance)
+  rgas += cost(await send(oc.connect(runner).claim(jobId, f.H.root, bytesToHex(pack(f.t.outputs)), '0x', { value: B })));
+  await warp(WINDOW + 1);
+  rgas += cost(await send(oc.connect(runner).finalize(jobId)));
+  const gain = (await bal(runner.address)) - r0 + rgas + (await bal(accomplice.address)) - x0 + xgas;
+  console.log(`    R-4: pool ${pool} -> ${await oc.slashed()}; runner + accomplice net +${gain} wei`);
+  assert.equal(await oc.slashed(), pool, `the runner and an accomplice took ${pool - (await oc.slashed())} wei of the treasury's pool`);
+});
+
+test('R-5: the forced-error runner cannot hold a job forever at no cost with commit, claim, reveal loops', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const B = await oc.bondFor(jobId);
+  const r0 = await bal(runner.address);
+  let gas = 0n, loops = 0;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const salt = '0x' + (i + 1).toString(16).padStart(64, '0');
+      gas += cost(await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, salt))));
+      // a decoy: the claim is honest, so no watcher will challenge it
+      gas += cost(await send(oc.connect(runner).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: B })));
+      await warp(WINDOW + 1);
+      await assert.rejects(send(oc.connect(operator).finalize(jobId))); // a stranger must wait a second window
+      gas += cost(await send(oc.connect(runner).revealForced(jobId, salt))); // ...which never comes
+      loops++;
+    } catch { break; }
+  }
+  const lost = r0 - (await bal(runner.address)) - gas;
+  console.log(`    R-5: ${loops} loops of ${WINDOW} s each; the runner lost ${lost} wei beyond gas`);
+  assert.equal((await oc.jobs(jobId)).finalized, false);
+  assert.ok(loops <= 1, `the runner voided an honest claim and re-held the job ${loops} times for free`);
+});

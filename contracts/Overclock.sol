@@ -46,6 +46,8 @@ contract Overclock {
     /// contract that rejects it, or needs more gas) is credited to `owed` instead, so no recipient
     /// can block a game, a finalize or a sweep (R-2, R-6); `withdraw` collects it.
     uint256 public constant PAY_GAS = 50_000;
+    /// Each claim on a job that is proven wrong doubles the job's bond (R-3), up to 2^MAX_STRIKES times.
+    uint256 public constant MAX_STRIKES = 32;
     /// The most gas the one-step check (resolveLeaf) may need on a circuit this contract accepts,
     /// by the bound in leafGasBound. 0 at deploy means DEFAULT_MAX_LEAF_GAS.
     uint256 public constant DEFAULT_MAX_LEAF_GAS = 30_000_000;
@@ -122,6 +124,11 @@ contract Overclock {
     /// (gameClaim); once that claim is overturned, its other games are stale and only refund.
     mapping(uint256 => uint256) public claimCount;
     mapping(uint256 => uint256) public gameClaim;
+    /// The bond each game put up (bondFor when it opened): a stale game's refund and its settlement use it.
+    mapping(uint256 => uint256) public gameBond;
+    /// Claims on each job proven wrong (forced errors aside). Each one doubles the job's bond, so a
+    /// liar can't stall a job round after round at a flat price (R-3).
+    mapping(uint256 => uint256) public strikes;
     /// Half of every losing bond in a settled game, held for the treasury. A cheat who settles
     /// its own claim through an accomplice, or stalls it with self-challenges, loses this much.
     uint256 public slashed;
@@ -160,9 +167,12 @@ contract Overclock {
     }
 
     /// What claiming, challenging or disputing job `jobId` puts at stake: the minimum bond plus a
-    /// share of the job's fee, so a lie on a big job always risks more than the job pays.
+    /// share of the job's fee, so a lie on a big job always risks more than the job pays, doubled for
+    /// each claim on the job already proven wrong. It only changes when a claim is overturned, so it
+    /// is fixed for the life of each claim.
     function bondFor(uint256 jobId) public view returns (uint256) {
-        return bond + jobs[jobId].fee * bondBps / 10_000;
+        uint256 s = strikes[jobId];
+        return (bond + jobs[jobId].fee * bondBps / 10_000) << (s < MAX_STRIKES ? s : MAX_STRIKES);
     }
 
     // ---------------------------------------------------------------- jobs and claims
@@ -281,6 +291,7 @@ contract Overclock {
         gameId = games.length;
         games.push(g);
         gameClaim[gameId] = claimCount[jobId];
+        gameBond[gameId] = bondFor(jobId);
     }
 
     /// A move in a live game, on time. A game whose claim was already overturned by another game
@@ -398,7 +409,7 @@ contract Overclock {
         if (gameClaim[gameId] != claimCount[g.jobId]) {
             (g.deadline, g.turn, g.level) = (0, Turn.Done, 255);
             emit Resolved(g.jobId, gameId, g.challenger, "claim already overturned");
-            _send(g.challenger, bondFor(g.jobId));
+            _send(g.challenger, gameBond[gameId]);
             return;
         }
         require(block.timestamp > g.deadline, "not yet");
@@ -441,7 +452,7 @@ contract Overclock {
         uint256 refund; // paid to `refundTo` after the game is closed: the forced-error runner's bond
         address refundTo;
         // the loser's bond is split: half to the winner, the rest held for the treasury
-        uint256 b = bondFor(g.jobId);
+        uint256 b = gameBond[gameId]; // the claim's bond too: bondFor only changes once a claim is overturned
         uint256 cut = b - b / 2;
         if (claimantWrong) {
             address loser = j.claimant;
@@ -459,8 +470,10 @@ contract Overclock {
                 (winner, prize, refundTo, refund) = (g.challenger, b + jackpot, loser, b);
                 emit ForcedCaught(g.jobId, gameId, winner, jackpot);
             } else {
-                // the challenger gets its bond back plus half the claimant's, the rest is held for the treasury
+                // the challenger gets its bond back plus half the claimant's, the rest is held for the
+                // treasury; the next claim on this job puts up twice the bond
                 slashed += cut;
+                strikes[g.jobId] += 1;
                 (winner, prize) = (g.challenger, 2 * b - cut);
             }
         } else {
