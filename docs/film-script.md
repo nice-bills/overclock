@@ -8,11 +8,12 @@ game in this film.
 ## Rules for the film
 
 - **Say only what exists.** v2 is not on mainnet yet, so on-screen captions say *v1 mainnet* or *local EVM, v2*
-  next to every number, exactly as in the table below. Do not say v2 is live. Do not call the 8 existing
+  next to every number, exactly as in the table below. Do not say v2 is live on mainnet; if you mention testnet, say v2 is live on X Layer *testnet*, on the `TapeOutLocal` stand-in with a 120 s window ([testnet-run.md](testnet-run.md)). Do not call the 8 existing
   certificates "on X Layer": they were issued on a local chain.
 - **No certified-miner claim at 262,144 inputs unless one exists.** The only 18-input challenge, GC-098,
   has an all-zero reference, so its sweep (262,655 inputs) is shown as a finding (shot 9), not as a
   pass. If a sound large certificate is produced before recording, use it in shot 8.
+- **No forced-error claim as live.** No deployment has a forced-error runner; it has only run on a local chain. Say it is built into the contract and not running, or leave it out.
 - **No prices, and no "certified miners sell more easily".** Both are hypotheses
   ([PLAN.md](../PLAN.md), section I) until five holders have been asked.
 - **Muted-friendly.** A caption on every number. The Chinese subtitle track is burned in below the English
@@ -28,7 +29,7 @@ Things the film needs that must exist first. If one is missing on the day, use t
 | One holder's circuit actually run by the runner (e.g. LoteGate #3, FAB-Genisis #1755), with its circuit page | Shot 7 | The `#try` page for the same circuit, showing the direct-vs-Overclock cost; say "queued" if it has not run |
 | The `npm run demo` output and replay, recorded fresh | Shots 4, 5 | The numbers are in `web/demo-run.json` |
 | The certificate files in `docs/certificates/` | Shots 8, 9 | None needed; they are committed |
-| An MCP tool that answers "is this miner correct?" (PLAN F1: `certify`, `get_certificate`) | Shot 10 | `describe_circuit` and `verify_claim` on job 2, as in the v1 film |
+| The MCP tools that answer "is this miner correct?": `certify` and `get_certificate` exist in `src/mcp.js` (PLAN F1). Check on the day that the Claude Code plugin shows them | Shot 10 | `describe_circuit` and `verify_claim` on job 2, as in the v1 film |
 
 Browser at 1920×1080, 125% zoom, dark theme. OKLink tabs open for the v1 mainnet transactions, in order. A
 terminal with a 20pt+ font in the repo. Record each shot separately; record the voiceover last against the
@@ -48,7 +49,7 @@ cut.
 | 8 | 1:36–1:56 | Certificate for a sound miner (#325, GC-031 adder: **certified, 0 mismatches, all 512 inputs**). Then miner #4890, GC-013 comparator: marked verified by FabX, certificate **failed at input `0x00`**; the one-gate constant-zero netlist. Caption: **certificates issued on a local chain**. | "A FabX miner is a design that solves a Gate Challenge. Overclock checks it on every input, not a sample. This adder passes all five hundred and twelve. This comparator is marked verified on-chain. It is a single gate that always outputs zero, and it fails on the very first input." | FabX 矿机是解答 Gate Challenge 的设计。Overclock 检查的是每一种输入，而不是抽样。这个加法器 512 种输入全部通过；这个比较器在链上被标为已验证，其实只是一个恒输出 0 的单门电路，第一个输入就出错。 |
 | 9 | 1:56–2:06 | Certificate for GC-098 (#310): **262,655 inputs swept · verdict withheld: unsound reference**. Highlight the constant-zero reference output. | "Sometimes the challenge itself is broken. GC-098's official reference outputs zero on all two hundred and fifty-six vectors, so passing it proves nothing. The certificate says so." | 有时挑战本身就有问题。GC-098 的官方参考电路在全部 256 个向量上都输出 0，通过它说明不了任何事；证书如实写明了这一点。 |
 | 10 | 2:06–2:18 | Claude Code with the Overclock plugin: "Is my FabX miner correct?" The agent calls the tools and answers with the verdict. | "Agents can ask too: is my miner correct? One sentence, and a checkable answer." | AI 智能体也能直接问："我的矿机对吗？"一句话，得到一个可验证的答案。 |
-| 11 | 2:18–2:36 | Card, three short lines: *Circuit owners · machine builders · apps that read results · watchers · agents.* Then *2% protocol fee on every job that finalizes · half of every slashed bond to the treasury · watchers paid by forced errors even when nobody cheats.* | "Owners get a page and a certificate. Builders run machines they could not run before. Watchers earn even when nobody cheats, because Overclock plants forced errors for them to catch. The protocol takes two percent of every job that finalizes." | 持有者得到页面和证书；构建者能运行以前跑不了的机器；监督者即使没人作假也有收入，因为 Overclock 会故意植入错误让他们去抓。协议对每个最终确认的任务收取 2%。 |
+| 11 | 2:18–2:36 | Card, three short lines: *Circuit owners · machine builders · apps that read results · watchers · agents.* Then *2% protocol fee on every job that finalizes · half of every slashed bond to the treasury · watchers keep a liar's bond when they catch one. Forced-error pay: designed, not running.* | "Owners get a page and a certificate. Builders run machines they could not run before. Watchers keep a liar's bond when they catch one. The contract also has forced errors, which would pay watchers even when nobody cheats, but no runner is live yet. The protocol takes two percent of every job that finalizes." | 持有者得到页面和证书；构建者能运行以前跑不了的机器；监督者抓到作假者就能拿到对方的保证金。合约里还有强制错误，即使没人作假也能给监督者付钱，但目前还没有运营者在运行它。协议对每个最终确认的任务收取 2%。 |
 | 12 | 2:36–2:50 | The TAP draft ([docs/tap-optimistic-execution.md](tap-optimistic-execution.md)) scrolling past: trace layout, one-step semantics, contract interface. End card: Overclock · github.com/nice-bills/overclock · overclock-board.onrender.com. | "Built on TapeOut's netlists, REF and LATCH, on X Layer, against FabX's own references. And written up as a TAP, so anyone can run it. Overclock." | 基于 TapeOut 的网表、REF 和 LATCH，运行在 X Layer 上，对照 FabX 自己的参考电路；并写成了 TAP 草案，人人都能实现。Overclock。 |
 
 ## Shot list

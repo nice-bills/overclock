@@ -7,7 +7,8 @@ enough to paste field by field; every number links to a transaction or a file in
 
 **Status in one paragraph.** Overclock v1 is on X Layer mainnet and has run three jobs, a cheat caught
 on-chain in each. v2 (this repository: 16-way disputes, scaled bonds, the bond split, forced errors,
-certificates) passes its tests and runs on a local chain; **it is not deployed on mainnet yet**, and
+certificates) passes its tests, runs on a local chain, and is **live on X Layer testnet** at
+`0xc17cdBae182E768e580b3A6DF243A75D601ad521` ([docs/testnet-run.md](testnet-run.md): an honest job and a liar caught four times). The testnet uses the `TapeOutLocal` stand-in, not the real TapeOut, and a 120 s window. **It is not deployed on mainnet yet**, and
 the v1 contract is to be retired when it is. Everything below says which one it means.
 
 ## Project
@@ -24,7 +25,7 @@ X Layer that catches anyone who lies.
 |---|---|
 | Repository | https://github.com/nice-bills/overclock (MIT) |
 | Access link | https://overclock-board.onrender.com |
-| Demo video | to be added ([script and shot list](film-script.md)) |
+| Demo video | not recorded yet; to be added ([script and shot list](film-script.md)) |
 | Write-up (this file, 中文) | [submission.md](submission.md), [submission.zh.md](submission.zh.md) |
 | Protocol specification | [docs/tap-optimistic-execution.md](tap-optimistic-execution.md), written as a TAP draft |
 
@@ -89,8 +90,8 @@ finalized ([docs/mainnet-run.md](mainnet-run.md), [docs/headline-demos.md](headl
 
 **How the protocol works (v2).**
 
-1. Anyone **posts a job**: a taped-out circuit, inputs, starting state, beats, a fee. A circuit whose
-   worst-case one-step check could exceed a bound is refused at posting.
+1. Anyone **posts a job**: a taped-out circuit, inputs, starting state, beats, a fee. `postJob` is designed to refuse a circuit whose worst-case one-step check could exceed a bound; see
+   [the audit](security-audit.md) (I-1) and [the pre-mainnet review](review-opus.md) (R-1): the bound does not yet cover every circuit.
 2. An operator **claims** the result with a bond that scales with the fee,
    `bondFor(job) = minBond + fee × bondBps / 10,000`.
 3. A watcher who disagrees **challenges**. The claimant reveals 16 nodes four levels down, the contract
@@ -101,13 +102,13 @@ finalized ([docs/mainnet-run.md](mainnet-run.md), [docs/headline-demos.md](headl
    the treasury, so a cheat who settles its own claim through an accomplice still loses half a bond.
 5. **Forced errors** (Truebit's answer to the verifier's dilemma): the runner posts a deliberate wrong
    claim now and then, committed in advance. The first watcher to catch it earns a jackpot from the
-   treasury's share, so watchers earn even when nobody cheats.
+   treasury's share. That is the design: **no runner is live on any deployment**, so today watchers earn only a liar's bond.
 6. Unchallenged results **finalize**, and any contract can read them or take a callback.
 
 **Why it needs TapeOut.** A fraud proof needs a single step a contract can re-execute. For the EVM that
 meant years of work by Arbitrum and Optimism. A TapeOut circuit is NAND gates with byte-exact, published
-semantics, stored on-chain and never changed, so one gate *is* the step. Every circuit ever taped out can
-run at any size the moment it exists, with no ceremony or recompiling. REF turns nested circuits into
+semantics, stored on-chain and never changed, so one gate *is* the step. Any circuit within the check bound (one that
+`postJob` doesn't refuse as "check too costly", with a trace of at most 2^64 steps) can run at any size the moment it exists, with no ceremony or recompiling. REF turns nested circuits into
 nested disputes, and LATCH state chains beats together, which is the stateful case the ZK route can't
 handle. (For the digit net, AlephTape's ZK check is cheaper, 297K gas, because a setup ceremony was
 already run for it. Overclock covers everything else.)
@@ -126,7 +127,7 @@ public and challengeable.
 3. **Contracts and apps that use circuit results** read `result(jobId)` or take an `onOverclockResult`
    callback (`contracts/Machine.sol` is a working example).
 4. **Operators and watchers**: miners and node runners with idle machines earn job fees, a liar's bond and
-   forced-error jackpots. Both bots ship in the CLI.
+   a liar's bond when they catch one (forced-error jackpots are designed but not running). Both bots ship in the CLI.
 5. **AI agents**, through the MCP server and Claude Code plugin: verify a result before relying on it,
    buy computation, or run as a bonded operator or watcher.
 
@@ -168,7 +169,7 @@ certificate, the alternative is a sample.
 
 **Why they keep paying.** Stateful machines don't run once: a game advances every turn and a CPU every
 program, and `continueJob` starts each next job from the last final state. A miner owner re-certifies when
-the design changes. A watcher keeps watching because forced errors pay even when nobody cheats.
+the design changes. A watcher keeps watching for the liar's bond; forced errors, which would pay even when nobody cheats, are designed but not running.
 
 ## Processor and circuit IDs
 
@@ -179,7 +180,7 @@ the design changes. A watcher keeps watching because forced errors pay even when
 | AlephTape's processor | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54): #11, their digit net (161,080 gates) |
 | FAB-Genisis processor (FabX miners) | [`0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6`](https://www.oklink.com/x-layer/address/0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6): certificates for #54, #1648, #325, #2346, #4890, #4897, #310, #4832 |
 | FabX reference processor (official Gate Challenge references, `id == taskId`) | [`0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C`](https://www.oklink.com/x-layer/address/0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C) |
-| X Layer testnet playground (chain 1952) | Overclock `0x3e53BC7a00c2A9f0f92040e126b4415bAF702E18`, predates v2 ([deployments/1952.json](../deployments/1952.json)) |
+| X Layer testnet (chain 1952): Overclock v2 | [`0xc17cdBae182E768e580b3A6DF243A75D601ad521`](https://www.oklink.com/x-layer-testnet/address/0xc17cdBae182E768e580b3A6DF243A75D601ad521), with the `TapeOutLocal` stand-in (processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`: Life #2, 4-bit CPU #3), window 120 s, no runner ([deployments/1952.json](../deployments/1952.json), [docs/testnet-run.md](testnet-run.md)) |
 | Every mainnet transaction | [docs/mainnet-run.md](mainnet-run.md) (Game of Life), [docs/headline-demos.md](headline-demos.md) (CPU and digit net) |
 
 ## Access link
@@ -234,16 +235,22 @@ All of it. The first commit is from Oct 17, 2026.
 
 ## Honest limits
 
-- **v2 is not on mainnet yet.** The mainnet contract is v1: it predates the fixes from our own audit, has
+- **v2 is on testnet, not mainnet.** The testnet deployment uses the `TapeOutLocal` stand-in and a 120 s window ([docs/testnet-run.md](testnet-run.md)). The mainnet contract is v1: it predates the fixes from our own audit, has
   no owner or upgrade path, and held 0 OKB when checked. Its bond (0.001 OKB) and window (10 minutes) are
-  demo parameters.
+  demo parameters, as are the testnet's 120 s and `deploy.js`'s 600 s default. The window for the v2 mainnet
+  deployment is not fixed yet; the audit says hours ([L-2](security-audit.md)).
 - **Certificates are issued on a local chain so far,** not on X Layer. The mainnet deployer wallet is
   small, so volume runs go to the testnet against mirrors of mainnet circuits until it is funded.
 - **The Floor is mostly queued today.** The runner that fills it is built and tested but has not run at
   volume; the runs index holds the three mainnet jobs.
 - **Audited in-house, not independently.**
-- **The forced-error runner is a trusted role.** One address plants forced errors; a committed claim is
-  never slashed, and its worst case is bounded by the treasury pool.
+- **Forced errors are designed, not running.** No deployment has a runner (testnet `runner` is zero), so
+  forced errors have only run on a local chain. The role would be trusted: one address, and a committed claim
+  is never slashed. The audit bounds its worst case by one bond, but the runner picks the bond's size and can
+  empty the pool, and anyone can `sweep()` it ([docs/review-opus.md](review-opus.md), R-4, R-8).
+- **The one-step gas bound has a known gap.** A wide-REF circuit can pass `postJob` with a check that costs
+  far more than the bound ([docs/review-opus.md](review-opus.md), R-1). A liar who loses can also re-claim
+  the same job, so bonds are paid per round (R-3).
 - **Results wait for the challenge window,** which suits batch jobs, verdicts and certificates, not
   instant trades.
 - **Revenue is a hypothesis.** The 2% fee is in the contract; certificate pricing and hosted watching
