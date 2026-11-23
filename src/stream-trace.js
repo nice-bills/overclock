@@ -295,7 +295,7 @@ export class StreamTrace {
       .update(JSON.stringify([VERSION, beats, perBeat, fault, chunkBits, P.F, P.S, P.nIn]))
       .update(P.kind).update(P.X).update(P.Y).update(inp).update(st0).digest('hex');
     const self = new StreamTrace();
-    Object.assign(self, { c, P, n, beats, perBeat, fault, chunkBits, CH, nChunks, inp, key, st0, deadline, root: dir, dir: dir && join(dir, key.slice(0, 16)) });
+    Object.assign(self, { c, P, n, beats, perBeat, fault, chunkBits, CH, nChunks, inp, key, st0, deadline, cacheRoot: dir, dir: dir && join(dir, key.slice(0, 16)) });
     self.depth = 0;
     while (2 ** self.depth < n) self.depth++;
     self.table = buildTable();
@@ -375,7 +375,7 @@ export class StreamTrace {
   }
 
   _mac(meta) {
-    return createHmac('sha256', cacheSecret(this.root)).update(JSON.stringify(meta)).update(this.roots).update(this.states).digest();
+    return createHmac('sha256', cacheSecret(this.cacheRoot)).update(JSON.stringify(meta)).update(this.roots).update(this.states).digest();
   }
 
   _save() {
