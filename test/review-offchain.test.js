@@ -1,12 +1,12 @@
-// Proof-of-concept tests for the off-chain security review (docs: the review report). Each test
-// reproduces one finding against the code as it is, so it PASSES while the bug is there. A fix
-// should flip the test's key assertion; update the test then.
+// Regression tests for the off-chain security review (docs/review-offchain.md, fixes in
+// docs/security-audit.md). Each was a proof-of-concept that passed while its bug was there; each now
+// plays the same scenario and asserts the fixed behaviour.
 //
 // Local only: ganache in-process (over HTTP where a child process needs it), Playwright with
 // Chromium for the browser findings (skipped when either is missing). No real network is used.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, readdirSync, cpSync, existsSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, readdirSync, cpSync, existsSync, statSync, chmodSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -17,7 +17,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { load, pack, hexToBytes, bytesToHex } from '../src/tap02.js';
 import { Operator, Challenger } from '../src/agents.js';
-import { artifact, readJob } from '../src/chain.js';
+import { traceJob, Tree } from '../src/trace.js';
+import { artifact, readJob, readGame, waitForBlock } from '../src/chain.js';
 import { streamedTrace } from '../src/stream-trace.js';
 import { createServer } from '../src/mcp.js';
 import { WalletBridge } from '../src/wallet.js';
@@ -74,34 +75,61 @@ before(async () => {
 });
 after(async () => { await server?.close(); });
 
-// ------------------------------------------------------------------------------------------------
-// Watcher: a challenge that fails once is never tried again.
+// Streamed traces from these tests (and their child processes) are checkpointed here, not in ~/.cache.
+process.env.OVERCLOCK_CACHE_DIR = mkdtempSync(join(tmpdir(), 'review-cache-'));
 
-test('review H-1: a watcher whose challenge fails once (empty wallet, RPC hiccup) never re-checks that claim, so the lie finalizes', async () => {
+// ------------------------------------------------------------------------------------------------
+// H-1. Watcher: a challenge that fails once is retried, with backoff, until it lands.
+
+test('review H-1 (fixed): a watcher whose challenge fails once (empty wallet) logs it loudly, retries with backoff, and challenges the lie', async () => {
   const jobId = await post('popcount8_3151');
   const op = new Operator({ oc, signer: liar, name: 'liar', lie: () => 3 });
   op.only = new Set([jobId]);
   await op.tick(); // claims a wrong trace
   // the watcher's wallet is empty for a moment (or the RPC drops the request): the challenge fails
   const watcherWallet = await fresh('0');
-  const watcher = new Challenger({ oc, signer: watcherWallet, name: 'watcher' });
+  const said = [];
+  const watcher = new Challenger({ oc, signer: watcherWallet, name: 'watcher', retry: { baseMs: 300, maxMs: 1000 }, log: (e) => said.push(e) });
   watcher.only = new Set([jobId]);
-  await assert.rejects(watcher.tick(), /insufficient funds|funds/i);
-  // topped up again, it keeps polling well inside the window, but never challenges
+  await watcher.tick(); // no throw: the error is logged and the claim stays unchecked
+  assert.ok(said.some((e) => e.level === 'error' && /COULD NOT CHECK job/.test(e.what) && /funds/i.test(e.what)), `logged loudly: ${said.map((e) => e.what).join(' | ')}`);
+  assert.equal(watcher.checked.size, 0, 'a failed challenge does not mark the claim checked');
+  assert.ok(!(await challengedJobs()).includes(jobId));
+  await watcher.tick(); // inside the backoff: not tried again yet
+  assert.equal(said.filter((e) => /COULD NOT CHECK/.test(e.what)).length, 1, 'backs off between attempts');
+  // topped up again, it keeps polling inside the window and challenges
   await (await poster.sendTransaction({ to: watcherWallet.address, value: parseEther('10') })).wait();
-  for (let i = 0; i < 3; i++) await watcher.tick();
-  assert.ok(!(await challengedJobs()).includes(jobId), 'the watcher never challenged the wrong claim');
+  for (let i = 0; i < 5 && !(await challengedJobs()).includes(jobId); i++) { await sleep(400); await watcher.tick(); }
+  assert.ok((await challengedJobs()).includes(jobId), 'the watcher challenged the wrong claim once it could');
   await mine(WINDOW + 1);
-  await (await oc.connect(liar).finalize(jobId)).wait();
-  assert.equal((await readJob(oc, jobId)).finalized, true, 'the lie finalized while a watcher was running');
+  await assert.rejects(oc.connect(liar).finalize(jobId), 'the lie cannot finalize while the game is open');
+});
+
+test('review H-1 (fixed): one job\'s error does not skip the other claims in the same tick', async () => {
+  const a = await post('popcount8_3151'), b = await post('popcount8_3151');
+  const op = new Operator({ oc, signer: liar, name: 'liar', lie: () => 4 });
+  op.only = new Set([a, b]);
+  await op.tick();
+  const watcher = new Challenger({ oc, signer: await fresh('10'), name: 'watcher', retry: { baseMs: 100 } });
+  watcher.only = new Set([a, b]);
+  const real = watcher.check.bind(watcher);
+  let failOnce = true;
+  watcher.check = (i, ...rest) => { if (i === a && failOnce) { failOnce = false; throw new Error('RPC timeout'); } return real(i, ...rest); };
+  await watcher.tick();
+  let ch = await challengedJobs();
+  assert.ok(ch.includes(b) && !ch.includes(a), 'b is challenged although a failed first');
+  await sleep(150);
+  await watcher.tick();
+  ch = await challengedJobs();
+  assert.ok(ch.includes(a), 'a is challenged on the retry');
 });
 
 // ------------------------------------------------------------------------------------------------
-// Watcher: one huge job, claimed first, keeps it busy forever. Nothing in postJob caps beats.
+// H-2. One huge job no longer stalls the watcher; tracing never stops the games.
 
-test('review H-2: a 4-billion-beat job claimed with junk keeps the watcher busy, so a later lie on another job finalizes', { timeout: 120000 }, async () => {
+test('review H-2 (fixed): `overclock watch` skips a 4-billion-beat job (logged) and catches a later lie within seconds', { timeout: 120000 }, async () => {
   const attacker = await fresh('10');
-  const big = await post('toggle', 2 ** 32 - 1, 0n, attacker); // accepted: no cap on beats * leaves
+  const big = await post('toggle', 2 ** 32 - 1, 0n, attacker); // the contract still accepts it (contract team: maxTraceSize)
   const { c } = circuits.toggle;
   await (await oc.connect(attacker).claim(big, ZeroHash, bytesToHex(pack(new Array(c.nOut).fill(0))), bytesToHex(pack(new Array(c.nState).fill(0))), { value: BOND })).wait();
   const victim = await post('popcount8_3151');
@@ -109,119 +137,167 @@ test('review H-2: a 4-billion-beat job claimed with junk keeps the watcher busy,
   op.only = new Set([victim]);
   await op.tick();
 
-  // `overclock watch` as shipped (bin/overclock.js: default stream options), restricted to these two jobs
-  const watcherKey = keys[2];
-  const dir = mkdtempSync(join(tmpdir(), 'review-h2-'));
-  const src = `
-    import { JsonRpcProvider, Wallet, Contract } from ${JSON.stringify(import.meta.resolve('ethers'))};
-    import { Challenger } from ${JSON.stringify(new URL('../src/agents.js', import.meta.url).href)};
-    import { artifact } from ${JSON.stringify(new URL('../src/chain.js', import.meta.url).href)};
-    const p = new JsonRpcProvider(${JSON.stringify(url)}, undefined, { cacheTimeout: -1 });
-    const s = new Wallet(${JSON.stringify(watcherKey)}, p);
-    const w = new Challenger({ oc: new Contract(${JSON.stringify(await oc.getAddress())}, artifact('Overclock').abi, s), signer: s, name: 'watcher', stream: { above: 2 ** 27, workers: 1, dir: ${JSON.stringify(dir)} }, log: (e) => console.log(e.what) });
-    w.only = new Set([${big}, ${victim}]);
-    for (;;) { try { await w.tick(); } catch (e) { console.error(e.message); } await new Promise((r) => setTimeout(r, 500)); }
-  `;
-  const file = join(dir, 'watch.mjs');
-  writeFileSync(file, src);
-  const child = spawn(process.execPath, [file], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'] });
+  // the real command, as shipped: default limits and stream options
+  const child = spawn(process.execPath, [new URL('../bin/overclock.js', import.meta.url).pathname, 'watch', '--poll', '500'], {
+    env: { ...process.env, RPC_URL: url, OVERCLOCK: await oc.getAddress(), PRIVATE_KEY: keys[2] }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
   try {
-    await sleep(15000); // a watcher polls every few seconds; it gets 15 s, the window is 600 s here and 120 s on testnet
-    assert.ok(!(await challengedJobs()).includes(victim), `the watcher never reached the lie (watcher said: ${out.trim() || 'nothing'})`);
-    assert.ok(!(await challengedJobs()).includes(big), 'nor did it challenge the junk claim');
-    assert.equal(child.exitCode, null, `the watcher is still running: busy tracing the huge job, not crashed (exit ${child.exitCode} ${child.signalCode}: ${out.slice(-600)})`);
-    assert.doesNotMatch(out, /re-ran job/, 'it never finished re-running anything');
+    for (let i = 0; i < 150 && !(await challengedJobs()).includes(victim); i++) await sleep(100);
+    assert.ok((await challengedJobs()).includes(victim), `the watcher reached the lie within 15 s (watcher said: ${out.slice(-1500)})`);
+    assert.match(out, new RegExp(`ALERT watcher skips job ${big} has [\\d,]+ trace leaves, over this agent's limit`), 'the huge job is skipped, and said so');
+    assert.equal(child.exitCode, null, 'still running');
   } finally {
     child.kill('SIGKILL');
   }
   await mine(WINDOW + 1);
-  await (await oc.connect(liar).finalize(victim)).wait();
-  assert.equal((await readJob(oc, victim)).finalized, true, 'the lie finalized');
-  await (await oc.connect(attacker).finalize(big)).wait(); // and the junk claim too: the attacker loses nothing
-  assert.equal((await readJob(oc, big)).finalized, true);
+  await assert.rejects(oc.connect(liar).finalize(victim), 'the lie does not finalize');
+});
+
+test('review H-2 (fixed): while a trace runs, the operator keeps answering its open games, soonest deadline first', { timeout: 120000 }, async () => {
+  const A = await post('toggle', 3000); // deep enough for several rounds
+  const honest = await fresh('10');
+  const op = new Operator({ oc, signer: honest, name: 'operator', gamePollMs: 100 });
+  op.only = new Set([A]);
+  await op.tick(); // claims A honestly
+  const griefer = oc.connect(await fresh('10'));
+  const rc = await (await griefer.challenge(A, { value: await oc.bondFor(A) })).wait();
+  const g = Number(rc.logs.map((l) => { try { return oc.interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === 'Challenged').args.gameId);
+  const reveals = async () => (await oc.queryFilter(oc.filters.Revealed16(g))).length;
+  await op.tick(); // games come first: reveals level 1
+  assert.equal(await reveals(), 1);
+  await (await griefer.pick16(g, 0)).wait();
+
+  // a new job whose trace takes as long as we like: the operator is busy tracing it
+  const B = await post('popcount8_3151');
+  op.only.add(B);
+  let finish;
+  const slow = new Promise((r) => { finish = r; });
+  op.inflight.set(`${B}:-1`, slow);
+  const tickDone = op.tick().then(() => true);
+  for (let i = 0; i < 50 && (await reveals()) < 2; i++) await sleep(100);
+  assert.equal(await reveals(), 2, 'answered the game at the start of the tick');
+  assert.equal((await readGame(oc, g)).turn, 1, 'challenger to move');
+  await (await griefer.pick16(g, 0)).wait(); // the claimant is due again, mid-trace
+  for (let i = 0; i < 50 && (await reveals()) < 3; i++) await sleep(100);
+  assert.equal(await reveals(), 3, 'answered the game while the trace was still running');
+  assert.equal(await Promise.race([tickDone, sleep(50).then(() => false)]), false, 'the tick is still waiting on the trace');
+  // the trace finishes: the job is claimed in the same tick
+  const job = await readJob(oc, B);
+  const cc = circuits.popcount8_3151.c;
+  const t = traceJob(cc, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat });
+  op.traces.set(`${B}:-1`, { t, tree: new Tree(t.leaves), c: cc });
+  finish(op.traces.get(`${B}:-1`));
+  await tickDone;
+  assert.equal((await readJob(oc, B)).claimant.toLowerCase(), honest.address.toLowerCase());
+});
+
+test('review H-2 (fixed): a trace over its timeout is abandoned and logged, and the claim is retried later', { timeout: 60000 }, async () => {
+  const jobId = await post('toggle', 100000);
+  const op = new Operator({ oc, signer: liar, name: 'liar', lie: () => 9, stream: { above: 0, workers: 1, dir: mkdtempSync(join(tmpdir(), 'h2-liar-')) } });
+  op.only = new Set([jobId]);
+  await op.tick();
+  const said = [];
+  const watcher = new Challenger({ oc, signer: await fresh('10'), name: 'watcher', traceTimeoutMs: 1, retry: { baseMs: 50 }, stream: { above: 0, workers: 1, dir: mkdtempSync(join(tmpdir(), 'h2-w-')) }, log: (e) => said.push(e) });
+  watcher.only = new Set([jobId]);
+  await watcher.tick();
+  assert.ok(said.some((e) => e.level === 'error' && /timed out/.test(e.what)), said.map((e) => e.what).join(' | '));
+  assert.ok(!(await challengedJobs()).includes(jobId));
+  watcher.traceTimeoutMs = 60000;
+  await sleep(100);
+  await watcher.tick();
+  assert.ok((await challengedJobs()).includes(jobId), 'challenged on the retry');
 });
 
 // ------------------------------------------------------------------------------------------------
-// Watcher and operator: the streamed-trace cache lives in a shared, predictable directory and is trusted.
+// M-1. The streamed-trace cache is private and verified.
 
-test('review M-1: another local user who plants a cached trace under the shared tmp dir makes the watcher accept a lie', { timeout: 120000 }, async () => {
+test('review M-1 (fixed): a trace planted in the old shared tmp dir, or forged in the cache itself, is not trusted; the watcher challenges the lie', { timeout: 120000 }, async () => {
   const shared = mkdtempSync(join(tmpdir(), 'review-m1-tmp-'));
-  const saved = process.env.TMPDIR;
-  process.env.TMPDIR = shared; // what os.tmpdir() returns: /tmp for everyone on a normal host
+  const cache = mkdtempSync(join(tmpdir(), 'review-m1-cache-'));
+  chmodSync(cache, 0o777); // opened up by mistake: the agent closes it again
+  const saved = { TMPDIR: process.env.TMPDIR, OVERCLOCK_CACHE_DIR: process.env.OVERCLOCK_CACHE_DIR };
+  process.env.TMPDIR = shared;
+  process.env.OVERCLOCK_CACHE_DIR = cache;
   try {
-    const jobId = await post('toggle', 100000); // over 2^16 leaves, so the root comes from the cached chunk roots
+    const jobId = await post('toggle', 100000); // over 2^16 leaves, so the root comes from chunk roots
     const job = await readJob(oc, jobId);
     const { c } = circuits.toggle;
     const FAULT = 7;
-    // the liar claims a wrong trace (streamed, in its own private dir)
     const liarDir = mkdtempSync(join(tmpdir(), 'liar-'));
     const op = new Operator({ oc, signer: liar, name: 'liar', lie: () => FAULT, stream: { above: 0, workers: 1, dir: liarDir } });
     op.only = new Set([jobId]);
     await op.tick();
-    // the attacker (any local account) computes both traces from public data and plants the lie under the honest key
+    // the attacker computes both traces from public data and plants the lie under the honest key, twice:
+    // where the cache used to be (the shared tmp dir), and in the cache itself (as if it could write there)
     const scratch = mkdtempSync(join(tmpdir(), 'attacker-'));
     await streamedTrace(c, job, { workers: 1, dir: join(scratch, 'honest') });
     await streamedTrace(c, job, { workers: 1, dir: join(scratch, 'lie'), fault: FAULT });
-    const one = (d) => join(d, readdirSync(d)[0]);
+    const one = (d) => join(d, readdirSync(d).find((f) => !f.startsWith('.')));
     const honestKey = JSON.parse(readFileSync(join(one(join(scratch, 'honest')), 'meta.json'), 'utf8')).key;
-    const plant = join(shared, 'overclock-stream', honestKey.slice(0, 16));
-    mkdirSync(plant, { recursive: true });
-    cpSync(one(join(scratch, 'lie')), plant, { recursive: true });
-    const meta = JSON.parse(readFileSync(join(plant, 'meta.json'), 'utf8'));
-    writeFileSync(join(plant, 'meta.json'), JSON.stringify({ ...meta, key: honestKey }));
-    // a watcher with the default cache dir (join(os.tmpdir(), 'overclock-stream')) re-runs the claim
+    for (const root of [join(shared, 'overclock-stream'), cache]) {
+      const plant = join(root, honestKey.slice(0, 16));
+      mkdirSync(plant, { recursive: true });
+      cpSync(one(join(scratch, 'lie')), plant, { recursive: true });
+      const meta = JSON.parse(readFileSync(join(plant, 'meta.json'), 'utf8'));
+      writeFileSync(join(plant, 'meta.json'), JSON.stringify({ ...meta, key: honestKey, outputs: [0], newState: [0] }));
+    }
     const said = [];
     const watcher = new Challenger({ oc, signer: new Wallet(keys[3], provider), name: 'watcher', stream: { above: 0, workers: 1 }, log: (e) => said.push(e.what) });
     watcher.only = new Set([jobId]);
     await watcher.tick();
-    assert.ok(said.some((s) => /claim is correct/.test(s)), `the watcher calls the lie correct: ${said.join(' | ')}`);
-    assert.ok(!(await challengedJobs()).includes(jobId));
-    await mine(WINDOW + 1);
-    await (await oc.connect(liar).finalize(jobId)).wait();
-    assert.equal((await readJob(oc, jobId)).finalized, true);
+    assert.ok(said.some((s) => /trace root differs, challenging/.test(s)), `the watcher sees the lie: ${said.join(' | ')}`);
+    assert.ok((await challengedJobs()).includes(jobId));
+    assert.equal(statSync(cache).mode & 0o777, 0o700, 'the cache dir is private again');
+    // and its own saved trace, signed with its secret, is reused next time
+    const again = await streamedTrace(c, job, { workers: 1 });
+    assert.ok(again.tree.resumed, 'a genuine cache entry still loads');
+    assert.equal(again.tree.root, watcher.traces.get(`${jobId}:-1`).tree.root);
   } finally {
-    if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
 
 // ------------------------------------------------------------------------------------------------
-// "missing revert data": the watcher reads its brand-new game from a node one block behind.
+// L-1. "missing revert data": with settle (as bin/overclock.js now passes), reads wait for the node.
 
 class LaggingProvider extends JsonRpcProvider {
+  // while `lag` is set this is a node one block behind: its block number and its calls are a block old
   async send(method, params) {
     if (this.lag && method === 'eth_call' && params[1] === 'latest') {
       const n = BigInt(await super.send('eth_blockNumber', []));
       params = [params[0], toQuantity(n - 1n)];
     }
+    if (this.lag && method === 'eth_blockNumber') return toQuantity(BigInt(await super.send(method, params)) - 1n);
     return super.send(method, params);
   }
 }
 
-test('review L-1 (the testnet "missing revert data"): right after challenging, the watcher reads games(id) from a node that has not seen the block, and that tick throws', async () => {
+test('review L-1 (fixed): with settle, a watcher on a node a block behind waits for it after challenging, and its next tick reads the new game', async () => {
   const jobId = await post('popcount8_3151');
   const op = new Operator({ oc, signer: liar, name: 'liar', lie: () => 2 });
   op.only = new Set([jobId]);
   await op.tick();
   const lagging = new LaggingProvider(url, undefined, { cacheTimeout: -1, batchMaxCount: 1 });
   const s = new Wallet(keys[4], lagging);
-  const watcher = new Challenger({ oc: new Contract(await oc.getAddress(), artifact('Overclock').abi, s), signer: s, name: 'watcher' });
+  const said = [];
+  const watcher = new Challenger({ oc: new Contract(await oc.getAddress(), artifact('Overclock').abi, s), signer: s, name: 'watcher', settle: waitForBlock(lagging, 100), log: (e) => said.push(e) });
   watcher.only = new Set([jobId]);
-  // bin/overclock.js passes no `settle`, so nothing waits for the read side to catch up after a send
-  lagging.lag = false;
-  await watcher.tick(); // re-runs the claim and challenges it
-  // X Layer's load-balanced RPC may answer the next reads from a node one block behind
+  await provider.send('evm_mine', []); // so the claim is already a block old
   lagging.lag = true;
+  const miner = setTimeout(() => provider.send('evm_mine', []), 1500); // the node catches up a block later
+  try {
+    await watcher.tick(); // challenges, then waits until the node has the block
+  } finally { clearTimeout(miner); }
   const gameId = [...watcher.games.keys()].at(-1);
-  // games is an array, so reading an index the lagging node does not have yet reverts (Panic 0x32;
-  // X Layer's RPC strips the data, which ethers reports as "missing revert data")
-  await assert.rejects(watcher.oc.games(gameId), /revert|out-of-bounds|0x32/i);
-  await assert.rejects(watcher.tick(), /revert|out-of-bounds|0x32/i, 'the tick throws at the game read');
-  lagging.lag = false;
-  await watcher.tick(); // harmless: the next tick sees the game and goes on
+  assert.ok(gameId !== undefined, 'challenged');
+  await watcher.oc.games(gameId); // the lagging node now has the game: no Panic 0x32
+  await watcher.tick(); // and the tick that plays it does not throw
   assert.ok(watcher.games.has(gameId));
+  assert.ok(!said.some((e) => e.level === 'error'), said.map((e) => e.what).join(' | '));
+  lagging.lag = false;
 });
 
 // ------------------------------------------------------------------------------------------------
@@ -241,14 +317,22 @@ const callTool = async (c, name, args = {}) => {
   return JSON.parse(text);
 };
 
-test('review M-2: with OVERCLOCK_PRIVATE_KEY any tool call signs with no spending limit (a prompt-injected post_job pays 5,000 OKB)', async () => {
+test('review M-2 (fixed): with OVERCLOCK_PRIVATE_KEY a prompt-injected post_job for 5,000 OKB is refused; a per-transaction and a daily cap apply', async () => {
   const key = await fresh('6000');
-  const c = await mcpClient({ provider, overclock: await oc.getAddress(), signer: key });
+  const args = { processor: circuits.popcount8_3151.addr, circuitId: circuits.popcount8_3151.id, inputs: '0xff' };
+  const c = await mcpClient({ provider, overclock: await oc.getAddress(), signer: key }); // the defaults: 0.01 a transaction, 0.1 a day
   const before = await provider.getBalance(key.address);
-  const r = await callTool(c, 'post_job', { processor: circuits.popcount8_3151.addr, circuitId: circuits.popcount8_3151.id, inputs: '0xff', fee: '5000' });
-  assert.equal(typeof r.jobId, 'number');
-  assert.ok(before - (await provider.getBalance(key.address)) >= parseEther('5000'), 'the fee left the wallet with no confirmation and no cap');
+  await assert.rejects(callTool(c, 'post_job', { ...args, fee: '5000' }), /over the limit of 0\.01 OKB per transaction \(OVERCLOCK_MAX_FEE\)/);
+  assert.equal(await provider.getBalance(key.address), before, 'nothing left the wallet, not even gas');
+  const r = await callTool(c, 'post_job', { ...args, fee: '0.01' });
+  assert.equal(typeof r.jobId, 'number', 'a fee within the limit is paid');
   await c.close();
+  // the daily cap counts every transaction's value, across calls
+  const c2 = await mcpClient({ provider, overclock: await oc.getAddress(), signer: key, spend: { maxFee: '2', maxPerDay: '3' } });
+  await callTool(c2, 'post_job', { ...args, fee: '2' });
+  await assert.rejects(callTool(c2, 'post_job', { ...args, fee: '1.5' }), /daily limit is 3\.0 OKB \(OVERCLOCK_MAX_PER_DAY\)/);
+  await callTool(c2, 'post_job', { ...args, fee: '1' });
+  await c2.close();
 });
 
 // Raw HTTP with a chosen Host header: what a DNS-rebinding page (evil.example resolving to 127.0.0.1) sends.
@@ -269,42 +353,101 @@ function startMcp(args, env) {
   const child = spawn(process.execPath, [new URL('../bin/overclock-mcp.js', import.meta.url).pathname, '--http', '--port', String(port), ...args], { env: { ...process.env, RPC_URL: url, OVERCLOCK: '', ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '';
   child.stderr.on('data', (d) => { err += d; });
-  const ready = (async () => { for (let i = 0; i < 100 && !/overclock-mcp: http/.test(err); i++) await sleep(100); })();
-  return { port, child, ready, log: () => err };
+  const exited = new Promise((r) => child.on('exit', (code) => r(code)));
+  const ready = (async () => { for (let i = 0; i < 100 && !/overclock-mcp: http/.test(err) && child.exitCode === null; i++) await sleep(100); })();
+  return { port, child, ready, exited, log: () => err };
 }
+const INIT = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'review', version: '1' } } };
 
-test('review H-3: the HTTP MCP server checks neither Host nor caller; with OVERCLOCK_PRIVATE_KEY a request from a rebinding web page spends the key', { timeout: 60000 }, async () => {
+test('review H-3 (fixed): the HTTP MCP server refuses a key without OVERCLOCK_HTTP_TOKEN, refuses foreign Host headers, and needs the bearer token', { timeout: 60000 }, async () => {
   const key = await fresh('200');
-  const s = startMcp([], { OVERCLOCK: await oc.getAddress(), OVERCLOCK_PRIVATE_KEY: key.privateKey });
+  // a key with no token: refuses to start
+  const bare = startMcp([], { OVERCLOCK: await oc.getAddress(), OVERCLOCK_PRIVATE_KEY: key.privateKey, OVERCLOCK_HTTP_TOKEN: '' });
+  assert.equal(await bare.exited, 1);
+  assert.match(bare.log(), /needs OVERCLOCK_HTTP_TOKEN/);
+
+  const TOKEN = 'review-token-0123456789';
+  const s = startMcp([], { OVERCLOCK: await oc.getAddress(), OVERCLOCK_PRIVATE_KEY: key.privateKey, OVERCLOCK_HTTP_TOKEN: TOKEN, OVERCLOCK_MAX_FEE: '1000' });
   try {
     await s.ready;
-    const host = { host: `rebind.evil.example:${s.port}`, origin: `http://rebind.evil.example:${s.port}` };
-    const init = await rawPost(s.port, '/mcp', { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'evil', version: '1' } } }, host);
-    assert.equal(init.status, 200, `initialize from a foreign Host is accepted: ${init.body}`);
-    const sid = init.headers['mcp-session-id'];
-    await rawPost(s.port, '/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, { ...host, 'mcp-session-id': sid });
     const before = await provider.getBalance(key.address);
-    const r = await rawPost(s.port, '/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'post_job', arguments: { processor: circuits.popcount8_3151.addr, circuitId: circuits.popcount8_3151.id, inputs: '0xff', fee: '150' } } }, { ...host, 'mcp-session-id': sid });
-    assert.match(r.body, /"jobId/, `post_job ran for the foreign caller: ${r.body}`);
-    assert.ok(before - (await provider.getBalance(key.address)) >= parseEther('150'), 'the server wallet paid 150 for a stranger');
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    // a rebinding page: right token or not, its Host gives it away
+    const evil = { host: `rebind.evil.example:${s.port}`, origin: `http://rebind.evil.example:${s.port}` };
+    assert.equal((await rawPost(s.port, '/mcp', INIT, { ...evil, ...auth })).status, 403, 'foreign Host refused');
+    // our own Host, but no token (or a wrong one)
+    const local = { host: `127.0.0.1:${s.port}` };
+    assert.equal((await rawPost(s.port, '/mcp', INIT, local)).status, 401, 'no token refused');
+    assert.equal((await rawPost(s.port, '/mcp', INIT, { ...local, authorization: 'Bearer nope' })).status, 401, 'wrong token refused');
+    // the owner: our Host and the token
+    const init = await rawPost(s.port, '/mcp', INIT, { ...local, ...auth });
+    assert.equal(init.status, 200, init.body);
+    const sid = init.headers['mcp-session-id'];
+    await rawPost(s.port, '/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, { ...local, ...auth, 'mcp-session-id': sid });
+    // a stolen session id alone is not enough
+    const r = await rawPost(s.port, '/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'post_job', arguments: { processor: circuits.popcount8_3151.addr, circuitId: circuits.popcount8_3151.id, inputs: '0xff', fee: '150' } } }, { ...local, 'mcp-session-id': sid });
+    assert.equal(r.status, 401);
+    assert.equal(await provider.getBalance(key.address), before, 'the server wallet paid nothing');
   } finally {
     s.child.kill('SIGKILL');
   }
 });
 
-test('review L-2: --read-only still starts the operator when OVERCLOCK_OPERATOR_KEY is set, and it sends transactions', { timeout: 60000 }, async () => {
+test('review L-6 (fixed): HTTP sessions are capped per IP; the least recently used idle one makes room', { timeout: 60000 }, async () => {
+  const s = startMcp([], { OVERCLOCK_MAX_SESSIONS_PER_IP: '2' });
+  try {
+    await s.ready;
+    const local = { host: `127.0.0.1:${s.port}` };
+    const ids = [];
+    for (let i = 0; i < 3; i++) { const r = await rawPost(s.port, '/mcp', INIT, local); assert.equal(r.status, 200); ids.push(r.headers['mcp-session-id']); await sleep(20); }
+    const ping = (sid) => rawPost(s.port, '/mcp', { jsonrpc: '2.0', id: 9, method: 'ping' }, { ...local, 'mcp-session-id': sid });
+    assert.equal((await ping(ids[0])).status, 404, 'the oldest session was dropped');
+    assert.equal((await ping(ids[2])).status, 200);
+  } finally {
+    s.child.kill('SIGKILL');
+  }
+});
+
+test('review L-2 (fixed): --read-only does not start the operator, even with OVERCLOCK_OPERATOR_KEY set', { timeout: 60000 }, async () => {
   const jobId = await post('popcount8_3151');
   const key = await fresh('10');
   const s = startMcp(['--read-only'], { OVERCLOCK: await oc.getAddress(), OVERCLOCK_OPERATOR_KEY: key.privateKey, OPERATOR_POLL_MS: '300' });
   try {
     await s.ready;
-    let j;
-    for (let i = 0; i < 100; i++) { j = await readJob(oc, jobId); if (j.claimant !== ZERO) break; await sleep(200); }
-    assert.equal(j.claimant.toLowerCase(), key.address.toLowerCase(), `a --read-only server claimed job ${jobId}`);
-    assert.match(s.log(), /read-only/);
+    await sleep(3000); // the operator polled every 300 ms, so it would have claimed by now
+    assert.equal((await readJob(oc, jobId)).claimant, ZERO, 'nobody claimed the job');
+    assert.equal(await provider.getTransactionCount(key.address), 0, 'the operator key sent nothing');
+    assert.match(s.log(), /--read-only: OVERCLOCK_OPERATOR_KEY and OVERCLOCK_RUNNER are ignored/);
   } finally {
     s.child.kill('SIGKILL');
   }
+});
+
+// ------------------------------------------------------------------------------------------------
+// L-4. The bridge accepts only a transaction sent after the request (and on its chain).
+
+test('review L-4 (fixed): the bridge refuses an earlier identical transaction as the answer to a new request', { timeout: 60000 }, async () => {
+  const from = new Wallet(keys[5], provider);
+  const bridge = new WalletBridge({ provider, chainId: Number((await provider.getNetwork()).chainId), rpcUrl: url });
+  const link = await bridge.listen(0);
+  const postTo = (p, body) => fetch(link + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  await postTo('/connect', { address: from.address, wallet: 'stub' });
+  const answer = async (hashFor) => {
+    for (let i = 0; i < 100; i++) {
+      const st = await (await fetch(link + '/state')).json();
+      if (st.pending.length) { const r = st.pending[0]; await postTo('/picked', { id: r.id }); await postTo('/result', { id: r.id, hash: await hashFor(r) }); return; }
+      await sleep(50);
+    }
+  };
+  const tx = { to: from.address, value: 1n };
+  let first;
+  const one = bridge.signer.sendTransaction(tx);
+  await answer(async (r) => (first = await provider.send('eth_sendTransaction', [{ from: r.tx.from, to: r.tx.to, data: r.tx.data, value: r.tx.value }])));
+  assert.equal((await one).hash, first);
+  const two = bridge.signer.sendTransaction(tx);
+  await answer(async () => first); // the old hash again: same from, to, data, value
+  await assert.rejects(two, /is not the one that was requested/);
+  bridge.close();
 });
 
 // ------------------------------------------------------------------------------------------------
@@ -321,20 +464,31 @@ try { browser = await launch(); } catch { /* no browser here */ }
 const e2e = { skip: browser ? false : 'no Playwright and Chromium here', timeout: 90000 };
 after(async () => { await browser?.close(); });
 
-test('review H-4: the site has a reflected XSS: ?contract= lands unescaped in the job board\'s innerHTML when the RPC fails', e2e, async () => {
+test('review H-4 (fixed): ?contract= that is not an address is ignored, in English and in Chinese, and the OKLink link stays whole', e2e, async () => {
   const out = join(mkdtempSync(join(tmpdir(), 'review-web-')), 'page.html');
   execFileSync(process.execPath, ['scripts/build-web.js', 'web/demo-run.json', out], { cwd: new URL('..', import.meta.url) });
-  const page = await browser.newPage();
-  // no network at all: every X Layer node "fails", which is also what an invalid contract address gets back
-  await page.route((u) => !/^(file|data|about):/.test(u.protocol), (r) => r.abort());
   const payload = 'x"><img src=x onerror="document.body.dataset.pwned=1">';
-  await page.goto(`file://${out}?contract=${encodeURIComponent(payload)}#board`);
-  await page.waitForFunction(() => document.body.dataset.pwned === '1', null, { timeout: 30000 });
-  assert.equal(await page.evaluate(() => document.body.dataset.pwned), '1', 'attacker script ran on the site origin');
-  await page.close();
+  for (const lang of ['en', 'zh']) {
+    const page = await browser.newPage();
+    await page.addInitScript((l) => { try { localStorage.setItem('oc:lang', l); } catch (e) { /* file: storage */ } }, lang);
+    // no network at all: every X Layer node "fails", the branch that used to inject the parameter
+    await page.route((u) => !/^(file|data|about):/.test(u.protocol), (r) => r.abort());
+    await page.goto(`file://${out}?contract=${encodeURIComponent(payload)}#board`);
+    await page.waitForSelector('#jobs .empty a', { timeout: 30000 });
+    assert.equal(await page.evaluate(() => document.body.dataset.pwned), undefined, `${lang}: no attacker script ran`);
+    assert.equal(await page.locator('#jobs img').count(), 0, `${lang}: no injected element`);
+    const href = await page.getAttribute('#jobs .empty a', 'href');
+    assert.match(href, /^https:\/\/www\.oklink\.com\/x-layer\/address\/0x[0-9a-f]{40}$/, `${lang}: the link is the default contract's: ${href}`);
+    assert.equal(await page.textContent('#jobs .empty a'), 'OKLink');
+    // switching language re-draws it through the other sink: still whole
+    await page.evaluate((l) => window.OCI.set(l === 'en' ? 'zh' : 'en'), lang);
+    assert.equal(await page.locator('#jobs .empty a').count(), 1);
+    assert.equal(await page.evaluate(() => document.body.dataset.pwned), undefined);
+    await page.close();
+  }
 });
 
-test('review M-3: two open approval pages (a reload, phone and laptop) each send the same request, so one post_job pays twice', e2e, async () => {
+test('review M-3 (fixed): with two approval pages open (a reload, phone and laptop), one request is sent once; the other page says it is open elsewhere', e2e, async () => {
   const from = new Wallet(keys[5], provider);
   const bridge = new WalletBridge({ provider, chainId: Number((await provider.getNetwork()).chainId), rpcUrl: url });
   const link = await bridge.listen(0);
@@ -343,7 +497,9 @@ test('review M-3: two open approval pages (a reload, phone and laptop) each send
     const page = await browser.newPage();
     await page.exposeFunction('nodeSend', async (tx) => {
       sends.push(tx);
-      return provider.send('eth_sendTransaction', [{ ...tx, from: from.address }]); // ganache: this account is unlocked
+      const { chainId, ...rest } = tx; // the page names the chain now (L-3); ganache's unlocked send takes it without
+      assert.equal(Number(chainId), Number((await provider.getNetwork()).chainId), 'the send names the chain');
+      return provider.send('eth_sendTransaction', [{ ...rest, from: from.address }]); // ganache: this account is unlocked
     });
     await page.addInitScript(({ addr, chainId, delayMs }) => {
       window.ethereum = {
@@ -361,15 +517,17 @@ test('review M-3: two open approval pages (a reload, phone and laptop) each send
   };
   const p1 = await openPage(3000);
   await sleep(1500); // page 1 connects
+  const fromBlock = await provider.getBlockNumber();
   const req = bridge.signer.sendTransaction({ to: await oc.getAddress(), data: oc.interface.encodeFunctionData('postJob', [circuits.popcount8_3151.addr, circuits.popcount8_3151.id, '0xff', '0x', 1, false]), value: parseEther('7') });
   await sleep(1500); // page 1 has handed it to the wallet and the prompt is open
   const p2 = await openPage(500); // the user opens the link again (or reloads)
+  await p2.waitForFunction(() => /open in another window/.test(document.getElementById('reqs').textContent), null, { timeout: 10000 });
   const sent = await req;
-  for (let i = 0; i < 50 && sends.length < 2; i++) await sleep(200);
-  await sleep(1500);
-  assert.equal(sends.length, 2, 'both pages sent the one request');
-  const posted = (await oc.queryFilter(oc.filters.JobPosted(), sent.blockNumber - 2)).length;
-  assert.ok(posted >= 2, 'two jobs posted, two fees paid, for one tool call');
+  await sleep(2500);
+  assert.equal(sends.length, 1, 'only the page that picked the request sent it');
+  const posted = (await oc.queryFilter(oc.filters.JobPosted(), fromBlock + 1)).length;
+  assert.equal(posted, 1, 'one job, one fee, for one tool call');
+  assert.ok(sent.hash);
   await p1.close(); await p2.close();
   bridge.close();
 });
