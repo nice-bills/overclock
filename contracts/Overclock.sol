@@ -42,6 +42,10 @@ contract Overclock {
     address public immutable treasury;
     uint256 public immutable feeBps; // protocol share of each job fee
     uint256 public constant CALLBACK_GAS = 300_000;
+    /// Gas each payout is pushed with, with no return data copied (R-9). A payout that fails (a
+    /// contract that rejects it, or needs more gas) is credited to `owed` instead, so no recipient
+    /// can block a game, a finalize or a sweep (R-2, R-6); `withdraw` collects it.
+    uint256 public constant PAY_GAS = 50_000;
     /// The most gas the one-step check (resolveLeaf) may need on a circuit this contract accepts,
     /// by the bound in leafGasBound. 0 at deploy means DEFAULT_MAX_LEAF_GAS.
     uint256 public constant DEFAULT_MAX_LEAF_GAS = 30_000_000;
@@ -121,6 +125,8 @@ contract Overclock {
     /// Half of every losing bond in a settled game, held for the treasury. A cheat who settles
     /// its own claim through an accomplice, or stalls it with self-challenges, loses this much.
     uint256 public slashed;
+    /// Payouts that could not be pushed, for `withdraw`.
+    mapping(address => uint256) public owed;
     /// Forced errors (Truebit's answer to the verifier's dilemma). The forcedRunner commits to a job
     /// before claiming it, keccak256(abi.encode(jobId, salt)), and may then claim a deliberately
     /// wrong result. Whoever proves it wrong first is paid a jackpot out of `slashed`; the forcedRunner
@@ -142,6 +148,8 @@ contract Overclock {
     event ForcedCaught(uint256 indexed jobId, uint256 indexed gameId, address catcher, uint256 jackpot);
     event ForcedRevealed(uint256 indexed jobId);
     event Continued(uint256 indexed jobId, uint256 indexed parentJobId);
+    event Owed(address indexed to, uint256 amount);
+    event Withdrawn(address indexed from, address to, uint256 amount);
 
     constructor(uint256 bond_, uint256 window_, ITapeOutFactory factory_, address treasury_, uint256 feeBps_, uint256 bondBps_, uint256 maxLeafGas_, address runner_) {
         require(feeBps_ <= 1000, "fee");
@@ -224,8 +232,8 @@ contract Overclock {
         if (forcedAt[jobId] == claimCount[jobId] && msg.sender != forcedRunner) require(block.timestamp >= j.claimedAt + 2 * window, "forced");
         j.finalized = true;
         uint256 cut = j.fee * feeBps / 10_000;
-        if (cut > 0) _pay(treasury, cut);
-        _pay(j.claimant, bondFor(jobId) + j.fee - cut);
+        _send(treasury, cut);
+        _send(j.claimant, bondFor(jobId) + j.fee - cut);
         emit Finalized(jobId, j.outputs);
         if (j.poster.code.length > 0) {
             // best effort: a receiver that reverts or runs out of gas does not block finalization,
@@ -233,6 +241,19 @@ contract Overclock {
             require(gasleft() >= CALLBACK_GAS * 64 / 63 + 20_000, "callback gas");
             try IOverclockReceiver(j.poster).onOverclockResult{gas: CALLBACK_GAS}(jobId, j.outputs, j.newState) {} catch {}
         }
+    }
+
+    /// Withdraw payouts that could not be pushed (see PAY_GAS), to any address, with all the gas left.
+    function withdraw(address to) external {
+        uint256 amount = owed[msg.sender];
+        require(amount > 0, "nothing owed");
+        owed[msg.sender] = 0;
+        bool ok;
+        assembly ("memory-safe") {
+            ok := call(gas(), to, amount, 0, 0, 0, 0)
+        }
+        require(ok, "pay");
+        emit Withdrawn(msg.sender, to, amount);
     }
 
     /// The final, unchallenged result of a job. Any contract can read it.
@@ -376,8 +397,8 @@ contract Overclock {
         require(g.deadline != 0, "closed");
         if (gameClaim[gameId] != claimCount[g.jobId]) {
             (g.deadline, g.turn, g.level) = (0, Turn.Done, 255);
-            _pay(g.challenger, bondFor(g.jobId));
             emit Resolved(g.jobId, gameId, g.challenger, "claim already overturned");
+            _send(g.challenger, bondFor(g.jobId));
             return;
         }
         require(block.timestamp > g.deadline, "not yet");
@@ -406,8 +427,8 @@ contract Overclock {
         delete j.outputs;
         delete j.newState;
         (forcedCommit[jobId], forcedAt[jobId]) = (bytes32(0), 0);
-        _pay(msg.sender, bondFor(jobId));
         emit ForcedRevealed(jobId);
+        _send(msg.sender, bondFor(jobId));
     }
 
     function _settle(uint256 gameId, bool claimantWrong, string memory reason) internal {
@@ -450,13 +471,11 @@ contract Overclock {
             j.claimedAt = uint64(block.timestamp); // a fresh window for other watchers
         }
         g.level = 255; // closed
-        if (refund > 0) {
-            // a runner that refuses its refund must not be able to keep its own caught claim from settling
-            (bool ok,) = refundTo.call{value: refund}("");
-            if (!ok) slashed += refund;
-        }
-        _pay(winner, prize);
         emit Resolved(g.jobId, gameId, winner, reason);
+        // a refund or prize that cannot be pushed is credited to `owed`, so neither side can keep
+        // the game from settling (M-5, R-2)
+        _send(refundTo, refund);
+        _send(winner, prize);
     }
 
     // ---------------------------------------------------------------- the one-step check
@@ -802,11 +821,22 @@ contract Overclock {
     function sweep() external {
         uint256 amount = slashed;
         slashed = 0;
-        _pay(treasury, amount);
+        _send(treasury, amount);
     }
 
-    function _pay(address to, uint256 amount) internal {
-        (bool ok,) = to.call{value: amount}("");
-        require(ok, "pay");
+    /// Push a payout with PAY_GAS gas and no return data copied; if the recipient rejects it (or
+    /// runs out of gas), credit it to `owed` for `withdraw`. The caller must leave the push its full
+    /// PAY_GAS, so nobody can make a payout fail on purpose by sending too little gas.
+    function _send(address to, uint256 amount) internal {
+        if (amount == 0) return;
+        require(gasleft() >= PAY_GAS * 64 / 63 + 15_000, "pay gas");
+        bool ok;
+        assembly ("memory-safe") {
+            ok := call(PAY_GAS, to, amount, 0, 0, 0, 0)
+        }
+        if (!ok) {
+            owed[to] += amount;
+            emit Owed(to, amount);
+        }
     }
 }

@@ -712,10 +712,11 @@ contract StubbornRunner {
   await send(stub.go(oc2.target, id2, commitOf(id2, SALT), H.root, bytesToHex(pack(wrong)), { value: await oc2.bondFor(id2) }));
   const pos = sigPosOf(pop, 0, pop.nSignals - pop.nOut);
   const dep = [{ pos, bit: honest.leaves[pos], siblings: H.proof(pos) }];
-  const before = await oc2.slashed();
-  await send(oc2.connect(watcher).disputeOutput(id2, 0, dep, { value: await oc2.bondFor(id2), gasLimit: 2_000_000 }));
+  const b = await oc2.bondFor(id2);
+  await send(oc2.connect(watcher).disputeOutput(id2, 0, dep, { value: b, gasLimit: 2_000_000 }));
   assert.equal((await oc2.jobs(id2)).claimant, ZERO, 'the caught claim settled although the runner reverts on payment');
-  assert.ok((await oc2.slashed()) > before, 'the refused refund went to the pool');
+  // the refused refund is credited to the runner (review R-2), not taken
+  assert.equal(await oc2.owed(stub.target), b, 'the refused refund is owed to the runner');
 });
 
 test('the runner and watcher bots play forced errors: one is caught and paid, one is revealed and refunded', async () => {
@@ -784,6 +785,7 @@ async function owed() {
     if (j.claimant !== ZERO) sum += await bondOf(i);
   }
   sum += await oc.slashed();
+  for (const s of signers) sum += await oc.owed(s.address); // payouts that could not be pushed
   const nGames = Number(await oc.gameCount());
   for (let g = 0; g < nGames; g++) { const gm = await oc.games(g); if (Number(gm.level) !== 255) sum += await bondOf(gm.jobId); }
   return sum;
