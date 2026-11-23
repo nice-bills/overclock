@@ -56,6 +56,14 @@ contract Overclock {
     uint256 internal constant LEAF_RECORD_GAS = 1_500;
     uint256 internal constant LEAF_BYTE_GAS = 30;
     uint256 internal constant LEAF_FIXED_GAS = 300_000; // proofs of the dependencies, result lookup
+    // A walk reloads a sub-circuit's memoized sizes whenever the REF target changes (up to three
+    // cold storage reads); each change is charged this much.
+    uint256 internal constant LEAF_MISS_GAS = 7_000;
+    // Memory the check holds per circuit on the path, in bytes, besides two copies of its netlist
+    // (the returned bytes and their decoded copy), and once for the whole check (ctx, proofs, events).
+    // The check keeps no per-signal memory (R-1): operand positions are found by walking the netlist.
+    uint256 internal constant LEAF_LEVEL_MEM = 1_024;
+    uint256 internal constant LEAF_BASE_MEM = 8_192;
 
     struct Job {
         address cpu;
@@ -104,6 +112,8 @@ contract Overclock {
     mapping(address => mapping(uint256 => uint256)) internal _flat; // flatSize + 1, 0 = not computed
     mapping(address => mapping(uint256 => uint256)) internal _nStateOf; // nState, set with _flat
     mapping(address => mapping(uint256 => uint256)) internal _leafGas; // gas bound of the check inside this circuit, set with _flat
+    mapping(address => mapping(uint256 => uint256)) internal _leafMem; // memory bound (bytes) of the check inside this circuit, set with _flat
+    mapping(address => mapping(uint256 => uint256)) internal _io; // nIn << 32 | nOut, set with _flat
     /// Claims ever made on each job. A game belongs to the claim that was current when it opened
     /// (gameClaim); once that claim is overturned, its other games are stale and only refund.
     mapping(uint256 => uint256) public claimCount;
@@ -325,7 +335,7 @@ contract Overclock {
         require(g.turn == Turn.Leaf, "turn");
         _move(g, gameId);
         Job storage j = jobs[g.jobId];
-        Ctx memory ctx = _ctx(j, _depth(traceSize(g.jobId)), deps);
+        Ctx memory ctx = _ctx(g.jobId, _depth(traceSize(g.jobId)), deps);
         bytes32 expected;
         if (g.index >= traceSize(g.jobId)) {
             expected = PAD;
@@ -343,12 +353,12 @@ contract Overclock {
         require(block.timestamp < j.claimedAt + window, "window");
         require(msg.value == bondFor(jobId), "bond");
         require(k < uint256(j.nOut) + j.nState, "k");
-        Ctx memory ctx = _ctx(j, _depth(traceSize(jobId)), deps);
+        Ctx memory ctx = _ctx(jobId, _depth(traceSize(jobId)), deps);
         uint256 last = uint256(j.beats - 1) * (j.flat + j.nState);
         uint256 pos;
         uint8 claimed;
         if (k < j.nOut) {
-            pos = _sigPos(j.cpu, j.id, last, _nSignals(j.cpu, j.id) - j.nOut + k);
+            pos = _outPos(j.cpu, j.id, last, k);
             claimed = _bit(j.outputs, k);
         } else {
             pos = last + j.flat + (k - j.nOut);
@@ -452,8 +462,7 @@ contract Overclock {
     // ---------------------------------------------------------------- the one-step check
 
     struct Ctx {
-        bytes inputs;
-        bytes state;
+        uint256 jobId; // inputs and state are read from the job's storage, one bit at a time
         uint256[] pos;
         uint8[] bits;
         uint256 beat; // the beat the leaf under check belongs to
@@ -463,9 +472,9 @@ contract Overclock {
         bool perBeat;
     }
 
-    function _ctx(Job storage j, uint8 depth, Leaf[] calldata deps) internal view returns (Ctx memory ctx) {
-        ctx.inputs = j.inputs;
-        ctx.state = j.state;
+    function _ctx(uint256 jobId, uint8 depth, Leaf[] calldata deps) internal view returns (Ctx memory ctx) {
+        Job storage j = jobs[jobId];
+        ctx.jobId = jobId;
         (ctx.flat, ctx.block_, ctx.nIn, ctx.perBeat) = (j.flat, uint256(j.flat) + j.nState, j.nIn, j.perBeat);
         ctx.pos = new uint256[](deps.length);
         ctx.bits = new uint8[](deps.length);
@@ -493,27 +502,28 @@ contract Overclock {
     function _expected(Ctx memory ctx, Job storage j, uint256 q) internal returns (uint8) {
         ctx.beat = q / ctx.block_;
         uint256 p = ctx.beat * ctx.block_;
-        if (q < p + ctx.flat) return _bitAt(ctx, j.cpu, j.id, p, new uint256[](0), true, 0, q);
+        if (q < p + ctx.flat) return _bitAt(ctx, j.cpu, j.id, p, true, 0, q);
         // a state leaf: the value its LATCH's input signal had at the end of this beat
         return _get(ctx, _latchD(j.cpu, j.id, p, q - p - ctx.flat));
     }
 
     /// Input bit i of the top-level circuit in the current beat.
-    function _input(Ctx memory ctx, uint256 i) internal pure returns (uint8) {
-        return _bit(ctx.inputs, ctx.perBeat ? ctx.beat * ctx.nIn + i : i);
+    function _input(Ctx memory ctx, uint256 i) internal view returns (uint8) {
+        return _sbit(jobs[ctx.jobId].inputs, ctx.perBeat ? ctx.beat * ctx.nIn + i : i);
     }
 
     /// State bit i going into the current beat: the job's state, or the previous beat's state leaves.
-    function _stateBit(Ctx memory ctx, uint256 i) internal pure returns (uint8) {
-        if (ctx.beat == 0) return _bit(ctx.state, i);
+    function _stateBit(Ctx memory ctx, uint256 i) internal view returns (uint8) {
+        if (ctx.beat == 0) return _sbit(jobs[ctx.jobId].state, i);
         return _get(ctx, (ctx.beat - 1) * ctx.block_ + ctx.flat + i);
     }
 
     /// The correct value of leaf q, inside the invocation of (cpu, id) that starts at position p.
-    /// inPos: trace positions of this invocation's inputs (top level reads the job's inputs).
+    /// Below the top, the caller has already answered the invocation's constant and input leaves.
+    /// The check holds a constant amount of memory per circuit besides its netlist: operand positions
+    /// are found by walking the netlist (_sigPosNl), never by keeping one word per signal (R-1).
     struct Walk {
         uint256 pos; // trace position of the next element's first leaf
-        uint256 sig; // next local signal
         uint256 stBase; // state bits used by earlier elements
         uint256 off; // byte offset of the next record
         // big circuits REF the same sub-circuit over and over; keep the last one's sizes
@@ -523,45 +533,45 @@ contract Overclock {
         uint256 subState;
     }
 
-    function _bitAt(Ctx memory ctx, address cpu, uint256 id, uint256 p, uint256[] memory inPos, bool top, uint256 stateOff, uint256 q)
+    function _bitAt(Ctx memory ctx, address cpu, uint256 id, uint256 p, bool top, uint256 stateOff, uint256 q)
         internal
         returns (uint8)
     {
         bytes memory nl = ICircuits(cpu).netlist(id);
         (uint32 nIn,,,) = ICircuits(cpu).circuitInfo(id);
-        if (q == p) return 0;
-        if (q == p + 1) return 1;
-        if (q < p + 2 + nIn) {
-            uint256 i = q - p - 2;
-            return top ? _input(ctx, i) : _get(ctx, inPos[i]);
+        if (top) {
+            if (q < p + 2) return uint8(q - p);
+            if (q < p + 2 + nIn) return _input(ctx, q - p - 2);
         }
-        // constants and inputs are copied into this invocation's own block
-        uint256[] memory sigPos = new uint256[](_countSignals(nl, nIn));
-        for (uint256 s; s < 2 + nIn; s++) sigPos[s] = p + s;
         Walk memory w;
-        (w.pos, w.sig) = (p + 2 + nIn, 2 + nIn);
+        w.pos = p + 2 + nIn;
         while (w.off < nl.length) {
             uint8 op = _op(nl, w.off);
             if (op == NAND) {
-                if (w.pos == q) return 1 - (_get(ctx, sigPos[_u24(nl, w.off + 1)]) & _get(ctx, sigPos[_u24(nl, w.off + 4)]));
-                sigPos[w.sig++] = w.pos++;
+                if (w.pos == q) {
+                    uint256 a = _sigPosNl(nl, nIn, p, _u24(nl, w.off + 1));
+                    uint256 b = _sigPosNl(nl, nIn, p, _u24(nl, w.off + 4));
+                    return 1 - (_get(ctx, a) & _get(ctx, b));
+                }
+                w.pos++;
                 w.off += 7;
             } else if (op == LATCH) {
                 if (w.pos == q) return _stateBit(ctx, stateOff + w.stBase);
-                sigPos[w.sig++] = w.pos++;
+                w.pos++;
                 w.stBase += 1;
                 w.off += 4;
             } else if (op == REF) {
                 (address sub, uint256 sid, uint8 ni, uint8 no) = _refHeader(nl, w.off);
                 if (sub != w.lastSub || sid != w.lastId) (w.lastSub, w.lastId, w.fs, w.subState) = (sub, sid, flatSize(sub, sid), _nState(sub, sid));
                 if (q < w.pos + w.fs) {
-                    uint256[] memory childIn = new uint256[](ni);
-                    for (uint256 k; k < ni; k++) childIn[k] = sigPos[_u24(nl, w.off + 31 + 3 * k)];
-                    return _bitAt(ctx, sub, sid, w.pos, childIn, false, stateOff + w.stBase, q);
+                    // the sub-circuit's block: constants, then copies of its inputs, then its own elements
+                    uint256 c = q - w.pos;
+                    if (c < 2) return uint8(c);
+                    if (c < 2 + uint256(ni)) return _get(ctx, _sigPosNl(nl, nIn, p, _u24(nl, w.off + 31 + 3 * (c - 2))));
+                    return _bitAt(ctx, sub, sid, w.pos, false, stateOff + w.stBase, q);
                 }
-                if (q < w.pos + w.fs + no) return _get(ctx, _sigPos(sub, sid, w.pos, _nSignals(sub, sid) - no + (q - w.pos - w.fs)));
-                w.pos += w.fs;
-                for (uint256 k; k < no; k++) sigPos[w.sig++] = w.pos++;
+                if (q < w.pos + w.fs + no) return _get(ctx, _outPos(sub, sid, w.pos, q - w.pos - w.fs));
+                w.pos += w.fs + no;
                 w.stBase += w.subState;
                 w.off += 31 + 3 * uint256(ni);
             } else {
@@ -584,7 +594,7 @@ contract Overclock {
                 pos++;
                 off += 7;
             } else if (op == LATCH) {
-                if (stBase == k) return _sigPos(cpu, id, p, _u24(nl, off + 1));
+                if (stBase == k) return _sigPosNl(nl, nIn, p, _u24(nl, off + 1));
                 pos++;
                 stBase++;
                 off += 4;
@@ -600,14 +610,23 @@ contract Overclock {
         revert("no such state bit");
     }
 
-    /// Trace position of local signal `s` of the invocation of (cpu, id) starting at p.
-    function _sigPos(address cpu, uint256 id, uint256 p, uint256 s) internal returns (uint256) {
+    /// Trace position of output k of the invocation of (cpu, id) starting at p.
+    function _outPos(address cpu, uint256 id, uint256 p, uint256 k) internal returns (uint256) {
         bytes memory nl = ICircuits(cpu).netlist(id);
-        (uint32 nIn,,,) = ICircuits(cpu).circuitInfo(id);
+        (uint32 nIn, uint32 nOut,,) = ICircuits(cpu).circuitInfo(id);
+        return _sigPosNl(nl, nIn, p, _countSignals(nl, nIn) - nOut + k);
+    }
+
+    /// Trace position of local signal `s` of the invocation starting at p of the circuit whose
+    /// netlist is `nl`. One walk; a REF's outputs are found by arithmetic, not one step per signal.
+    function _sigPosNl(bytes memory nl, uint256 nIn, uint256 p, uint256 s) internal returns (uint256) {
         if (s < 2 + nIn) return p + s;
         uint256 pos = p + 2 + nIn;
         uint256 sig = 2 + nIn;
         uint256 off;
+        address lastSub;
+        uint256 lastId;
+        uint256 fs;
         while (off < nl.length) {
             uint8 op = _op(nl, off);
             if (op == NAND || op == LATCH) {
@@ -617,12 +636,11 @@ contract Overclock {
                 off += op == NAND ? 7 : 4;
             } else {
                 (address sub, uint256 sid, uint8 ni, uint8 no) = _refHeader(nl, off);
-                pos += flatSize(sub, sid);
-                for (uint256 k; k < no; k++) {
-                    if (sig == s) return pos;
-                    pos++;
-                    sig++;
-                }
+                if (sub != lastSub || sid != lastId) (lastSub, lastId, fs) = (sub, sid, flatSize(sub, sid));
+                pos += fs;
+                if (s < sig + no) return pos + (s - sig);
+                pos += no;
+                sig += no;
                 off += 31 + 3 * uint256(ni);
             }
         }
@@ -636,12 +654,16 @@ contract Overclock {
         uint256 m = _flat[cpu][id];
         if (m != 0) return m - 1;
         bytes memory nl = ICircuits(cpu).netlist(id);
-        (uint32 nIn,, uint32 nState,) = ICircuits(cpu).circuitInfo(id);
-        _nStateOf[cpu][id] = nState;
+        (uint32 nIn, uint32 nOut, uint32 nState,) = ICircuits(cpu).circuitInfo(id);
+        (_nStateOf[cpu][id], _io[cpu][id]) = (nState, (uint256(nIn) << 32) | nOut);
         uint256 n = 2 + nIn;
         uint256 off;
         uint256 records;
+        uint256 misses; // REF records whose target differs from the previous REF's
         uint256 deepest; // the costliest child: a check goes through one REF per level
+        uint256 deepestMem;
+        address lastSub;
+        uint256 lastId;
         while (off < nl.length) {
             uint8 op = _op(nl, off);
             records++;
@@ -652,10 +674,16 @@ contract Overclock {
                 n += 1;
                 off += 4;
             } else if (op == REF) {
+                require(off + 31 <= nl.length, "truncated");
                 (address sub, uint256 sid, uint8 ni, uint8 no) = _refHeader(nl, off);
                 n += flatSize(sub, sid) + no;
+                // the check reads a REF's input and output signals by the pins TapeOut checked
+                require(_io[sub][sid] == (uint256(ni) << 32) | no, "REF pins");
+                if (sub != lastSub || sid != lastId) (lastSub, lastId, misses) = (sub, sid, misses + 1);
                 uint256 g = _leafGas[sub][sid];
                 if (g > deepest) deepest = g;
+                g = _leafMem[sub][sid];
+                if (g > deepestMem) deepestMem = g;
                 off += 31 + 3 * uint256(ni);
             } else {
                 revert("bad opcode");
@@ -664,26 +692,32 @@ contract Overclock {
         require(off == nl.length, "truncated");
         require(n <= type(uint64).max, "too big"); // Job.flat is a uint64
         _flat[cpu][id] = n + 1;
-        _leafGas[cpu][id] = LEAF_LEVEL_GAS + LEAF_RECORD_GAS * records + LEAF_BYTE_GAS * nl.length + deepest;
+        // per level: the walks, plus the processor's own memory for serving the netlist (its frame
+        // holds the netlist and its encoded copy, and starts empty on every call)
+        _leafGas[cpu][id] = LEAF_LEVEL_GAS + LEAF_RECORD_GAS * records + LEAF_BYTE_GAS * nl.length + LEAF_MISS_GAS * misses
+            + _memGas(2 * nl.length + LEAF_LEVEL_MEM) + deepest;
+        // the check's own memory is never freed, so it adds up along the path
+        _leafMem[cpu][id] = 2 * nl.length + LEAF_LEVEL_MEM + deepestMem;
         return n;
     }
 
     /// Worst-case gas of resolveLeaf on any leaf of this circuit's traces, from its netlists
-    /// (size of each circuit on the deepest REF path). postJob refuses circuits above maxLeafGas,
-    /// so a wrong claim can always be proven wrong inside one block.
+    /// (size of each circuit on the deepest REF path, and the memory the check holds along it).
+    /// postJob refuses circuits above maxLeafGas, so a wrong claim can always be proven wrong inside one block.
     function leafGasBound(address cpu, uint256 id) public returns (uint256) {
         flatSize(cpu, id);
-        return LEAF_FIXED_GAS + _leafGas[cpu][id];
+        return LEAF_FIXED_GAS + _leafGas[cpu][id] + _memGas(_leafMem[cpu][id] + LEAF_BASE_MEM);
+    }
+
+    /// EVM memory cost of `bytes_` bytes: 3 gas a word plus words^2 / 512.
+    function _memGas(uint256 bytes_) internal pure returns (uint256) {
+        uint256 w = (bytes_ + 31) / 32;
+        return 3 * w + w * w / 512;
     }
 
     function _nState(address cpu, uint256 id) internal returns (uint256) {
         flatSize(cpu, id);
         return _nStateOf[cpu][id];
-    }
-
-    function _nSignals(address cpu, uint256 id) internal view returns (uint256) {
-        (uint32 nIn,,,) = ICircuits(cpu).circuitInfo(id);
-        return _countSignals(ICircuits(cpu).netlist(id), nIn);
     }
 
     function _countSignals(bytes memory nl, uint256 nIn) internal pure returns (uint256 n) {
@@ -735,6 +769,12 @@ contract Overclock {
 
     /// Bit i of a packed vector, read as the deployed evaluator reads it (TAP-02 §5).
     function _bit(bytes memory v, uint256 i) internal pure returns (uint8) {
+        if (i >> 3 >= v.length) return 0;
+        return (uint8(v[i >> 3]) >> (i & 7)) & 1;
+    }
+
+    /// Bit i of a packed vector in storage: one slot read, however long the vector.
+    function _sbit(bytes storage v, uint256 i) internal view returns (uint8) {
         if (i >> 3 >= v.length) return 0;
         return (uint8(v[i >> 3]) >> (i & 7)) & 1;
     }

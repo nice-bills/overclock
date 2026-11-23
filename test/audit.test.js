@@ -519,6 +519,51 @@ test('the gas bound covers the real check on every leaf of the stateful REF circ
   }
 });
 
+test('the gas bound covers the real check on a wide-REF circuit (review R-1)', async () => {
+  // A sub-circuit with 2 inputs and 255 outputs, REFed 600 times by a top circuit whose last NAND
+  // reads the first REF's first output and the last REF's last output (153,000 signals in all).
+  // The check used to allocate one word per signal and cost about 90M gas here; it now walks the
+  // netlist and keeps no per-signal memory, and every measured leaf stays under the bound.
+  const addr = (await cpu.getAddress()).toLowerCase();
+  const byId = new Map();
+  const resolve = (a, i) => byId.get(Number(i)) ?? null;
+  const u24 = (n) => n.toString(16).padStart(6, '0');
+  const subNl = '0x' + ('00' + u24(2) + u24(3)).repeat(255);
+  const subId = Number(await cpu.nextId());
+  byId.set(subId, load(hexToBytes(subNl), 2, 255, resolve));
+  await send(cpu.store(subNl, 2, 255, 0, 255));
+  const R = 600;
+  const ref = '02' + addr.slice(2) + BigInt(subId).toString(16).padStart(16, '0') + '02' + 'ff' + u24(2) + u24(3);
+  const topNl = '0x' + ref.repeat(R) + '00' + u24(4) + u24(4 + R * 255 - 1);
+  const top = load(hexToBytes(topNl), 2, 1, resolve);
+  const topId = Number(await cpu.nextId());
+  await send(cpu.store(topNl, 2, 1, 0, top.nGates));
+  const bound = await oc.leafGasBound.staticCall(addr, topId);
+  assert.ok(bound < 30_000_000n, `bound ${bound}`);
+  const inputs = [1, 0];
+  const t = traceBeat(top, [], inputs);
+  const n = t.leaves.length;
+  const lastRef = n - 1 - 255 - 259; // first leaf of the last REF's block
+  const leaves = { 'top NAND': n - 1, 'last REF output': n - 2, 'NAND inside the last REF': n - 257, 'input copy inside the last REF': lastRef + 2 };
+  let worst = 0n;
+  for (const [what, lieAt] of Object.entries(leaves)) {
+    const jobId = events(await send(oc.postJob(addr, topId, bytesToHex(pack(inputs)), '0x', 1, false)), 'JobPosted')[0].jobId;
+    const lied = t.leaves.slice();
+    lied[lieAt] ^= 1;
+    const H = buildTree(t.leaves), C = buildTree(lied);
+    await claim(jobId, operator, C.root, t.outputs);
+    const gameId = await challenge(jobId, watcher);
+    const b = new Bisector(H);
+    const q = await bisect(gameId, { claimant: operator, challenger: watcher }, C, (l, i, nodes) => b.choose(l, i, nodes));
+    assert.equal(q, lieAt);
+    const rc = await send(oc.connect(watcher).resolveLeaf(gameId, depsOf(top, q).map((pos) => ({ pos, bit: t.leaves[pos], siblings: b.siblings(pos, q) }))));
+    assert.equal((await oc.jobs(jobId)).claimant, ZERO, `${what}: the lie was provable`);
+    assert.ok(rc.gasUsed < bound, `${what}: ${rc.gasUsed} gas, bound ${bound}`);
+    if (rc.gasUsed > worst) worst = rc.gasUsed;
+  }
+  console.log(`    wide REFs (600 x 255 outputs): worst resolveLeaf ${worst} gas, bound ${bound}`);
+});
+
 // ------------------------------------------------------------------ forced errors (A4)
 
 const runnerS = () => signers[5];
