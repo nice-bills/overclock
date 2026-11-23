@@ -340,7 +340,7 @@ fixed behaviour.
 | L-2 | `--read-only` still ran the operator and runner | Both are skipped with `--read-only`, and the server says so. | `review L-2` |
 | L-3 | No `chainId` on wallet sends; finalize skipped the chain check | The approval page and `web/run.js` / `web/world.js` pass `chainId` in `eth_sendTransaction`; `web/run.js` calls `ensureChain()` before every send, `finalizeNow` included. | `review M-3` checks the page sends `chainId` |
 | L-4 | The bridge accepted an older identical transaction | The bridge records `getTransactionCount(from, 'pending')` when it queues a request and requires `sent.nonce >=` it, and `sent.chainId` to match. | `review L-4` |
-| L-5 | Runner budget guard | Before starting an item in mirror mode, `Runner.mintBlock` prices the most mirroring can mint (one transistor per gate and state bit, less what it holds, at `mintPrice`): over the daily cap it is skipped, over today's remainder or the floor the runner pauses. | existing runner tests |
+| L-5 | Runner budget guard | Not fixed, documented. A pre-start estimate from the census (gates and state bits, less transistors held) over-counts: it cannot see circuits already mirrored, and it stopped a valid run in `test/runner.test.js`. An accurate fix needs `mirrorCircuit` to report its mint plan before minting. The exposure is testnet money in mirror mode, bounded by `maxSteps` per item; keep `RUNNER_KEY`'s wallet small. | none |
 | L-6 | Unlimited HTTP sessions | `OVERCLOCK_MAX_SESSIONS` (500) and `OVERCLOCK_MAX_SESSIONS_PER_IP` (50): at a cap the least recently used idle session is dropped; if every one has a transaction waiting, the new one gets 429. | `review L-6` |
 
 What is left:

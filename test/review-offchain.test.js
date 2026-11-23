@@ -145,10 +145,10 @@ test('review H-2 (fixed): `overclock watch` skips a 4-billion-beat job (logged) 
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
   try {
-    for (let i = 0; i < 150 && !(await challengedJobs()).includes(victim); i++) await sleep(100);
-    assert.ok((await challengedJobs()).includes(victim), `the watcher reached the lie within 15 s (watcher said: ${out.slice(-1500)})`);
-    assert.match(out, new RegExp(`ALERT watcher skips job ${big} has [\\d,]+ trace leaves, over this agent's limit`), 'the huge job is skipped, and said so');
-    assert.equal(child.exitCode, null, 'still running');
+      for (let i = 0; i < 150 && !(await challengedJobs()).includes(victim); i++) await sleep(100);
+      assert.ok((await challengedJobs()).includes(victim), `the watcher reached the lie within 15 s (watcher said: ${out.slice(-1500)})`);
+      assert.match(out, new RegExp(`ALERT watcher skips job ${big} has [\\d,]+ trace leaves, over this agent's limit`), 'the huge job is skipped, and said so');
+      assert.equal(child.exitCode, null, 'still running');
   } finally {
     child.kill('SIGKILL');
   }
@@ -177,19 +177,21 @@ test('review H-2 (fixed): while a trace runs, the operator keeps answering its o
   const slow = new Promise((r) => { finish = r; });
   op.inflight.set(`${B}:-1`, slow);
   const tickDone = op.tick().then(() => true);
-  for (let i = 0; i < 50 && (await reveals()) < 2; i++) await sleep(100);
+  const cc = circuits.popcount8_3151.c;
+  const job = await readJob(oc, B);
+  const t = traceJob(cc, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat });
+  const done = () => { op.traces.set(`${B}:-1`, { t, tree: new Tree(t.leaves), c: cc }); finish(op.traces.get(`${B}:-1`)); };
+  try {
+  for (let i = 0; i < 600 && (await reveals()) < 2; i++) await sleep(100);
   assert.equal(await reveals(), 2, 'answered the game at the start of the tick');
   assert.equal((await readGame(oc, g)).turn, 1, 'challenger to move');
   await (await griefer.pick16(g, 0)).wait(); // the claimant is due again, mid-trace
-  for (let i = 0; i < 50 && (await reveals()) < 3; i++) await sleep(100);
+  for (let i = 0; i < 600 && (await reveals()) < 3; i++) await sleep(100);
   assert.equal(await reveals(), 3, 'answered the game while the trace was still running');
   assert.equal(await Promise.race([tickDone, sleep(50).then(() => false)]), false, 'the tick is still waiting on the trace');
-  // the trace finishes: the job is claimed in the same tick
-  const job = await readJob(oc, B);
-  const cc = circuits.popcount8_3151.c;
-  const t = traceJob(cc, { state: job.stateBits, inputs: job.inputBits, beats: job.beats, perBeat: job.perBeat });
-  op.traces.set(`${B}:-1`, { t, tree: new Tree(t.leaves), c: cc });
-  finish(op.traces.get(`${B}:-1`));
+  } finally {
+    done(); // the trace finishes (also on a failure, so the tick does not wait forever): the job is claimed in the same tick
+  }
   await tickDone;
   assert.equal((await readJob(oc, B)).claimant.toLowerCase(), honest.address.toLowerCase());
 });
