@@ -105,6 +105,14 @@ node scripts/publish-deweb.js --dry-run                  # then --open to pay th
 | `PUBLIC_URL` | MCP over HTTP | Public base URL for approval pages (set on Render) |
 | `MOVED_TO` | MCP over HTTP | Redirect a retired server to its replacement |
 | `PORT`, `WALLET_PORT` | MCP | Ports |
+| `OVERCLOCK_MAX_FEE` | MCP with `OVERCLOCK_PRIVATE_KEY` | Most OKB one transaction may carry: fee, bond or price (default 0.01) |
+| `OVERCLOCK_MAX_PER_DAY` | MCP with `OVERCLOCK_PRIVATE_KEY` | Most OKB all transactions may carry in a UTC day (default 0.1) |
+| `OVERCLOCK_HTTP_TOKEN` | MCP over HTTP | Bearer token for `/mcp`; required with `OVERCLOCK_PRIVATE_KEY` |
+| `OVERCLOCK_ALLOWED_HOSTS` | MCP over HTTP | Extra `host:port` names `/mcp` answers (DNS-rebinding check) |
+| `OVERCLOCK_MAX_SESSIONS`, `OVERCLOCK_MAX_SESSIONS_PER_IP` | MCP over HTTP | Session caps (default 500 and 50) |
+| `OVERCLOCK_MAX_LEAVES` | CLI operator/watch, MCP operator | Skip (and log) jobs with more trace leaves (default 2^30) |
+| `OVERCLOCK_TRACE_TIMEOUT_MS` | CLI operator/watch | Give up one trace after this long (default 600000) |
+| `OVERCLOCK_CACHE_DIR` | agents | Streamed-trace checkpoints (default `~/.cache/overclock/stream`, kept 0700) |
 
 The Render services hold their own copies of these; the testnet operator key lives only there.
 

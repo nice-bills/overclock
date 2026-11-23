@@ -242,6 +242,10 @@ The server checks on-chain that the transaction your wallet sent is exactly the 
 
 **Unattended agents.** A bonded operator or watcher has to answer dispute moves before a deadline, possibly while you sleep. For that, `OVERCLOCK_PRIVATE_KEY=0x...` makes the server sign without asking. Use a dedicated wallet that holds only the bond and gas. The server ignores a plain `PRIVATE_KEY` so a key in your shell is never picked up by accident.
 
+The key has spending limits, because text the model reads (on-chain names, revert reasons) can be written by strangers. `OVERCLOCK_MAX_FEE` (default 0.01 OKB) is the most one transaction may carry, whether a fee, a bond or a price; `OVERCLOCK_MAX_PER_DAY` (default 0.1 OKB) caps all of them in a UTC day. Raise `OVERCLOCK_MAX_FEE` to cover the bonds you mean to lock. Over HTTP, a key also needs `OVERCLOCK_HTTP_TOKEN`: every `/mcp` request must send `Authorization: Bearer <token>`. The HTTP server answers `/mcp` only for its own host names (`127.0.0.1`, `localhost`, `--host`, the `PUBLIC_URL` host, plus `OVERCLOCK_ALLOWED_HOSTS`), which stops DNS rebinding.
+
+**Operators and watchers** (`overclock operator`, `overclock watch`) skip any job over `OVERCLOCK_MAX_LEAVES` trace leaves (default 2^30, about a billion steps) and log it, give up a trace after `OVERCLOCK_TRACE_TIMEOUT_MS`, play open disputes before (and while) tracing, and retry a failed check with backoff. Streamed traces are checkpointed in `OVERCLOCK_CACHE_DIR` (default `~/.cache/overclock/stream`, kept private) and checked before reuse.
+
 What the server offers depends on its configuration:
 
 - **Without `OVERCLOCK`:** only the TapeOut tools.

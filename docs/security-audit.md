@@ -320,3 +320,39 @@ The fix changes behavior that the live instance can't be patched to get, so the 
    `docs/mainnet-run.md` stays as the record of the demo run.
 
 Nothing was redeployed and no funds were moved as part of this audit.
+
+## Off-chain review (22 Nov 2026): findings and fixes
+
+The findings are in [`review-offchain.md`](review-offchain.md). Each proof of concept in
+[`test/review-offchain.test.js`](../test/review-offchain.test.js) now plays the same scenario and asserts the
+fixed behaviour.
+
+| ID | Finding | Fix | Regression test |
+|---|---|---|---|
+| H-1 | A failed challenge was never retried | `Challenger` marks a claim checked only once it is found correct or the challenge (or `disputeOutput`) has landed. Each job runs in its own try/catch; an error is logged at level `error` (`ALERT` in the CLI) and retried with exponential backoff (`retry: { baseMs: 2000, maxMs: 30000 }`). The operator does the same per job, and `claim_job` reports the operator's last error. | `review H-1` (two tests) |
+| H-2 | One huge job stalled the watcher and the operator | Before tracing, the job's size is checked against `maxLeaves` (default 2^30, `OVERCLOCK_MAX_LEAVES`); a bigger job is skipped and logged once. Every tick plays open games first, soonest deadline first, and keeps playing them every `gamePollMs` while a trace runs; claims are visited soonest window end first. A streamed trace has a timeout (`traceTimeoutMs`, default 10 min, `OVERCLOCK_TRACE_TIMEOUT_MS`), and a watcher's also ends at the claim's window end. In-memory traces are now capped at 2^22 leaves (was 2^27, several GB); bigger ones stream in worker threads. | `review H-2` (three tests: the shipped `overclock watch`, the operator answering mid-trace, the timeout) |
+| H-3 | HTTP MCP had no Host check and no auth | `/mcp` answers only its own host names (`127.0.0.1`, `localhost`, `[::1]`, `--host` at the port, the `PUBLIC_URL` host, `OVERCLOCK_ALLOWED_HOSTS`), checked by the server and by the SDK (`enableDnsRebindingProtection`). `OVERCLOCK_HTTP_TOKEN` is checked on every `/mcp` request (constant-time), and `--http` with `OVERCLOCK_PRIVATE_KEY` refuses to start without it. | `review H-3` |
+| H-4 | Reflected XSS through `?contract=` | `web/board.js` accepts `contract` only if it matches `/^0x[0-9a-f]{40}$/` (else the default), and escapes the `href` at both sinks. `T()` still does not escape its parameters (many are HTML fragments by design); every sink was re-checked (review I-1). | `review H-4` (English and Chinese) |
+| M-1 | A planted trace cache made the watcher accept a lie | The default cache is per user (`OVERCLOCK_CACHE_DIR`, else `$XDG_CACHE_HOME/overclock/stream`, else `~/.cache/overclock/stream`), created 0700; a cache dir open to others is made 0700, and one owned by someone else is not used. Saved traces carry an HMAC under a per-user secret (0600); on load the checkpoint states are recomputed by a serial pass and must match, and `outputs` / `newState` are no longer stored at all: they always come from that pass. | `review M-1` |
+| M-2 | Private-key mode signed anything | `spendGuard` (src/mcp.js) wraps the key's signer: one transaction may carry at most `OVERCLOCK_MAX_FEE` (default 0.01 OKB) and all of them at most `OVERCLOCK_MAX_PER_DAY` (default 0.1 OKB) per UTC day, reserved before sending. `tx()` also refuses a `fee` over the limit before anything runs. | `review M-2` |
+| M-3 | Two approval pages sent one request twice | `/picked` is a claim with a per-page id: a second page gets 409, and a page skips (and shows as "open in another window") any request another page picked. | `review M-3` |
+| L-1 | "missing revert data" on testnet | `bin/overclock.js` passes `settle: waitForBlock(provider)` (src/chain.js) to operator, watcher and keeper, as the MCP server does. | `review L-1` |
+| L-2 | `--read-only` still ran the operator and runner | Both are skipped with `--read-only`, and the server says so. | `review L-2` |
+| L-3 | No `chainId` on wallet sends; finalize skipped the chain check | The approval page and `web/run.js` / `web/world.js` pass `chainId` in `eth_sendTransaction`; `web/run.js` calls `ensureChain()` before every send, `finalizeNow` included. | `review M-3` checks the page sends `chainId` |
+| L-4 | The bridge accepted an older identical transaction | The bridge records `getTransactionCount(from, 'pending')` when it queues a request and requires `sent.nonce >=` it, and `sent.chainId` to match. | `review L-4` |
+| L-5 | Runner budget guard | Before starting an item in mirror mode, `Runner.mintBlock` prices the most mirroring can mint (one transistor per gate and state bit, less what it holds, at `mintPrice`): over the daily cap it is skipped, over today's remainder or the floor the runner pauses. | existing runner tests |
+| L-6 | Unlimited HTTP sessions | `OVERCLOCK_MAX_SESSIONS` (500) and `OVERCLOCK_MAX_SESSIONS_PER_IP` (50): at a cap the least recently used idle session is dropped; if every one has a transaction waiting, the new one gets 429. | `review L-6` |
+
+What is left:
+
+- A watcher that refuses a job over `maxLeaves` cannot defend it: a lie on such a job finalizes unless
+  someone with a bigger budget watches. The contract team should consider a `maxTraceSize` in `postJob`.
+- Claims are traced one at a time. An attacker who makes many claims under `maxLeaves` just before a lie
+  delays the lie's check by their total trace time; each such junk claim is wrong, so the watcher
+  challenges it and wins its bond, which makes the attack costly. Set `maxLeaves` so a trace takes a small
+  part of the window.
+- If a challenge is broadcast but its receipt is lost, the retry may challenge again: a second bond is
+  locked, and it comes back when the game is won.
+- With two approval pages, a reload while the wallet prompt is open leaves the request with the old page;
+  if the user approves in that prompt the server never hears of it, and the request expires (no double
+  payment). The new page shows it as open in another window.
