@@ -209,7 +209,7 @@ calibrated with margin against measured checks and the tests fail if a real chec
 
 | Circuit | Measured `resolveLeaf` | `leafGasBound` |
 |---|---|---|
-| Life 16x16 board (demo) | 911,340 | 1,721,630 |
+| Life 16x16 board (demo) | 676,952 | 2,125,429 |
 | 4-bit CPU (`npm run cpu`) | 921,886 | 2,778,820 |
 | Crafted chain, 40 nested REFs | 1,099,895 | 2,038,910 |
 

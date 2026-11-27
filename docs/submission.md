@@ -70,10 +70,10 @@ Life on a 16×16 board, 100 generations, 1,817,800 trace steps, a cheat corrupti
 
 | Path | Gas |
 |---|---:|
-| Run it directly on-chain (our TAP-02 evaluator) | 4,340,286,700 |
-| Overclock, nobody cheats: claim + finalize | 241,840 (**17,947× less**) |
-| Overclock, a cheat corrupts one NAND: the whole dispute, 14 transactions, 6 rounds | 2,551,174 |
-| The one-step check that proves the lie | 911,340 (the contract's bound: 1,721,630) |
+| Run it directly on-chain (our TAP-02 evaluator) | 4,340,285,500 |
+| Overclock, nobody cheats: claim + finalize | 248,678 (**17,453× less**) |
+| Overclock, a cheat corrupts one NAND: the whole dispute, 14 transactions, 6 rounds | 2,344,771 |
+| The one-step check that proves the lie | 676,952 (the contract's bound: 2,125,429) |
 
 Also: a **1-billion-step job** (a 4-bit CPU, every party streaming the trace) ran on one machine in
 136.8 s at 776 MB with a cheat caught. Our TAP-02 evaluator is **bit-exact against TapeOut's live
@@ -162,7 +162,7 @@ The claim that certified miners sell more easily, and every price, are hypothese
 with the first five holders before we state them anywhere else.
 
 **Why users pay.** For a machine this size there is no alternative to compare against: the direct route
-can't be sent. Where there is a baseline, the honest path was 17,947 times cheaper in gas for the Life
+can't be sent. Where there is a baseline, the honest path was 17,453 times cheaper in gas for the Life
 board in the v2 demo, and 42,003 times cheaper for 10,000 beats of the CPU on mainnet. The fee only has to
 cover an operator's two transactions, the bond it locks for the challenge window, and a margin. For a
 certificate, the alternative is a sample.

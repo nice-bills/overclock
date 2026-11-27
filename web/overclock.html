@@ -1923,40 +1923,40 @@ window.OC_ZH_RE = [
  "startBlock": 0,
  "more": 50,
  "addresses": {
-  "factory": "0x8Aec0ef3922252d23C84b9F306Eeb4191EB1DDA3",
-  "circuits": "0x917905c4c0b3a551f4b69f1a3777907ab99c57f6",
-  "transistors": "0x8457cc313eE5BD1D5fa52E08F70762405c320F16",
-  "overclock": "0x0B9eDaD60E4a49468197f24fA6379C55249E9D76",
+  "factory": "0x58d9DB6Eee9ed494Bb7101aaE426e09f11eb4946",
+  "circuits": "0xdaec0d44452bced44300d0360c0bd4c9e7a4c16d",
+  "transistors": "0xb903ff251f31dcF09363840AF85Cf20f401fC4F3",
+  "overclock": "0x0fE2194143370DD02d8CDf26dD7190E353ffB520",
   "cellId": 1,
   "boardId": 2,
-  "circuitAccount": "0x9C76A4697f1Af69c101165882506905A984FBb57"
+  "circuitAccount": "0x7509a70d8eA21900e979882fCaB530Dc9D13cFCF"
  },
  "setup": [
   {
    "what": "deploy TapeOutFactoryLocal",
    "gas": 2558612,
-   "tx": "0x006c524122de3a68570b9e978ba82ceb5b0bf76961e4a1ea81dfc13b0cf4d8a4",
-   "address": "0x8Aec0ef3922252d23C84b9F306Eeb4191EB1DDA3"
+   "tx": "0x4d33ab423874b95b6b1c02e664251f0fde1744b9b9ebf11c5c9697213481fe15",
+   "address": "0x58d9DB6Eee9ed494Bb7101aaE426e09f11eb4946"
   },
   {
    "what": "createCPU \"Overclock Life\"",
    "gas": 1857197,
-   "tx": "0x5f3564e921df48efe330e14074ef2c093f7ca1ee2aedb7a93dab4bcbd8b8aed9"
+   "tx": "0x122cf4aab96817540309105e5a4faada2f13c6e7c61c6a16802e033a4cac4742"
   },
   {
    "what": "mint 57 NAND",
    "gas": 70757,
-   "tx": "0xafa4323694d94e3db7428dd097a06fca9d375887df718047e39c59366aad5e7a"
+   "tx": "0x0c4e24282d8623a8fa94c29e7859efcd43a520238935685fbf99cc29f3be3a62"
   },
   {
    "what": "mint 256 LATCH",
    "gas": 53669,
-   "tx": "0x53e9633de640e0510726a6ea69740a26c8cb889a46908307c98151f1595a9e31"
+   "tx": "0x05d0bb02369ca4b8dce5ad3dc3d010375a35bbb3204e36d3b835302570510ddf"
   },
   {
    "what": "tapeout cell rule as circuit #1",
    "gas": 363681,
-   "tx": "0x8fb6c99a509557e6f65bfd3c73436e0b8eee30d34e5a745065c8cc4b2ed823b2",
+   "tx": "0x26b3323774e6d2d6f99eba17c188f7b017d74a80601e12b1331ddde83fa74f5d",
    "circuit": 1,
    "burned": {
     "nand": 57,
@@ -1965,8 +1965,8 @@ window.OC_ZH_RE = [
   },
   {
    "what": "tapeout 16x16 board as circuit #2 (256 REFs)",
-   "gas": 6266410,
-   "tx": "0x7fe2f1259be032e21213de1ac863656781caf81371e66afb80db075dca4eee29",
+   "gas": 6263338,
+   "tx": "0x81e4fb3d4a93889d3a48f82766b3f54991f8f5921de709e747952c419ca0c134",
    "circuit": 2,
    "burned": {
     "nand": 0,
@@ -1976,31 +1976,31 @@ window.OC_ZH_RE = [
   {
    "what": "deploy DirectEval",
    "gas": 801165,
-   "tx": "0xecb1de1fc02a5516d841892ecd93d2cc9718cc0f8bb1955067c056d8a12b1939",
-   "address": "0x0C6a218380e0aEB0AeE9Df4D5ab960be1be1D5Aa"
+   "tx": "0x40821641e6d3963c0f81c06f748d4aa070f29276335a01c30d8ab5afcdb9c439",
+   "address": "0xbCE83872bb2Bcbf1b3927dCF661a64d7Ae7A1566"
   },
   {
    "what": "deploy Overclock",
-   "gas": 4502781,
-   "tx": "0x2cf41239f4b041110f5f4bf057f182a278f2fb49113bcd8743bbaccdd3933c3d",
-   "address": "0x0B9eDaD60E4a49468197f24fA6379C55249E9D76"
+   "gas": 5142393,
+   "tx": "0x5dc1e7a1730ab136fcbff40ebc9f1a27c99c46fdd2f99d274ac4b24df783da3a",
+   "address": "0x0fE2194143370DD02d8CDf26dD7190E353ffB520"
   },
   {
    "what": "deploy OpenerLocal",
    "gas": 652233,
-   "tx": "0x60a27cc6b874fdca953f9a375b8572c1b95f31432217fa390f578772c0c7fa21",
-   "address": "0x1959472cAc3da24F69B543007Ba4578273bc95B9"
+   "tx": "0x8c50adc496e3d9959030d6882f92a77dd50e31adc6a255a195faff2ec67c78fc",
+   "address": "0x753E2f7F691639691a038A619a8E825293347450"
   },
   {
    "what": "open circuit #2's ERC-6551 account",
-   "gas": 359412,
-   "tx": "0x2b3d0676be11f4c6048bc2222ba9bf4cbc170f0e480154cfaf24efdafbc29c23"
+   "gas": 359400,
+   "tx": "0x7208e693e264f3e1c1067ac5ec5192acd693c5c3fa33fd52a9146644d0d5e187"
   },
   {
    "what": "fund the circuit account with the job fee",
    "gas": 21067,
-   "tx": "0x0d791288fd61c4e8eadd82385303aa92ba66c570783d3e30b9ff04dd0512f224",
-   "account": "0x9C76A4697f1Af69c101165882506905A984FBb57"
+   "tx": "0xc7a7b75ddd6d1a88f781a87ddd14c31e8ec631c2e78f25da7052031be0016da7",
+   "account": "0x7509a70d8eA21900e979882fCaB530Dc9D13cFCF"
   }
  ],
  "stepChecks": null,
@@ -2060,16 +2060,16 @@ window.OC_ZH_RE = [
   }
  ],
  "gas": {
-  "directPerGeneration": 43402867,
-  "directOneGeneration": 43402867,
-  "directTotal": 4340286700,
-  "claim": 178082,
-  "finalize": 63758,
-  "disputeTotal": 2551174,
+  "directPerGeneration": 43402855,
+  "directOneGeneration": 43402855,
+  "directTotal": 4340285500,
+  "claim": 182800,
+  "finalize": 65878,
+  "disputeTotal": 2344771,
   "disputeTxs": 14,
-  "disputeMaxTx": 911340,
-  "resolveLeaf": 911340,
-  "leafGasBound": 1721630
+  "disputeMaxTx": 676952,
+  "resolveLeaf": 676952,
+  "leafGasBound": 2125429
  },
  "matches": true,
  "generations": [
@@ -2233,20 +2233,20 @@ window.OC_ZH_RE = [
    "who": "poster",
    "what": "posts the job: 100 generations, fee 0.1",
    "fn": "postJob",
-   "gas": 901140,
-   "tx": "0xb758ab182777929f2f29c78ce82b16a6d90a2aa3aed632334530cc4d4876e084"
+   "gas": 1257421,
+   "tx": "0x360d27591491254fc3b9512c42d9b608867b729c093490ba8e487fb5959570d0"
   },
   {
    "who": "cheat",
    "what": "computed 1817800 leaves and corrupted leaf 1104253",
-   "ms": 3665
+   "ms": 2077
   },
   {
    "who": "cheat",
    "what": "claims a wrong result",
    "fn": "claim",
-   "gas": 212666,
-   "tx": "0xa490eb2a7008d3314115b2c606d6b06e4c899a96fd869a0cafd9e2a132eddf42"
+   "gas": 217384,
+   "tx": "0xb8bbcab1df66ff0139afce4b2bc47c8572c8161a1f6c0c9cbb8cad9116a88d69"
   },
   {
    "who": "watcher",
@@ -2256,92 +2256,92 @@ window.OC_ZH_RE = [
    "who": "watcher",
    "what": "challenges",
    "fn": "challenge",
-   "gas": 161477,
-   "tx": "0x77d39dfe94639d580587b8fc9f4fbb718e064c65b84bc5e24b2b872295f6600d"
+   "gas": 186690,
+   "tx": "0x4293a6cf276a744f417fc6a0b6c35ec2a206ef2d064be9411c6794bf3ead66b1"
   },
   {
    "who": "cheat",
    "what": "reveals level 21",
    "fn": "reveal16",
-   "gas": 430939,
-   "tx": "0xde1fbb299aceef3796fcd3369dbd4d8fcaedc9b0438ed1aa38e5393e984a5038"
+   "gas": 431291,
+   "tx": "0x00c217e6ddcc3caf0eba364b8e4d6373c95cb616d86ec4b017423b984c3ccfce"
   },
   {
    "who": "watcher",
    "what": "picks node 8 at level 21",
    "fn": "pick16",
-   "gas": 73329,
-   "tx": "0xc475e9c3bcc20580877f4e8c5a61c96ce92f90f5fd55935784702598dcda12c8"
+   "gas": 73439,
+   "tx": "0x3040586b3a87dfca2b3b94da648fe375b9ba921a8666315ad384cc572fc992c5"
   },
   {
    "who": "cheat",
    "what": "reveals level 17",
    "fn": "reveal16",
-   "gas": 157351,
-   "tx": "0x6770539bb57c931656b2953bc1f14e8892d922fe4f498cce35a5f8707d9a4e41"
+   "gas": 157703,
+   "tx": "0x64ec207bfb6d4e507975c46f1b7c722906dc18ee89b9096da84c5588d8461ff1"
   },
   {
    "who": "watcher",
    "what": "picks node 6 at level 17",
    "fn": "pick16",
-   "gas": 56229,
-   "tx": "0x79367d282bc1cf4c006c24b749cc7ff219f3b68d3ccb3a5a6ff0798b275d7197"
+   "gas": 56339,
+   "tx": "0xfec2f46d34d8cde6226b7448572f1ddb43f687dcf7dfba010e16ef78b70df1c5"
   },
   {
    "who": "cheat",
    "what": "reveals level 13",
    "fn": "reveal16",
-   "gas": 157363,
-   "tx": "0x85b2d45946defbe82322240e98493b95e40b8f84872dda124f3bb7ae27dfde5f"
+   "gas": 157715,
+   "tx": "0x5534c561f88a8ee6813d015268fcf41ab6e7ea140c899630462205b5d205a5d2"
   },
   {
    "who": "watcher",
    "what": "picks node 12 at level 13",
    "fn": "pick16",
-   "gas": 56229,
-   "tx": "0xe22b8cd5e6c5adcc79e757d1b9181ce11b014ccb0598bb0db62f43d0c2a28185"
+   "gas": 56339,
+   "tx": "0x1d399c8ff8472801735726c1069d8a5b9209ac2591049da4d596c226e6dde790"
   },
   {
    "who": "cheat",
    "what": "reveals level 9",
    "fn": "reveal16",
-   "gas": 157303,
-   "tx": "0x76dcdd1c61340114194cc7389d7b70a231f36980d756621eeadb4460595a0a35"
+   "gas": 157655,
+   "tx": "0xfd8d3da16a55283774d950eb7124d8357696d5c0930c54efd6d2f4847fe030aa"
   },
   {
    "who": "watcher",
    "what": "picks node 11 at level 9",
    "fn": "pick16",
-   "gas": 56229,
-   "tx": "0x5daf5ce7aeafa8c35ad03790e3f0b52b864e87f594cba9e164e63d8baf62f637"
+   "gas": 56339,
+   "tx": "0x28d9c239a13eea18008e74082e26982599d21ac3b677839b51d3a3a8a26c511a"
   },
   {
    "who": "cheat",
    "what": "reveals level 5",
    "fn": "reveal16",
-   "gas": 157315,
-   "tx": "0xfebf85059f671795cf5a8fd638de741278e13342841c475c83e0e9d9aeaaa289"
+   "gas": 157667,
+   "tx": "0x5171079b0577bedc23943d305cd3d154830874fd8fd9a57235f47e6ab1d9742f"
   },
   {
    "who": "watcher",
    "what": "picks node 14 at level 5",
    "fn": "pick16",
-   "gas": 56229,
-   "tx": "0xe7662fdc2236e8fd12e6ed90cbc6f25abe0c059c8ce3ec16eecedf4bded35d34"
+   "gas": 56339,
+   "tx": "0x09f95f391c1bbb6ffeae2aa683257cd0c34f7efa0b038b187edbbbe61aa4a30b"
   },
   {
    "who": "cheat",
    "what": "reveals level 1",
    "fn": "reveal16",
-   "gas": 63630,
-   "tx": "0x49afd2a5384bc958982a7243682cca5147abcf36ef2a5df8c7026d047f35b022"
+   "gas": 63982,
+   "tx": "0x6cd0ae5f550a5fad0878744c649a0dc8d0d0500c3169444fd3bece4eb3eaa2d7"
   },
   {
    "who": "watcher",
    "what": "picks node 1 at level 1",
    "fn": "pick16",
-   "gas": 56211,
-   "tx": "0xe3395bf3fa4b578759e38263a5a00c750082e7f54442ec549d61e99649d0671a"
+   "gas": 56321,
+   "tx": "0x21fe682cae1b30d281589ba713f1e703687e8505c977c4450482b479c604a9d9"
   },
   {
    "who": "watcher",
@@ -2353,20 +2353,27 @@ window.OC_ZH_RE = [
    "who": "watcher",
    "what": "proves the wrong step",
    "fn": "resolveLeaf",
-   "gas": 911340,
-   "tx": "0xfbbff6d4533dc8737e33722cea6f59cc9b929f4051c0f67f2d6080a23d99303c"
+   "gas": 676952,
+   "tx": "0x0ca68023f46baf082a78607343f9e11517a72e73fc118f719b07dc7ba6aaedb5"
   },
   {
    "who": "operator",
    "what": "computed 1817800 leaves",
-   "ms": 3700
+   "ms": 2236
+  },
+  {
+   "who": "operator",
+   "what": "commits to its claim",
+   "fn": "commitClaim",
+   "gas": 45128,
+   "tx": "0x62b7dfc726f863869817ba82546ee373e3376b11d09357b8c322738dcfc5763e"
   },
   {
    "who": "operator",
    "what": "claims the result",
    "fn": "claim",
-   "gas": 178082,
-   "tx": "0xb79c1f1b4c9edd8d4d1537549871c42035f3b33180adf772a8ea56fde78fd1d0"
+   "gas": 182800,
+   "tx": "0xe683545038c3d200d3d0f0c190495c2fa14ba2f49d1b352240d889f4bd86c9c2"
   },
   {
    "who": "watcher",
@@ -2376,27 +2383,34 @@ window.OC_ZH_RE = [
    "who": "operator",
    "what": "finalizes",
    "fn": "finalize",
-   "gas": 63758,
-   "tx": "0x0c25b3ede8ccdf9a2eb12debad19a8641f3dc8da68af13e38096b2a49dc0bb3e"
+   "gas": 65878,
+   "tx": "0xb7132496a35b0ecc2550094ddc74a67f638d141cffe04890b3980157022332e0"
   },
   {
    "who": "circuit",
    "what": "circuit #2's own account calls continueJob(0, 50 generations)",
    "fn": "continueJob",
-   "gas": 283104,
-   "tx": "0x09b1a335b4792bbc54dbe4e73f9f95936418efc6dcceb4221251ac20215b981d"
+   "gas": 310158,
+   "tx": "0x76317a49525b43ad4217d63dd009a62442d203a6088efeb1f8a4b8729164a5d6"
   },
   {
    "who": "operator",
    "what": "computed 908900 leaves",
-   "ms": 1830
+   "ms": 1063
+  },
+  {
+   "who": "operator",
+   "what": "commits to its claim",
+   "fn": "commitClaim",
+   "gas": 45128,
+   "tx": "0xc536ba428b7a4a48d6a0d33da805c5dc101e3cb208907d1fcbe59e7d562b65d3"
   },
   {
    "who": "operator",
    "what": "claims the result",
    "fn": "claim",
-   "gas": 212294,
-   "tx": "0xa730ed9241a8bc112e626426679e03eb695f4cd1e4139b41dcbb1b0833401416"
+   "gas": 217012,
+   "tx": "0x39af8565e075818f362568aad219c2cf39042a41f1e4fe0e94a6e8c7cd666c8d"
   },
   {
    "who": "watcher",
@@ -2406,8 +2420,8 @@ window.OC_ZH_RE = [
    "who": "operator",
    "what": "finalizes",
    "fn": "finalize",
-   "gas": 72132,
-   "tx": "0x3b8d766e77bcfb685efe196cba5d98d06af41478905b544d0af647af31ded2bf"
+   "gas": 74252,
+   "tx": "0x95c43f5e40d954e920743694f37cb1f4f6dc8c5fbf5292687ce23f53fdc0d9b1"
   }
  ]
 }</script>
@@ -2990,7 +3004,9 @@ window.OC_ZH_RE = [
   const params = new URLSearchParams(location.search);
   let snap = null;
   try { snap = JSON.parse($('board-data').textContent); } catch (e) { /* none inlined */ }
-  const CONTRACT = (params.get('contract') || DEFAULT).toLowerCase();
+  // ?contract= picks another deployment; anything but an address is ignored (it reaches innerHTML below)
+  const asked = (params.get('contract') || '').toLowerCase();
+  const CONTRACT = /^0x[0-9a-f]{40}$/.test(asked) ? asked : DEFAULT.toLowerCase();
   if (snap && snap.contract.toLowerCase() !== CONTRACT) snap = null;
   const DEPLOY_BLOCK = snap ? snap.deployBlock : Number(params.get('from')) || (CONTRACT === DEFAULT.toLowerCase() ? DEFAULT_BLOCK : 0);
   $('contractLink').href = `${EXPLORER}/address/${CONTRACT}`;
@@ -3367,7 +3383,7 @@ window.OC_ZH_RE = [
   // The status line is said by a function, so it can be said again in another language.
   let statusFn = null;
   const setLive = (dot, fn, title) => { $('liveDot').className = dot; statusFn = fn; $('liveStatus').textContent = fn(); if (title !== undefined) $('liveStatus').title = title; };
-  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
+  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -3415,7 +3431,7 @@ window.OC_ZH_RE = [
     } catch (e) {
       const wasLast = !!last;
       setLive('dot err', () => (wasLast ? T('X Layer nodes stopped answering. Showing the last data read; retrying.') : T('X Layer nodes are not answering right now. Retrying every 20 seconds.')), e && e.message ? e.message : String(e));
-      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: EXPLORER + '/address/' + CONTRACT })}</p>`; }
+      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; }
     } finally {
       busy = false;
       $('liveRefresh').disabled = false;
@@ -4000,8 +4016,11 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const txLink = (h, label) => `<a href="${NET.explorer}/tx/${h}" target="_blank" rel="noopener">${label || short(h)}</a>`;
 
   // Send one transaction to the Overclock contract from the connected wallet and wait for it to be mined.
+  // Every send checks the wallet's network first, and names the chain, so a wallet that switched networks since
+  // refuses it instead of sending to the same address on another chain.
   async function sendTx({ value, data }) {
-    const tx = { from: account, to: NET.overclock, data };
+    await ensureChain();
+    const tx = { from: account, to: NET.overclock, data, chainId: '0x' + NET.chainId.toString(16) };
     if (value) tx.value = value;
     const hash = await wallet.request({ method: 'eth_sendTransaction', params: [tx] });
     setStatus(() => T('Waiting for X Layer to include it…'));

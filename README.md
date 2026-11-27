@@ -67,12 +67,12 @@ Measured on the v2 contract in the local demo (`npm run demo`): Conway's Game of
 
 | Path | Gas |
 |---|---:|
-| Running it directly on-chain (our TAP-02 evaluator, `DirectEval`) | 4,340,286,700 |
-| Overclock, nobody cheats: claim + finalize | 241,840 |
-| Overclock, a cheat corrupts one NAND: the whole dispute, 14 transactions | 2,551,174 |
-| The one-step check that proves the lie | 911,340 (the contract's bound for this circuit: 1,721,630) |
+| Running it directly on-chain (our TAP-02 evaluator, `DirectEval`) | 4,340,285,500 |
+| Overclock, nobody cheats: claim + finalize | 248,678 |
+| Overclock, a cheat corrupts one NAND: the whole dispute, 14 transactions | 2,344,771 |
+| The one-step check that proves the lie | 676,952 (the contract's bound for this circuit: 2,125,429) |
 
-The honest path is **17,947× cheaper** than running it directly. The dispute narrows 1.8M steps to one gate in 6 rounds.
+The honest path is **17,453× cheaper** than running it directly. The dispute narrows 1.8M steps to one gate in 6 rounds.
 
 | Proof | Result |
 |---|---|
@@ -285,7 +285,7 @@ What the server offers depends on its configuration:
 
 - **v2 is on testnet, not mainnet.** It is live on X Layer testnet at `0xc17cdBae182E768e580b3A6DF243A75D601ad521` (the `TapeOutLocal` stand-in, 120 s window; [docs/testnet-run.md](docs/testnet-run.md)). The mainnet contract at `0xe29F…E710` is v1: pre-audit, binary disputes, one flat bond, no owner or upgrade path. It held 0 OKB when checked, so nothing is at risk, and v2 will replace it. Certificates have been issued on a local chain, not on X Layer.
 - **Mainnet parameters will be small at first.** The v1 deployment's 0.001 OKB bond and 10-minute window suit a demo, and so does the testnet's 120 s window; `deploy.js` now defaults to 3,600 s and refuses less on mainnet. A deployment for real value needs a bigger minimum bond and a longer window: the audit says hours ([L-2](docs/security-audit.md)), and the window for the v2 mainnet deployment is not fixed yet. The only value in the docs is a 3,600 s example command in [HANDOFF.md](HANDOFF.md).
-- **Gas of the one-step check** grows with the number of records in the netlist before the disputed step. Big designs are built from REFs, which keeps each netlist small. v2 is designed to refuse, at `postJob`, a circuit whose worst-case check could exceed a bound (30M gas by default); in the demo above the real check cost 911,340 gas against a bound of 1,721,630. The bound now counts memory cost too ([docs/review-opus.md](docs/review-opus.md), R-1).
+- **Gas of the one-step check** grows with the number of records in the netlist before the disputed step. Big designs are built from REFs, which keeps each netlist small. v2 is designed to refuse, at `postJob`, a circuit whose worst-case check could exceed a bound (30M gas by default); in the demo above the real check cost 676,952 gas against a bound of 2,125,429. The bound now counts memory cost too ([docs/review-opus.md](docs/review-opus.md), R-1).
 - **Challenges run in parallel.** Any number of watchers can open games against the same claim, each decided on its own; the first to prove a wrong step overturns the claim and the rest get their bonds back. A false challenge restarts the window, so a griefer can delay finalization but loses half a bond each time.
 - **Forced errors are designed, not running.** No deployment has a runner yet (testnet `runner` is zero). The role is trusted: one address, and a committed claim is never slashed. Its worst case is one minimum bond per job out of the watchers' jackpot pool ([docs/security-audit.md](docs/security-audit.md), I-4; [docs/review-opus.md](docs/review-opus.md), R-4 and R-5).
 - **Audited in-house, not independently.** [docs/security-audit.md](docs/security-audit.md) lists every finding with a proof-of-concept test and a Slither re-run.

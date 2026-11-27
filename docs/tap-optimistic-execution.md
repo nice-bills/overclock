@@ -336,7 +336,7 @@ and `LEAF_BYTE_GAS = 30`. `leafGasBound(cpu, id) = 300,000 + that` (the 300,000 
 proofs and the result lookup). `postJob` and `continueJob` revert with `"check too costly"` when
 `leafGasBound > maxLeafGas`; `maxLeafGas` is a constructor argument (`0` = 30,000,000, under every
 block limit we know of). The bound is a model, not a proof: it is calibrated with margin against
-measured checks (Life 16×16 board: 911,340 measured vs 1,721,630 bound; 4-bit CPU: 921,886 vs
+measured checks (Life 16×16 board: 676,952 measured vs 2,125,429 bound; 4-bit CPU: 921,886 vs
 2,778,820; a crafted chain of 40 nested `REF`s: 1,099,895 vs 2,038,910) and the test suite fails if a
 real check ever exceeds it. A circuit with an enormous but shallow netlist is bounded by the record
 term, so one `maxLeafGas` covers both shapes; set it lower for chains with a smaller block limit.
