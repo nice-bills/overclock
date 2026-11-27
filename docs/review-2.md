@@ -1,25 +1,28 @@
 # Pre-mainnet security re-review (27 Nov 2026)
 
-**Verdict: ready for a small mainnet deploy** (small fees, a dedicated runner key or `--no-runner`), with
-the deploy-time items below (N-4, N-5) decided first. No Critical, High or Medium finding. The prior
-fixes R-1 to R-12 and H-1 to L-6 hold; nothing found lets anyone take funds the contract owes someone
-else, or finalize a wrong result that a watcher could have proven. What is left: one way the privileged
-runner can still take a fee (N-1), the shipped operator not using the R-10 protection (N-2), an example
-contract that can lock a user's fee (N-3), and deploy parameters (N-4, N-5).
+**Verdict: not ready yet. Fix N-1 first (a small, local change to `_latchD` or to one constant, plus a
+calibration test), and choose the N-5 and N-6 deploy parameters. Then it is ready for a small mainnet
+deploy.** N-1 breaks the R-1 guarantee. A circuit `postJob` accepts can need more gas for a one-step
+check than its bound and more than 30M gas: the PoC needs REAL_GAS gas against a bound of BOUND_GAS.
+On X Layer today the block gas limit is 210M and there is no per-transaction cap, so a watcher can
+still prove such a lie by sending more gas. No funds are at risk on X Layer as of today, but the
+contract is immutable and its central safety claim is false. Nothing else found lets anyone take
+funds owed to someone else, or finalize a wrong result a watcher could have proven. The other earlier
+fixes (R-2 to R-12, H-1 to L-6) hold.
 
 Scope: `contracts/Overclock.sol` at `b338d08` (diff against tag `pre-testnet-v2-2026-11-22`), the
 off-chain fixes (`src/`, `bin/`, `web/`, the MCP server, the wallet bridge), and `scripts/deploy*.js`.
 This review fixes nothing. PoCs are in [`test/review-2.test.js`](../test/review-2.test.js); each
-finding's test states what should hold, so it **fails while the finding is open**. Tests named
-`verify:` are extra checks of earlier fixes and pass.
+states what should hold, so it **fails while the finding is open**.
 
 | ID | Severity | Finding | PoC |
 |---|---|---|---|
-| N-1 | Low (privileged) | The forced-error runner can copy a committed operator's claim and keep the fee: the R-10 takeover is refused for forced claims | `N-1: the forced-error runner cannot copy…` |
-| N-2 | Low | The shipped operator never calls `commitClaim`, so the R-10 fix protects nobody in practice | `N-2: the shipped operator commits to its claim…` |
-| N-3 | Low | `Machine.advance` jobs that nobody claims lock the user's fee forever: only the poster (the Machine contract) can `cancel`, and Machine can't | `N-3: the fee of a Machine.advance job…` |
-| N-4 | Low (deploy) | `maxLeafGas` defaults to 30M and is immutable; a per-transaction gas cap such as EIP-7825 (2^24 = 16.8M) on X Layer would reopen R-1 | argument + live RPC read |
-| N-5 | Low (deploy) | The mainnet default minimum bond (0.001 OKB) prices an R-11 stall at 0.001 OKB an hour and can leave a watcher out of pocket on a fee-0 job; `deployProblems` does not look at the bond | argument |
+| N-1 | **Medium** | The R-1 gas bound under-counts the state-leaf path (`_latchD`): an accepted circuit's check costs REAL_GAS gas, PCT % of its bound BOUND_GAS, and over 30M | `N-1: every circuit postJob accepts can be proven wrong…` |
+| N-2 | Low (privileged) | The forced-error runner can copy a committed operator's claim and keep the fee: the R-10 takeover is refused for forced claims | `N-2: the forced-error runner cannot copy…` |
+| N-3 | Low | The shipped operator never calls `commitClaim`, so the R-10 fix protects nobody in practice | `N-3: the shipped operator commits to its claim…` |
+| N-4 | Low | `Machine.advance` jobs that nobody claims lock the user's fee forever: only the poster (the Machine contract) can `cancel`, and Machine can't | `N-4: the fee of a Machine.advance job…` |
+| N-5 | Low (deploy) | `maxLeafGas` defaults to 30M and is immutable; a per-transaction gas cap such as EIP-7825 (2^24 = 16.8M) on X Layer would reopen R-1 | argument + live RPC read |
+| N-6 | Low (deploy) | The mainnet default minimum bond (0.001 OKB) prices an R-11 stall at 0.001 OKB an hour and can leave a watcher out of pocket on a fee-0 job; `deployProblems` does not look at the bond | argument |
 | I-1 | Info | Contract size: 23,455 of 24,576 bytes (1,121 bytes, 4.6 %, of headroom) | measured |
 | I-2 | Info | `commitClaim` reverts on an existing commitment, so a mempool copy of an operator's `commitClaim` makes its transaction revert (harmlessly, same block) | argument |
 
@@ -39,18 +42,17 @@ finding's test states what should hold, so it **fails while the finding is open*
   for a state leaf). The 1,500 gas per record plus 30 per byte covers a NAND record's three walks (about
   300 gas) many times over. Changing REF targets costs at most three cold reads per distinct target, and
   each change is charged 7,000.
-- `_latchD` has no last-target cache: it reads `_flat` twice and `_nStateOf` once on every REF record. That
-  is the one shape the calibration tests did not run. `verify R-1` runs it (3,000 REFs to one
-  sub-circuit, then a LATCH, disputed on its state leaf): **RESOLVE_GAS gas against a bound of BOUND_GAS**.
+- `_latchD` has no last-target cache: it reads `_flat` twice and `_nStateOf` once on every REF record.
+  That is the one path the calibration tests never ran, and the bound does not cover it: see **N-1**.
 - Proofs: `_ctx` allocates 96 bytes per proof step (`abi.encodePacked`). With 2 dependencies at depth 96,
   that is 18 KB, beyond `LEAF_BASE_MEM` (8 KB). At the largest memory a 30M bound allows, the extra
   quadratic cost is under 100K gas, which `LEAF_FIXED_GAS` (300K) covers.
 - Real netlists are SSTORE2 code (EXTCODECOPY), as `MockProcessor` and `TapeOutLocal` model, so the per-byte
   read cost is 3 gas a word plus 2,600 gas per 24 KB chunk.
 - X Layer's block gas limit is 210M today (read from `rpc.xlayer.tech`, block 77,018,366), so a 30M check
-  fits. See N-4 for the per-transaction cap.
+  fits. See N-5 for the per-transaction cap.
 
-No bypass found.
+Apart from N-1, no bypass found.
 
 **R-2 (owed ledger).** Every outflow goes through `_send` (50K gas, no return data) or `withdraw`, and
 each one updates state before it pays: `owed` is zeroed before the call in `withdraw`; `_settle`, `finalize`,
@@ -79,12 +81,12 @@ per job ever (`forcedUsed`), and `sweep` takes only `slashed`. The runner can st
 minimum bond per self-posted job; `security-audit.md` I-4 already states that its worst case is the pool.
 
 **R-7 (cancel).** `openedAt` resets on post, overturn and reveal; cancel needs no live claim. Correct for
-EOA posters; see N-3 for contract posters.
+EOA posters; see N-4 for contract posters.
 
 **R-10 (commitClaim).** The commitment binds job, claimant, root, outputs and new state, and must be from
 an earlier block than the copy's claim. A copier can't pre-commit without knowing the root, and anyone
 who computes the result honestly and commits first has priority, which is fair. The takeover keeps
-`claimedAt`, games and `claimCount`, and refunds the copier its own bond. Gaps: N-1, N-2, I-2.
+`claimedAt`, games and `claimCount`, and refunds the copier its own bond. Gaps: N-2, N-3, I-2.
 
 **Off-chain.**
 - H-3: `/mcp` checks `Host` against `127.0.0.1`, `localhost`, `[::1]`, `--host` and `PUBLIC_URL` before the
@@ -102,7 +104,37 @@ who computes the result honestly and commits first has priority, which is fair. 
 
 No bypass found.
 
-## N-1 (Low, privileged): the runner can copy a committed claim and keep the fee
+## N-1 (Medium): the gas bound misses the cost of `_latchD`, so R-1 is open again for state leaves
+
+`_expected` checks a state leaf with `_latchD`, which walks the netlist down to the LATCH that owns the
+state bit. Unlike `_bitAt` and `_sigPosNl`, it keeps no last-REF-target cache. On **every** REF record it
+calls `_nState(sub, sid)`, which runs `flatSize` (two keccaks and an SLOAD) and then reads `_nStateOf`
+(two keccaks and an SLOAD), and then calls `flatSize` again. That costs about 2,900 gas a REF record. The
+bound charges `LEAF_RECORD_GAS + 31 · LEAF_BYTE_GAS` = 2,430 gas, plus 7,000 only when the target
+changes. A circuit that REFs one sub-circuit thousands of times, with its state bit behind those
+REFs, gets a check about 11 to 20 % over its bound. Nesting the shape adds up across levels, so the
+total goes past 30M while the bound stays under it.
+
+- Measured, one level (3,000 REFs, then a LATCH of the last one, disputed on its state leaf): 8,759,923 gas
+  against a bound of 7,856,582 (111 %).
+- PoC `N-1`: four nested levels of 2,850 REFs to a one-NAND sub-circuit, with a LATCH at the bottom.
+  `postJob` accepts it with `leafGasBound` = BOUND_GAS (`maxLeafGas` 30M). A liar flips the state leaf.
+  The honest watcher bisects to it. `resolveLeaf` really costs **REAL_GAS** gas (PCT % of the bound), and
+  fails inside 30M.
+- The attack is cheap in TapeOut: REFs are free and the sub-circuit is one NAND. Each level's netlist is
+  about 88 KB.
+- Today on X Layer (210M blocks, no per-transaction cap; `eth_estimateGas` of 21M accepted, and reth's
+  RPC estimate cap is 50M), the watcher's `estimateGas` gives it enough gas and the lie is still caught.
+  It becomes a wrong result that finalizes on a chain with a 30M block or transaction cap (see N-5), or
+  for a watcher that caps its gas at the bound.
+
+Fix: give `_latchD` the same last-target cache as `_bitAt` (keep `lastSub`, `lastId`, `fs` and `subState`
+across REF records). That makes its cost per REF record about the same as `_bitAt`'s walk, which the calibration tests show is well inside the bound. Then add this shape
+(state leaf behind many same-target REFs, nested) to the calibration tests in `test/audit.test.js`. If
+the code must not change, raising `LEAF_RECORD_GAS` to about 3,500 also covers it, at the cost of refusing
+bigger circuits.
+
+## N-2 (Low, privileged): the runner can copy a committed claim and keep the fee
 
 `claim()` takes a copied claim over only if `forcedAt[jobId] != claimCount[jobId]`. A copy that the runner
 makes is a forced claim as soon as the runner has a commitment on the job. So the runner, seeing an
@@ -112,7 +144,7 @@ The copy is correct, so no watcher can win against it, and the runner may `final
 claim after one window (others wait two). The runner keeps the fee. R-10 says a copier "gets no fee"; the
 runner is the exception. One job, once (`forcedUsed`), but on every job it chooses.
 
-PoC `N-1`: an operator commits, the runner commits a forced error and copies the claim, and the
+PoC `N-2`: an operator commits, the runner commits a forced error and copies the claim, and the
 operator's takeover is refused. The runner finalizes after one window and keeps the 5 OKB fee.
 
 Fix: refuse the forced flag for a claim that matches a commitment from an earlier block by someone else,
@@ -121,20 +153,20 @@ Simplest: in `claim`, set `forcedAt` only when the runner's own claim is not a c
 `commitClaim` like everyone else and checking `claimCommits[claimCommitment(job, runner, …)] < block.number`.
 At least, document that the runner can take any one job's fee.
 
-## N-2 (Low): the shipped operator never commits, so R-10 protects nobody
+## N-3 (Low): the shipped operator never commits, so R-10 protects nobody
 
 `src/agents.js` `Operator.job` sends `claim` directly. Nothing in `src/`, `bin/`, `web/` or
-`packages/` calls `commitClaim`, so a mempool copier still takes the fee from every claim the operator
-bot, the MCP `claim_job` tool or the runner makes. The fix exists on-chain but the bots don't use it.
+`packages/` calls `commitClaim`, so a mempool copier still takes the fee from every claim made by the operator
+bot (which the MCP `claim_job` tool also uses). The fix exists on-chain but the bots don't use it.
 
-PoC `N-2`: `Operator.tick` claims a job, and no commitment exists for its claim.
+PoC `N-3`: `Operator.tick` claims a job, and no commitment exists for its claim.
 
 Fix: in `Operator.job`, send `commitClaim(claimCommitment(job, me, root, outputs, newState))`, wait one
 block (`settle`), then claim. On "claimed" with the same root, retry the claim (it is a takeover). Also
 play games on a claim it took over: `mine` is keyed by job, so that already works once the claim
 succeeds.
 
-## N-3 (Low): an unclaimed `Machine.advance` fee is locked forever
+## N-4 (Low): an unclaimed `Machine.advance` fee is locked forever
 
 `Machine.advance` posts through `continueJob`, so the job's poster is the Machine contract. `cancel` is
 poster-only, and Machine has no `cancel`, no `withdraw` and no `receive`. If no operator claims the job
@@ -142,26 +174,26 @@ poster-only, and Machine has no `cancel`, no `withdraw` and no `receive`. If no 
 Overclock with no way out. R-7 only helps EOA posters. `Machine.sol` is the README's example of building
 on Overclock, so integrators will copy it.
 
-PoC `N-3`: a user pays 2 OKB to advance a Machine. After `CANCEL_WINDOWS` windows with no claim, no
+PoC `N-4`: a user pays 2 OKB to advance a Machine. After `CANCEL_WINDOWS` windows with no claim, no
 account can cancel.
 
 Fix: give Machine a `cancel(jobId)` that calls `overclock.cancel` and refunds the requester (record
 `msg.sender` in `pending`), plus `receive()`. In the README, tell contract posters they need both.
 
-## N-4 (Low, deploy): `maxLeafGas` = 30M assumes no per-transaction gas cap
+## N-5 (Low, deploy): `maxLeafGas` = 30M assumes no per-transaction gas cap
 
 `scripts/deploy.js` passes `maxLeafGas = 0`, which means 30M, and the value is immutable. The R-1
 guarantee is that any lie can be proven in one transaction within `maxLeafGas`. Today X Layer
 (`reth … xlayer/v0.0.7`) has a 210M block limit and accepted an `eth_estimateGas` of 21.0M (read-only
 calls to `rpc.xlayer.tech` on 27 Nov 2026). Ethereum's Fusaka fork added EIP-7825, a 2^24 = 16,777,216
 gas cap per transaction. If X Layer adopts it, every accepted circuit whose check needs 16.8M to 30M gas
-can be lied about with impunity, and the contract can't be changed.
+can be lied about with impunity, and the contract can't be changed. Until N-1 is fixed, real checks run up to about 1.2 times the bound, so the margin matters twice over.
 
 Fix: deploy with `maxLeafGas` = 16,000,000 (pass it as the 7th constructor argument in `deploy.js`, and add
 it to `deployProblems` for chain 196). The largest measured check in the demos is under 2M, so nothing
 real is lost.
 
-## N-5 (Low, deploy): the default minimum bond is too small for mainnet
+## N-6 (Low, deploy): the default minimum bond is too small for mainnet
 
 `deploy.js` defaults to `--bond 0.001` and `deployProblems` checks only the window and the runner. With
 bond b:
@@ -185,15 +217,15 @@ size in CI.
 
 `commitClaim` reverts if the commitment exists. Anyone can copy an operator's `commitClaim` from the
 mempool. The copy lands in the same block and stores the same block number, so nothing is lost, but the
-operator's transaction reverts. Once N-2 is fixed, the operator must treat "commit" as success when
+operator's transaction reverts. Once N-3 is fixed, the operator must treat "commit" as success when
 `claimCommits(c)` is non-zero. Or make `commitClaim` a no-op when the commitment exists.
 
 ## Mainnet checklist
 
-1. Decide N-4 and N-5 before deploying: both are constructor arguments and immutable.
-2. `--runner` must be a dedicated key holding only bonds (N-1, I-4), or deploy with `--no-runner`.
+1. Fix N-1 and re-run the calibration tests with its shape. Decide N-5 and N-6 before deploying: both are constructor arguments and immutable.
+2. `--runner` must be a dedicated key holding only bonds (N-2, I-4), or deploy with `--no-runner`.
 3. Treasury: an EOA, or a contract that can call `withdraw`.
 4. After the deploy, `deployments/196.json` is rewritten with `bondBps`, so the MCP server and site switch
    to v2. `web/board.js` still hard-codes the v1 address as its default (read-only, but users will see the
    old contract).
-5. Ship N-2 in the operator before advertising the R-10 protection.
+5. Ship N-3 in the operator before advertising the R-10 protection.

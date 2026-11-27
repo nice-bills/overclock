@@ -1,6 +1,6 @@
 // Pre-mainnet security re-review (27 Nov 2026). Each finding's proof of concept states what should
 // hold, so it FAILS while the finding is open (the style of test/review-opus.test.js before its fixes).
-// Tests marked "verify:" are checks of earlier fixes that pass. See docs/review-2.md.
+// See docs/review-2.md.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -71,9 +71,54 @@ async function bisect(gameId, claimant, challenger, C, chooser) {
   return index;
 }
 
-// ------------------------------------------------------------------ N-1 (Low, privileged)
+// ------------------------------------------------------------------ N-1 (Medium)
 
-test('N-1: the forced-error runner cannot copy a committed operator\'s claim and keep it (R-10 takeover is refused for forced claims)', async () => {
+test('N-1: every circuit postJob accepts can be proven wrong within its leafGasBound and within 30M gas (R-1, state leaves)', async () => {
+  // A state leaf's check runs two walks over the circuit that owns its LATCH: _latchD, which reads a REF
+  // target's memoized sizes on every REF record (_nState + flatSize: three mapping reads, no last-target
+  // cache, about 2,300 gas a record), then _sigPosNl for the LATCH's input (about 600 more). The bound
+  // charges a 31-byte REF record 2,430. One circuit of 11,000 REFs to a one-NAND sub-circuit, then a LATCH
+  // of the last REF's output, has a bound under 30M and a state-leaf check over it.
+  const addr = (await cpu.getAddress()).toLowerCase();
+  const byId = new Map();
+  const resolve = (a, i) => byId.get(Number(i)) ?? null;
+  const refTo = (id) => '02' + addr.slice(2) + BigInt(id).toString(16).padStart(16, '0') + '00' + '01';
+  const put = async (nl, nState, gates) => {
+    const id = Number(await cpu.nextId());
+    byId.set(id, load(hexToBytes(nl), 0, 1, resolve));
+    await send(cpu.store(nl, 0, 1, nState, gates, { gasLimit: 390_000_000 }));
+    return id;
+  };
+  const sub = await put('0x00' + u24(0) + u24(1), 0, 1); // one NAND of the two constants
+  const R = 11000;
+  const id = await put('0x' + refTo(sub).repeat(R) + '01' + u24(2 + R - 1), 1, R + 1); // R REFs, then a LATCH of the last one
+  const top = byId.get(id);
+  const bound = await oc.leafGasBound.staticCall(addr, id);
+  const jobId = events(await send(oc.connect(poster).postJob(addr, id, '0x', '0x00', 1, false, { value: parseEther('1'), gasLimit: 390_000_000 })), 'JobPosted')[0].jobId;
+  console.log(`    N-1: postJob accepted, leafGasBound ${bound} (maxLeafGas ${await oc.maxLeafGas()})`);
+  const honest = traceJob(top, { state: [0], beats: 1 });
+  const q = honest.leaves.length - 1; // the state leaf
+  const lied = traceJob(top, { state: [0], beats: 1, fault: q });
+  const H = new Tree(honest.leaves), C = new Tree(lied.leaves);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(copier).claim(jobId, C.root, bytesToHex(pack(lied.outputs)), bytesToHex(pack(lied.newState)), { value: B }));
+  const gameId = events(await send(oc.connect(watcher).challenge(jobId, { value: B })), 'Challenged')[0].gameId;
+  const b = new Bisector(H);
+  assert.equal(await bisect(gameId, copier, watcher, C, b), q);
+  const deps = depsOf(top, q).map((pos) => ({ pos, bit: honest.leaves[pos], siblings: b.siblings(pos, q) }));
+  const snap = await provider.send('evm_snapshot', []);
+  const real = (await send(oc.connect(watcher).resolveLeaf(gameId, deps, { gasLimit: 100_000_000 }))).gasUsed;
+  await provider.send('evm_revert', [snap]);
+  let proven = false;
+  try { proven = (await send(oc.connect(watcher).resolveLeaf(gameId, deps, { gasLimit: 30_000_000 }))).status === 1; } catch {}
+  console.log(`    N-1: resolveLeaf really costs ${real} gas (${Number(real * 100n / bound)}% of its bound); proven within 30M: ${proven}`);
+  assert.ok(real <= bound, `the check costs ${real} gas, over its bound ${bound}`);
+  assert.ok(proven, 'a wrong claim on an accepted circuit could not be proven within 30M gas');
+});
+
+// ------------------------------------------------------------------ N-2 (Low, privileged)
+
+test('N-2: the forced-error runner cannot copy a committed operator\'s claim and keep it (R-10 takeover is refused for forced claims)', async () => {
   const fee = parseEther('5');
   const jobId = await post(INPUTS, fee);
   const t = traceBeat(pop, [], INPUTS), root = new Tree(t.leaves).root, out = bytesToHex(pack(t.outputs));
@@ -93,14 +138,14 @@ test('N-1: the forced-error runner cannot copy a committed operator\'s claim and
   const b0 = await bal(runner.address);
   const rc = await send(oc.connect(runner).finalize(jobId));
   const gained = (await bal(runner.address)) + cost(rc) - b0 - B;
-  console.log(`    N-1: operator takeover ${tookOver ? 'worked' : 'was refused'}; runner finalized after one window and kept ${gained} wei of fee`);
+  console.log(`    N-2: operator takeover ${tookOver ? 'worked' : 'was refused'}; runner finalized after one window and kept ${gained} wei of fee`);
   assert.ok(tookOver, 'the committed operator could not take over the runner\'s copy of its claim');
   assert.equal(gained, 0n, 'the runner was paid the fee for a claim it copied');
 });
 
-// ------------------------------------------------------------------ N-2 (Low)
+// ------------------------------------------------------------------ N-3 (Low)
 
-test('N-2: the shipped operator commits to its claim a block ahead, so a copied claim can be taken over (R-10)', async () => {
+test('N-3: the shipped operator commits to its claim a block ahead, so a copied claim can be taken over (R-10)', async () => {
   const jobId = await post(INPUTS, parseEther('1'));
   const op = new Operator({ oc, signer: operator, name: 'operator' });
   op.only = new Set([Number(jobId)]);
@@ -109,17 +154,21 @@ test('N-2: the shipped operator commits to its claim a block ahead, so a copied 
   assert.equal(j.claimant, operator.address, 'the operator claimed');
   const commitment = await oc.claimCommitment(jobId, operator.address, j.traceRoot, j.outputs, j.newState);
   const at = await oc.claimCommits(commitment);
-  console.log(`    N-2: claim in block ${j.claimBlock}, commitment block ${at} (0 = none)`);
+  console.log(`    N-3: claim in block ${j.claimBlock}, commitment block ${at} (0 = none)`);
   assert.ok(at !== 0n && at < j.claimBlock, 'the operator claimed without a commitment, so anyone who copies its claim transaction keeps the fee');
 });
 
-// ------------------------------------------------------------------ N-3 (Low)
+// ------------------------------------------------------------------ N-4 (Low)
 
-test('N-3: the fee of a Machine.advance job nobody claims can be recovered after CANCEL_WINDOWS (R-7)', async () => {
+test('N-4: the fee of a Machine.advance job nobody claims can be recovered after CANCEL_WINDOWS (R-7)', async () => {
   // a finalized job to start the machine from
-  const start = await post(INPUTS);
-  const t = traceBeat(pop, [], INPUTS);
-  await send(oc.connect(operator).claim(start, new Tree(t.leaves).root, bytesToHex(pack(t.outputs)), '0x', { value: await oc.bondFor(start) }));
+  // Machine.advance posts no inputs, so the machine is a 0-input circuit: one LATCH that holds its value
+  const nl = '0x01' + u24(2), c = load(hexToBytes(nl), 0, 1);
+  const cid = Number(await cpu.nextId());
+  await send(cpu.store(nl, 0, 1, 1, 1));
+  const start = events(await send(oc.connect(poster).postJob(cpu.target, cid, '0x', '0x01', 1, false)), 'JobPosted')[0].jobId;
+  const t = traceBeat(c, [1], []);
+  await send(oc.connect(operator).claim(start, new Tree(t.leaves).root, bytesToHex(pack(t.outputs)), bytesToHex(pack(t.newState)), { value: await oc.bondFor(start) }));
   await warp(WINDOW + 1);
   await send(oc.finalize(start));
   const machine = await deploy(art('Machine'), poster, oc.target, start, 1);
@@ -136,42 +185,6 @@ test('N-3: the fee of a Machine.advance job nobody claims can be recovered after
     try { if ((await send(oc.connect(s).cancel(jobId, { gasLimit: 500_000 }))).status === 1) recovered = true; } catch {}
   }
   const hasCancel = machine.interface.fragments.some((f) => f.type === 'function' && f.name === 'cancel');
-  console.log(`    N-3: Machine has cancel(): ${hasCancel}; fee recovered by anyone: ${recovered}; the contract still holds the ${fee} wei fee`);
+  console.log(`    N-4: Machine has cancel(): ${hasCancel}; fee recovered by anyone: ${recovered}; the contract still holds the ${fee} wei fee`);
   assert.ok(recovered, 'the fee of an unclaimed Machine.advance job is locked in Overclock forever');
-});
-
-// ------------------------------------------------------------------ verify R-1 on a shape the calibration tests do not cover
-
-test('verify R-1: the bound covers the state-leaf check (_latchD) behind thousands of REFs to one sub-circuit', async () => {
-  // _latchD re-reads a REF target's memoized sizes on every REF record (no last-target cache, unlike
-  // _bitAt and _sigPosNl), so one REF target, repeated, is its cheapest-to-bound, costliest-to-run shape.
-  const addr = (await cpu.getAddress()).toLowerCase();
-  const byId = new Map();
-  const resolve = (a, i) => byId.get(Number(i)) ?? null;
-  const subNl = '0x00' + u24(0) + u24(1); // one NAND of the two constants
-  const subId = Number(await cpu.nextId());
-  byId.set(subId, load(hexToBytes(subNl), 0, 1, resolve));
-  await send(cpu.store(subNl, 0, 1, 0, 1));
-  const R = 3000;
-  const ref = '02' + addr.slice(2) + BigInt(subId).toString(16).padStart(16, '0') + '00' + '01';
-  const topNl = '0x' + ref.repeat(R) + '01' + u24(2 + R - 1); // a LATCH of the last REF's output
-  const top = load(hexToBytes(topNl), 0, 1, resolve);
-  const topId = Number(await cpu.nextId());
-  await send(cpu.store(topNl, 0, 1, 1, R + 1, { gasLimit: 390_000_000 }));
-  const bound = await oc.leafGasBound.staticCall(addr, topId);
-  const jobId = events(await send(oc.connect(poster).postJob(addr, topId, '0x', '0x00', 1, false, { gasLimit: 100_000_000 })), 'JobPosted')[0].jobId;
-  const honest = traceJob(top, { state: [0], beats: 1 });
-  const q = honest.leaves.length - 1; // the state leaf
-  const lied = traceJob(top, { state: [0], beats: 1, fault: q });
-  const H = new Tree(honest.leaves), C = new Tree(lied.leaves);
-  const B = await oc.bondFor(jobId);
-  await send(oc.connect(copier).claim(jobId, C.root, bytesToHex(pack(lied.outputs)), bytesToHex(pack(lied.newState)), { value: B }));
-  const gameId = events(await send(oc.connect(watcher).challenge(jobId, { value: B })), 'Challenged')[0].gameId;
-  const b = new Bisector(H);
-  assert.equal(await bisect(gameId, copier, watcher, C, b), q);
-  const deps = depsOf(top, q).map((pos) => ({ pos, bit: honest.leaves[pos], siblings: b.siblings(pos, q) }));
-  const rc = await send(oc.connect(watcher).resolveLeaf(gameId, deps, { gasLimit: 30_000_000 }));
-  console.log(`    verify R-1: ${R} REFs then a LATCH, state leaf: resolveLeaf ${rc.gasUsed} gas, bound ${bound} (${Number(rc.gasUsed * 100n / bound)}%)`);
-  assert.equal((await oc.jobs(jobId)).claimant, ZERO, 'the lie was proven');
-  assert.ok(rc.gasUsed < bound, `${rc.gasUsed} over the bound ${bound}`);
 });
