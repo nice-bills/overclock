@@ -254,12 +254,14 @@ contract Overclock {
         require(msg.value == bondFor(jobId), "bond");
         if (j.claimant != address(0)) {
             // R-10: a copy of this caller's committed claim got in first. The copy is the same claim,
-            // so its games, window and bond carry over; the copier gets its bond back.
+            // so its games, window and bond carry over; the copier gets its bond back. A forced claim
+            // is taken over too, and stops being forced, so the runner can't keep a copied fee (N-2).
             uint256 at = claimCommits[claimCommitment(jobId, msg.sender, traceRoot, outputs, newState)];
-            require(at != 0 && at < j.claimBlock && forcedAt[jobId] != claimCount[jobId], "claimed");
+            require(at != 0 && at < j.claimBlock, "claimed");
             require(traceRoot == j.traceRoot && keccak256(outputs) == keccak256(j.outputs) && keccak256(newState) == keccak256(j.newState), "claimed");
             address copier = j.claimant;
             j.claimant = msg.sender;
+            (forcedCommit[jobId], forcedAt[jobId]) = (bytes32(0), 0);
             emit TakenOver(jobId, copier, msg.sender);
             _send(copier, msg.value); // the same bond: bondFor only changes once a claim is overturned
             return;

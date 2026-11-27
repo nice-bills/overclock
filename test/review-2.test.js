@@ -193,7 +193,7 @@ test('N-1: adversarial shapes stay well under the gas bound (REF runs, target mi
 
 // ------------------------------------------------------------------ N-2 (Low, privileged)
 
-test('N-2: the forced-error runner cannot copy a committed operator\'s claim and keep it (R-10 takeover is refused for forced claims)', async () => {
+test('N-2: the forced-error runner cannot copy a committed operator\'s claim and keep it: R-10 takes over forced claims too', async () => {
   const fee = parseEther('5');
   const jobId = await post(INPUTS, fee);
   const t = traceBeat(pop, [], INPUTS), root = new Tree(t.leaves).root, out = bytesToHex(pack(t.outputs));
@@ -202,20 +202,24 @@ test('N-2: the forced-error runner cannot copy a committed operator\'s claim and
   await send(oc.connect(operator).commitClaim(await oc.claimCommitment(jobId, operator.address, root, out, '0x')));
   // the runner sees the operator's claim transaction and gets two transactions in first: a forced
   // commitment (any salt; it never has to reveal) and a copy of the claim
-  await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, SALT)));
-  await send(oc.connect(runner).claim(jobId, root, out, '0x', { value: B }));
-  // the operator's claim lands: it should take over the copy, as it does for any other copier
+  const r0 = await bal(runner.address);
+  let gas = cost(await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, SALT))));
+  gas += cost(await send(oc.connect(runner).claim(jobId, root, out, '0x', { value: B })));
+  // the operator's claim lands: it takes over the copy, as it does for any other copier, and the claim
+  // stops being a forced one
   let tookOver = false;
   try { tookOver = (await send(oc.connect(operator).claim(jobId, root, out, '0x', { value: B, gasLimit: 1_000_000 }))).status === 1; } catch {}
-  // the copy is a correct claim, so no watcher can win against it; the runner finalizes it after ONE window
-  // (finalize waits a second window only for others) and is paid the fee
+  assert.equal(await oc.forcedAt(jobId), 0n);
+  // the runner can't reveal, and the claim finalizes after one window, for the operator
+  await assert.rejects(oc.connect(runner).revealForced.staticCall(jobId, SALT));
   await warp(WINDOW + 1);
-  const b0 = await bal(runner.address);
-  const rc = await send(oc.connect(runner).finalize(jobId));
-  const gained = (await bal(runner.address)) + cost(rc) - b0 - B;
-  console.log(`    N-2: operator takeover ${tookOver ? 'worked' : 'was refused'}; runner finalized after one window and kept ${gained} wei of fee`);
+  const o0 = await bal(operator.address);
+  gas += cost(await send(oc.connect(runner).finalize(jobId)));
+  const gained = (await bal(runner.address)) + gas - r0;
+  console.log(`    N-2: operator takeover ${tookOver ? 'worked' : 'was refused'}; the runner gained ${gained} wei; the operator was paid ${(await bal(operator.address)) - o0} wei`);
   assert.ok(tookOver, 'the committed operator could not take over the runner\'s copy of its claim');
-  assert.equal(gained, 0n, 'the runner was paid the fee for a claim it copied');
+  assert.equal(gained, 0n, 'the runner was paid for a claim it copied');
+  assert.equal((await bal(operator.address)) - o0, B + fee, 'the operator was paid its bond and the fee');
 });
 
 // ------------------------------------------------------------------ N-3 (Low)
