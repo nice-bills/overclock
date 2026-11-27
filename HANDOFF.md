@@ -56,11 +56,12 @@ Headline results, all on mainnet with a cheat caught on-chain in each run:
 | Our processor | `0xb00f10bb4b2f32c561bf90e205e543d0a2395971`: #4 Life cell, #5 8×8 board, #6 4-bit CPU |
 | AlephTape's processor | `0xb00e17789f905234f1890c22e6c01015c10d2f54`: #11 digit net |
 
-**X Layer testnet (chain 1952)**: playground from `deploy-stack.js`, see [deployments/1952.json](deployments/1952.json).
-Overclock `0x3e53BC7a00c2A9f0f92040e126b4415bAF702E18`, TapeOutLocal factory
-`0x79CD28853Ef2a0782c5a9e7170f5868eD597F55a`, processor `0x3a728a107daf1c7ec65f40426dd9b88e411722fa`
-(life #2, cpu #3). It was deployed on 19 Oct, so it has the two critical payout fixes but not the
-later parallel-challenge and on-time-move fixes.
+**X Layer testnet (chain 1952)**: v2 playground from `deploy-stack.js`, see [deployments/1952.json](deployments/1952.json)
+and the recorded runs in [docs/testnet-run.md](docs/testnet-run.md).
+Overclock v2 `0xc17cdBae182E768e580b3A6DF243A75D601ad521` (bond 0.001 OKB + 100% of the fee, window 120 s, 2% fee), TapeOutLocal factory
+`0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`, processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`
+(life #2, cpu #3). It uses the **TapeOutLocal stand-in, not the real TapeOut**, and **no forced-error runner**
+(`runner` is zero), so forced errors have only run on a local chain. The older 19 Oct playground predates v2 and is superseded.
 
 **Render (all auto-deploy on every push to `main`)**
 
@@ -68,7 +69,7 @@ later parallel-challenge and on-time-move fixes.
 |---|---|---|
 | overclock-board (static) | https://overclock-board.onrender.com | Serves `web/overclock.html`. Live copy matched the repo byte for byte on 14 Nov |
 | overclock-mcp-mainnet | https://overclock-mcp-mainnet.onrender.com/mcp | 17 tools |
-| overclock-mcp-testnet | https://overclock-mcp-testnet.onrender.com/mcp | Same, plus a built-in operator that settles jobs in about 2.5 min |
+| overclock-mcp-testnet | https://overclock-mcp-testnet.onrender.com/mcp | Same, plus a built-in operator that settles jobs in about 2.5 min (120 s window) |
 | overclock-mcp | (old) | Stale first server, only returns 308 redirects, paid plan. Safe to delete from its [dashboard page](https://dashboard.render.com/web/srv-dbb36ojbc2fs73dc42b0) |
 
 ## Run, test and deploy locally
@@ -118,11 +119,15 @@ The Render services hold their own copies of these; the testnet operator key liv
 
 ## Current status
 
-Done: contracts, audit fixes with proof-of-concept tests, mainnet Life demo, CPU and digit-net
+Done: contracts, v2 on X Layer testnet with two recorded runs, audit fixes with proof-of-concept tests, mainnet Life demo, CPU and digit-net
 headline runs, live job board and replay, "your circuit" page with a census of every mainnet circuit,
 run-a-job page with OKX Wallet (testnet), MCP server and
 Claude Code plugin with wallet approval, hosted connectors, submission write-up in English and
 Chinese, film script and launch thread, landing redesign.
+
+Known gaps (details in [docs/review-opus.md](docs/review-opus.md)): `postJob` is designed to refuse circuits whose check costs too much
+gas, but the bound misses memory cost (R-1). Forced errors are in the contract but no runner is deployed anywhere, so "watchers earn
+even when nobody cheats" is a design, not a running feature.
 
 Fixed in this handoff pass: `npm ci` failed on Linux because of an extraneous `fsevents` entry in
 the lockfile (bundled under ganache); the lockfile is cleaned and `npm ci` now installs. README test
@@ -134,16 +139,18 @@ In rough priority order. Steps 1, 2 and 4 spend real OKB from Will's wallet.
 [PLAN.md](PLAN.md) (16 Nov) supersedes this list.
 
 1. **Redeploy the fixed Overclock on mainnet** (needs Will's funded key). `node scripts/deploy.js --bond <bigger> --window <longer>`
-   (audit L-2). Then point at the new address: `deployments/196.json` (keep the old address noted as retired),
+   (audit L-2). The window is not decided yet: testnet uses 120 s, `deploy.js` defaults to 600 s, and the audit says hours;
+   the 3,600 s example above is only an example. Decide it before running the command. Deploying with the defaults gives demo
+   parameters and no forced-error runner (review R-12). Read [docs/review-opus.md](docs/review-opus.md) first: its High and Medium
+   findings (R-1 to R-5) are open. Then point at the new address: `deployments/196.json` (keep the old address noted as retired),
    `src/tapeout.js:13`, `web/board.js:9`, `skills/overclock/SKILL.md`, README and both submission docs; mark
    `0xe29F…E710` retired; `node scripts/build-web.js`; push. The board and replay keep showing the old run
    from `docs/mainnet-run.md`, so decide whether the board lists both contracts.
 2. **Re-run at least one mainnet job on the new contract** so the README's live claims point at the fixed
    build, and switch `#run` (web/run.js) from testnet to mainnet.
-3. **Redeploy the testnet playground** (`deploy-stack.js`) so it runs the same contract as mainnet. It rewrites
-   `deployments/1952.json`, the one place the testnet v2 address lives (`src/config.js` reads it; `OVERCLOCK` in the
-   environment overrides; the server logs a warning while the file is still v1, i.e. has no `bondBps`). Then update
-   the testnet Render service's env if the operator wallet changes. Needs the testnet operator key or a new funded testnet key.
+3. **Testnet playground: v2 is deployed** (`deploy-stack.js`, [docs/testnet-run.md](docs/testnet-run.md)); `deployments/1952.json` holds it
+   (`src/config.js` reads it; `OVERCLOCK` in the environment overrides). Still to check: the testnet Render service's env points at
+   the same operator wallet. Redeploy only if the mainnet contract changes (for example after the R-1 fix).
 4. **Publish the site to DeWEB** with `scripts/publish-deweb.js --open` (0.08 OKB container fee plus gas).
    Then add the `tape://` link to the README and submission.
 5. **Record the demo film** from `docs/film-script.md` (2:50; read its "Before recording" table first), upload it,

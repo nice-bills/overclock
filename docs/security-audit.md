@@ -190,7 +190,9 @@ side that was due loses on `timeout` however late anyone calls it. PoC: *a move 
 refused, and the side that was due loses on timeout*. Watchers should still move well before the
 deadline.
 
-## I-1. One-step check gas is unbounded (Info, fixed 17 Nov)
+## I-1. One-step check gas is unbounded (Info, fixed 17 Nov; incomplete, see R-1)
+
+> **Update 22 Nov.** The bound does not count memory cost, so a wide-REF circuit passes it with a check about 39 times the bound. See R-1 in [review-opus.md](review-opus.md). The calibration below is still right for the circuits it measures.
 
 `resolveLeaf` re-reads the netlist of every circuit on the path to the disputed leaf, and walks it.
 Its cost grows with netlist size and REF nesting depth. If some leaf of a crafted circuit cost more
@@ -207,7 +209,7 @@ calibrated with margin against measured checks and the tests fail if a real chec
 
 | Circuit | Measured `resolveLeaf` | `leafGasBound` |
 |---|---|---|
-| Life 16x16 board (demo) | 910,976 | 1,721,630 |
+| Life 16x16 board (demo) | 911,340 | 1,721,630 |
 | 4-bit CPU (`npm run cpu`) | 921,886 | 2,778,820 |
 | Crafted chain, 40 nested REFs | 1,099,895 | 2,038,910 |
 
@@ -276,8 +278,8 @@ every-leaf sweeps on the REF and multi-beat circuits.
 A4 adds Truebit's forced errors. The `forcedRunner` (a constructor argument, one address) can
 `commitForced(jobId, keccak256(jobId, salt))` before it claims a job and then claim a wrong result
 on purpose. If another party proves it wrong, the runner gets its bond back in full and the catcher
-is paid a jackpot of min(bond, `slashed`) from the treasury pool, so watchers earn even when no one
-cheats. If nobody catches it, the runner reveals the salt after the first window
+is paid a jackpot of min(bond, `slashed`) from the treasury pool, so watchers would earn even when no one
+cheats. That is the design: no deployment has a runner yet (testnet `runner` is zero). If nobody catches it, the runner reveals the salt after the first window
 (`revealForced`), the claim is voided and its bond refunded; a stranger cannot finalize a committed
 claim until a second window has passed. The runner may commit to honest claims as well, so a
 commitment is not a tell, and it is the runner's own decision whether to reveal.
