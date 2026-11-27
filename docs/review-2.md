@@ -3,7 +3,7 @@
 **Verdict: not ready yet. Fix N-1 first (a small, local change to `_latchD` or to one constant, plus a
 calibration test), and choose the N-5 and N-6 deploy parameters. Then it is ready for a small mainnet
 deploy.** N-1 breaks the R-1 guarantee. A circuit `postJob` accepts can need more gas for a one-step
-check than its bound and more than 30M gas: the PoC needs REAL_GAS gas against a bound of BOUND_GAS.
+check than its bound and more than 30M gas: the PoC's check costs 32,906,248 gas against a bound of 29,053,350.
 On X Layer today the block gas limit is 210M and there is no per-transaction cap, so a watcher can
 still prove such a lie by sending more gas. No funds are at risk on X Layer as of today, but the
 contract is immutable and its central safety claim is false. Nothing else found lets anyone take
@@ -17,7 +17,7 @@ states what should hold, so it **fails while the finding is open**.
 
 | ID | Severity | Finding | PoC |
 |---|---|---|---|
-| N-1 | **Medium** | The R-1 gas bound under-counts the state-leaf path (`_latchD`): an accepted circuit's check costs REAL_GAS gas, PCT % of its bound BOUND_GAS, and over 30M | `N-1: every circuit postJob accepts can be proven wrong…` |
+| N-1 | **Medium** | The R-1 gas bound under-counts the state-leaf path (`_latchD`): an accepted circuit's check costs 32.9M gas, 113 % of its 29.05M bound, so it cannot be proven inside 30M | `N-1: every circuit postJob accepts can be proven wrong…` |
 | N-2 | Low (privileged) | The forced-error runner can copy a committed operator's claim and keep the fee: the R-10 takeover is refused for forced claims | `N-2: the forced-error runner cannot copy…` |
 | N-3 | Low | The shipped operator never calls `commitClaim`, so the R-10 fix protects nobody in practice | `N-3: the shipped operator commits to its claim…` |
 | N-4 | Low | `Machine.advance` jobs that nobody claims lock the user's fee forever: only the poster (the Machine contract) can `cancel`, and Machine can't | `N-4: the fee of a Machine.advance job…` |
@@ -39,14 +39,16 @@ states what should hold, so it **fails while the finding is open**.
 - Children: the bound takes the most expensive child's gas and, separately, its memory. `_memGas` is
   convex, so taking the two maxima separately is an over-estimate.
 - Walks: at most three per level (`_bitAt` and two `_sigPosNl` for a NAND; `_latchD` and one `_sigPosNl`
-  for a state leaf). The 1,500 gas per record plus 30 per byte covers a NAND record's three walks (about
-  300 gas) many times over. Changing REF targets costs at most three cold reads per distinct target, and
+  for a state leaf). For `_bitAt`'s three walks, the 1,500 gas per record plus 30 per byte stays inside the bound: the
+  wide-REF and depth-40 calibration tests measure it, and a nested `_latchD`-only shape measured 89 %. Changing REF targets costs at most three cold reads per distinct target, and
   each change is charged 7,000.
 - `_latchD` has no last-target cache: it reads `_flat` twice and `_nStateOf` once on every REF record.
-  That is the one path the calibration tests never ran, and the bound does not cover it: see **N-1**.
+  Together with the `_sigPosNl` walk at the same level, that costs about 2,900 gas a REF record against
+  2,430 charged. No calibration test ran this path, and the bound does not cover it: see **N-1**.
 - Proofs: `_ctx` allocates 96 bytes per proof step (`abi.encodePacked`). With 2 dependencies at depth 96,
-  that is 18 KB, beyond `LEAF_BASE_MEM` (8 KB). At the largest memory a 30M bound allows, the extra
-  quadratic cost is under 100K gas, which `LEAF_FIXED_GAS` (300K) covers.
+  that is 18 KB, beyond `LEAF_BASE_MEM` (8 KB). At the largest memory a 30M bound allows (about 122K
+  words), the extra 320 words add at most about 155K gas of quadratic cost, which `LEAF_FIXED_GAS` (300K)
+  covers.
 - Real netlists are SSTORE2 code (EXTCODECOPY), as `MockProcessor` and `TapeOutLocal` model, so the per-byte
   read cost is 3 gas a word plus 2,600 gas per 24 KB chunk.
 - X Layer's block gas limit is 210M today (read from `rpc.xlayer.tech`, block 77,018,366), so a 30M check
@@ -104,35 +106,44 @@ who computes the result honestly and commits first has priority, which is fair. 
 
 No bypass found.
 
-## N-1 (Medium): the gas bound misses the cost of `_latchD`, so R-1 is open again for state leaves
+## N-1 (Medium): the gas bound misses the state-leaf path, so R-1 is open again
 
 `_expected` checks a state leaf with `_latchD`, which walks the netlist down to the LATCH that owns the
-state bit. Unlike `_bitAt` and `_sigPosNl`, it keeps no last-REF-target cache. On **every** REF record it
-calls `_nState(sub, sid)`, which runs `flatSize` (two keccaks and an SLOAD) and then reads `_nStateOf`
-(two keccaks and an SLOAD), and then calls `flatSize` again. That costs about 2,900 gas a REF record. The
-bound charges `LEAF_RECORD_GAS + 31 · LEAF_BYTE_GAS` = 2,430 gas, plus 7,000 only when the target
-changes. A circuit that REFs one sub-circuit thousands of times, with its state bit behind those
-REFs, gets a check about 11 to 20 % over its bound. Nesting the shape adds up across levels, so the
-total goes past 30M while the bound stays under it.
+state bit, and then with `_sigPosNl`, which finds that LATCH's input signal. Both walks cover the circuit
+that holds the LATCH. Unlike `_bitAt` and `_sigPosNl`, `_latchD` keeps no last-REF-target cache. On
+**every** REF record it calls `_nState(sub, sid)` (`flatSize`: two keccaks and an SLOAD; then `_nStateOf`:
+two more keccaks and an SLOAD), and then `flatSize` again. Measured costs per REF record:
 
-- Measured, one level (3,000 REFs, then a LATCH of the last one, disputed on its state leaf): 8,759,923 gas
-  against a bound of 7,856,582 (111 %).
-- PoC `N-1`: four nested levels of 2,850 REFs to a one-NAND sub-circuit, with a LATCH at the bottom.
-  `postJob` accepts it with `leafGasBound` = BOUND_GAS (`maxLeafGas` 30M). A liar flips the state leaf.
-  The honest watcher bisects to it. `resolveLeaf` really costs **REAL_GAS** gas (PCT % of the bound), and
-  fails inside 30M.
-- The attack is cheap in TapeOut: REFs are free and the sub-circuit is one NAND. Each level's netlist is
-  about 88 KB.
-- Today on X Layer (210M blocks, no per-transaction cap; `eth_estimateGas` of 21M accepted, and reth's
-  RPC estimate cap is 50M), the watcher's `estimateGas` gives it enough gas and the lie is still caught.
-  It becomes a wrong result that finalizes on a chain with a 30M block or transaction cap (see N-5), or
-  for a watcher that caps its gas at the bound.
+- `_latchD`: about 2,300 gas.
+- `_sigPosNl`: about 600 gas more.
+- Total: about 2,900 gas.
 
-Fix: give `_latchD` the same last-target cache as `_bitAt` (keep `lastSub`, `lastId`, `fs` and `subState`
-across REF records). That makes its cost per REF record about the same as `_bitAt`'s walk, which the calibration tests show is well inside the bound. Then add this shape
-(state leaf behind many same-target REFs, nested) to the calibration tests in `test/audit.test.js`. If
-the code must not change, raising `LEAF_RECORD_GAS` to about 3,500 also covers it, at the cost of refusing
-bigger circuits.
+The bound charges `LEAF_RECORD_GAS + 31 · LEAF_BYTE_GAS` = 2,430 gas per record, plus 7,000 only when the
+target changes. So a circuit made of thousands of REFs to one sub-circuit, followed by a LATCH whose input
+is a late signal, has a state-leaf check that is 11 to 13 % over its bound. (Levels above the LATCH's
+circuit run only `_latchD`, at about 95 % of their share, so nesting the shape doesn't help the
+attacker: four nested levels of 2,850 REFs measured 26.4M against a 29.6M bound.)
+
+- One level, 3,000 REFs then a LATCH: 8,759,923 gas against a bound of 7,856,582 (111 %).
+- PoC `N-1`: one circuit of 11,000 REFs to a one-NAND sub-circuit (a 341 KB netlist), then a LATCH of the
+  last REF's output. `postJob` accepts it with `leafGasBound` = **29,053,350** (`maxLeafGas` 30M). A liar
+  flips the state leaf. The honest watcher bisects to it. `resolveLeaf` really costs **32,906,248** gas
+  (113 % of the bound), and the same call with a 30M gas limit fails.
+- The attack is cheap in TapeOut: REFs are free and the sub-circuit is one NAND. Taping out a 341 KB
+  netlist is a big transaction (about 70M gas of SSTORE2 code deposit), but it fits X Layer's 210M blocks.
+- Impact today on X Layer: the block limit is 210M and there is no per-transaction cap (a 21M
+  `eth_estimateGas` was accepted; larger values were not tried). The watcher's agent sends `resolveLeaf`
+  with ethers' default `estimateGas`, so it should get the 33M it needs, and the lie is still caught.
+  The lie stands, and a wrong result finalizes, on a chain or RPC that caps a transaction at 30M or below
+  (see N-5), or for a watcher that caps its gas at the bound. The contract's stated guarantee ("a wrong
+  claim can always be proven wrong inside one block" of `maxLeafGas`) is false either way.
+
+Fix: give `_latchD` the same last-target cache as `_bitAt` (keep `lastSub`, `lastId`, the flat size and
+the state size across REF records). Then add this shape (a state leaf behind many REFs to one target, with
+a late LATCH input) to the calibration tests in `test/audit.test.js`, and assert the measured cost against
+the bound. If the code must not change, raising `LEAF_RECORD_GAS` to 2,100 (so a REF record costs
+2,100 + 930 = 3,030 against a measured 2,900) covers this shape, at the cost of refusing somewhat bigger
+circuits. Re-measure after either change.
 
 ## N-2 (Low, privileged): the runner can copy a committed claim and keep the fee
 
@@ -187,7 +198,7 @@ guarantee is that any lie can be proven in one transaction within `maxLeafGas`. 
 (`reth … xlayer/v0.0.7`) has a 210M block limit and accepted an `eth_estimateGas` of 21.0M (read-only
 calls to `rpc.xlayer.tech` on 27 Nov 2026). Ethereum's Fusaka fork added EIP-7825, a 2^24 = 16,777,216
 gas cap per transaction. If X Layer adopts it, every accepted circuit whose check needs 16.8M to 30M gas
-can be lied about with impunity, and the contract can't be changed. Until N-1 is fixed, real checks run up to about 1.2 times the bound, so the margin matters twice over.
+can be lied about with impunity, and the contract can't be changed. Until N-1 is fixed, real checks run up to about 1.13 times the bound, so the margin matters twice over.
 
 Fix: deploy with `maxLeafGas` = 16,000,000 (pass it as the 7th constructor argument in `deploy.js`, and add
 it to `deployProblems` for chain 196). The largest measured check in the demos is under 2M, so nothing
