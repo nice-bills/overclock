@@ -1,6 +1,6 @@
-// Pre-mainnet adversarial review (22 Nov 2026), proof-of-concept tests.
-// Each test states what should hold and FAILS on the current contract: a failing test here is a
-// confirmed finding, not a regression. See the review report for severity and suggested fixes.
+// Pre-mainnet adversarial review (22 Nov 2026): each finding's proof of concept, turned into a
+// regression test once the finding was fixed. Each test states what should hold. See
+// docs/review-opus.md for severity and the fix.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -144,106 +144,308 @@ pragma solidity ^0.8.28;
 interface IOC {
   function claim(uint256, bytes32, bytes calldata, bytes calldata) external payable;
   function reveal16(uint256, bytes32[] calldata) external;
+  function withdraw(address) external;
+  function disputeOutput(uint256, uint256, Leaf[] calldata) external payable;
 }
+struct Leaf { uint256 pos; uint8 bit; bytes32[] siblings; }
 contract Hostage {
     bool public open;
     function setOpen(bool o) external { open = o; }
     function claim(IOC oc, uint256 jobId, bytes32 root, bytes calldata out) external payable { oc.claim{value: msg.value}(jobId, root, out, ""); }
     function reveal16(IOC oc, uint256 g, bytes32[] calldata nodes) external { oc.reveal16(g, nodes); }
+    function withdraw(IOC oc, address to) external { oc.withdraw(to); }
+    function dispute(IOC oc, uint256 jobId, uint256 k, Leaf[] calldata deps) external payable { oc.disputeOutput{value: msg.value}(jobId, k, deps); }
     receive() external payable { require(open, "not yet"); }
+}
+// burns all the gas it is given, or answers with a huge return-data bomb
+contract Bomb {
+    bool public bomb;
+    function setBomb(bool b) external { bomb = b; }
+    function claim(IOC oc, uint256 jobId, bytes32 root, bytes calldata out) external payable { oc.claim{value: msg.value}(jobId, root, out, ""); }
+    receive() external payable {
+        if (bomb) assembly { return(0, 100000) } // 100 KB, about what PAY_GAS can pay for
+        while (true) {}
+    }
 }`;
 
-test('R-2: a claimant that refuses payment cannot hold a job hostage (finalize must not depend on the claimant accepting ETH)', async () => {
+test('R-2: a claimant that refuses payment cannot hold a job hostage: finalize credits it to owed', async () => {
   const h = await deploy(compile('Hostage', HOSTAGE), attacker);
-  const jobId = await post(INPUTS, parseEther('1'));
+  const fee = parseEther('1');
+  const jobId = await post(INPUTS, fee);
   const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
   // an honest claim, so no watcher can ever win a game against it
-  await send(h.claim(oc.target, jobId, H.root, bytesToHex(pack(t.outputs)), { value: await oc.bondFor(jobId) }));
+  const B = await oc.bondFor(jobId);
+  await send(h.claim(oc.target, jobId, H.root, bytesToHex(pack(t.outputs)), { value: B }));
   await warp(WINDOW + 1);
-  // nobody else can claim, the window for challenges is over, and the poster has no refund path
-  await assert.rejects(send(oc.connect(operator).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: await oc.bondFor(jobId) })));
-  await assert.rejects(send(oc.connect(watcher).challenge(jobId, { value: await oc.bondFor(jobId) })));
-  let finalized = false;
-  try { finalized = (await send(oc.connect(poster).finalize(jobId, { gasLimit: 1_000_000 }))).status === 1; } catch {}
-  // (the hostage can release it whenever it likes: send(h.setOpen(true)) and finalize succeeds,
-  // so the stall costs it nothing but locked capital)
-  assert.ok(finalized, 'finalize reverts while the claimant refuses payment: the job and its fee are stuck for as long as it likes');
+  const rc = await send(oc.connect(poster).finalize(jobId, { gasLimit: 1_000_000 }));
+  assert.equal(rc.status, 1, 'finalize goes through although the claimant refuses payment');
+  assert.equal((await oc.jobs(jobId)).finalized, true);
+  assert.equal(await oc.owed(h.target), B + fee, 'the payout is held for the claimant');
+  assert.equal(events(rc, 'Owed')[0].amount, B + fee);
+  // the claimant collects it later, to any address it likes, and only once
+  const to = signers[6].address, b0 = await bal(to);
+  await send(h.withdraw(oc.target, to));
+  assert.equal((await bal(to)) - b0, B + fee);
+  assert.equal(await oc.owed(h.target), 0n);
+  await assert.rejects(send(h.withdraw(oc.target, to)));
+});
+
+test('R-2: a challenger that refuses payment cannot keep its won game from settling', async () => {
+  const h = await deploy(compile('Hostage', HOSTAGE), attacker);
+  const jobId = await post(INPUTS, parseEther('1'));
+  const { wrong, H, deps } = wrongOutput(INPUTS);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B }));
+  const rc = await send(h.dispute(oc.target, jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
+  assert.equal(rc.status, 1, 'the game settles although its winner refuses payment');
+  assert.equal((await oc.jobs(jobId)).claimant, ZERO);
+  assert.equal(await oc.owed(h.target), 2n * B - (B - B / 2n), 'the prize is held for the winner');
+});
+
+test('R-6: a treasury that rejects payment blocks neither finalize nor sweep', async () => {
+  const h = await deploy(compile('Hostage', HOSTAGE), attacker);
+  const oc2 = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, h.target, 500, BOND_BPS, 0, ZERO);
+  const fee = parseEther('1');
+  const jobId = events(await send(oc2.connect(poster).postJob(await cpu.getAddress(), popId, bytesToHex(pack(INPUTS)), '0x', 1, false, { value: fee })), 'JobPosted')[0].jobId;
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  await send(oc2.connect(operator).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: await oc2.bondFor(jobId) }));
+  await warp(WINDOW + 1);
+  assert.equal((await send(oc2.connect(operator).finalize(jobId))).status, 1);
+  const cut = fee * 500n / 10_000n;
+  assert.equal(await oc2.owed(h.target), cut, "the treasury's cut is held for it");
+  await send(oc2.sweep()); // an empty pool: no payout, no revert
+  await send(h.setOpen(true));
+  const to = signers[6].address, b0 = await bal(to);
+  await send(h.withdraw(oc2.target, to));
+  assert.equal((await bal(to)) - b0, cut);
+});
+
+test('R-9: a payout burns at most PAY_GAS and copies no return data', async () => {
+  const bomb = await deploy(compile('Bomb', HOSTAGE), attacker);
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const used = {};
+  for (const mode of [false, true]) {
+    await send(bomb.setBomb(mode));
+    const fee = parseEther('1');
+    const jobId = await post(INPUTS, fee);
+    const B = await oc.bondFor(jobId);
+    await send(bomb.claim(oc.target, jobId, H.root, bytesToHex(pack(t.outputs)), { value: B }));
+    await warp(WINDOW + 1);
+    const before = await oc.owed(bomb.target);
+    const rc = await send(oc.connect(operator).finalize(jobId, { gasLimit: 5_000_000 }));
+    assert.equal(rc.status, 1);
+    used[mode ? 'bomb' : 'burn'] = rc.gasUsed;
+    // the burner runs out of PAY_GAS and is credited; the bomb accepts, and its return data is never copied
+    assert.equal((await oc.owed(bomb.target)) - before, mode ? 0n : B + fee);
+    assert.ok(rc.gasUsed < 200_000n, `finalize used ${rc.gasUsed} gas`);
+  }
+  console.log(`    R-9: finalize to a gas burner ${used.burn} gas, to a return bomb ${used.bomb} gas`);
 });
 
 // ------------------------------------------------------------------ R-3 (Medium, known)
 
-test('R-3 (known): a liar who was proven wrong cannot claim the same job again and stall it round after round', async () => {
+test('R-3: each claim proven wrong doubles the job\'s bond, so stalling a job round after round costs a liar geometrically more', async () => {
   const jobId = await post(INPUTS, parseEther('2'));
   const { t, H, wrong, deps } = wrongOutput(INPUTS);
-  const B = await oc.bondFor(jobId);
+  const B0 = await oc.bondFor(jobId);
   const start = await bal(attacker.address);
-  let gas = 0n, rounds = 0;
+  let gas = 0n, paid = 0n;
   for (let i = 0; i < 4; i++) {
-    try {
-      gas += cost(await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B, gasLimit: 500_000 })));
-    } catch (e) { if (i === 0) throw e; break; }
-    rounds++;
+    const B = await oc.bondFor(jobId);
+    assert.equal(B, B0 << BigInt(i), `round ${i}: the bond is 2^${i} times the first`);
+    assert.equal(await oc.strikes(jobId), BigInt(i));
+    if (i > 0) await assert.rejects(oc.connect(attacker).claim.staticCall(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B / 2n }), 'the old bond is refused');
+    gas += cost(await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B, gasLimit: 500_000 })));
+    paid += B;
     await send(oc.connect(watcher).disputeOutput(jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
   }
   const lost = start - (await bal(attacker.address)) - gas;
-  console.log(`    R-3: the same liar claimed ${rounds} times; each round cost it ${lost / BigInt(rounds || 1)} wei (bond ${B})`);
-  assert.equal((await oc.jobs(jobId)).finalized, false);
-  assert.ok(rounds <= 1, `the liar re-claimed the job ${rounds} times after being proven wrong`);
+  console.log(`    R-3: four lies cost the liar ${lost} wei (${lost / B0}x the first bond)`);
+  assert.equal(lost, paid, 'the liar lost every bond it put up');
+  assert.equal(lost, B0 * 15n, 'bonds of 1, 2, 4 and 8 times the first');
+  // an honest operator then claims at the doubled bond, finalizes and gets it back in full
+  const B = await oc.bondFor(jobId);
+  assert.equal(B, B0 * 16n);
+  await send(oc.connect(operator).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: B }));
+  await warp(WINDOW + 1);
+  const o0 = await bal(operator.address);
+  const g = cost(await send(oc.connect(operator).finalize(jobId)));
+  assert.equal((await bal(operator.address)) - o0 + g, B + parseEther('2'));
+});
+
+test('R-3: a game opened before a strike settles and refunds at its own bond', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const { H, wrong, deps } = wrongOutput(INPUTS);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B }));
+  const stale = events(await send(oc.connect(operator).challenge(jobId, { value: B })), 'Challenged')[0].gameId;
+  await send(oc.connect(watcher).disputeOutput(jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
+  assert.equal(await oc.bondFor(jobId), 2n * B);
+  const o0 = await bal(operator.address);
+  await send(oc.connect(watcher).timeout(stale));
+  assert.equal((await bal(operator.address)) - o0, B, 'the stale game gets back what it put up, not the doubled bond');
 });
 
 // ------------------------------------------------------------------ R-4 (Medium, privileged)
 
-test('R-4: the forced-error runner cannot empty the slashed pool by catching its own forced error', async () => {
-  // fill the pool: an ordinary liar is caught
-  const j0 = await post([0, 1, 1, 0, 1, 0, 0, 1], parseEther('3'));
+test('R-4: the forced-error runner cannot size a jackpot: one forced error takes at most the minimum bond, from the watchers\' pool only', async () => {
+  // fill the pools: an ordinary liar is caught on a big job
+  const j0 = await post([0, 1, 1, 0, 1, 0, 0, 1], parseEther('5'));
   const a = wrongOutput([0, 1, 1, 0, 1, 0, 0, 1]);
   const B0 = await oc.bondFor(j0);
   await send(oc.connect(attacker).claim(j0, a.H.root, bytesToHex(pack(a.wrong)), '0x', { value: B0 }));
-  await send(oc.connect(watcher).disputeOutput(j0, 0, a.deps, { value: B0 }));
-  const pool = await oc.slashed();
-  assert.ok(pool > 0n);
-  // the runner posts its own job with a fee big enough that one bond covers the whole pool
+  await send(oc.connect(watcher).disputeOutput(j0, 0, a.deps, { value: B0, gasLimit: 2_000_000 }));
+  const treasuryPool = await oc.slashed(), pool = await oc.jackpotPool();
+  assert.ok(pool > BOND, 'the watchers\' pool holds more than one minimum bond');
+  // the runner posts its own job with a fee big enough that its bond covers the whole pool
   const inputs = [1, 1, 1, 0, 0, 0, 1, 0];
   const r0 = await bal(runner.address), x0 = await bal(accomplice.address);
   let rgas = 0n, xgas = 0n;
-  const rcPost = await send(oc.connect(runner).postJob(await cpu.getAddress(), popId, bytesToHex(pack(inputs)), '0x', 1, false, { value: pool }));
+  const rcPost = await send(oc.connect(runner).postJob(await cpu.getAddress(), popId, bytesToHex(pack(inputs)), '0x', 1, false, { value: pool + treasuryPool }));
   rgas += cost(rcPost);
   const jobId = events(rcPost, 'JobPosted')[0].jobId;
   const f = wrongOutput(inputs);
   const B = await oc.bondFor(jobId);
+  assert.ok(B > pool);
   rgas += cost(await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, SALT))));
   rgas += cost(await send(oc.connect(runner).claim(jobId, f.H.root, bytesToHex(pack(f.wrong)), '0x', { value: B })));
   // its accomplice "catches" it in one transaction
-  xgas += cost(await send(oc.connect(accomplice).disputeOutput(jobId, 0, f.deps, { value: B })));
+  const rc = await send(oc.connect(accomplice).disputeOutput(jobId, 0, f.deps, { value: B, gasLimit: 2_000_000 }));
+  xgas += cost(rc);
+  const ev = rc.logs.map((l) => { try { return oc.interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === 'ForcedCaught');
+  assert.equal(ev.args.jackpot, BOND, 'the jackpot is the minimum bond, not the job\'s bond');
   // then the runner claims honestly and takes its own fee back (feeBps is 0 on this instance)
   rgas += cost(await send(oc.connect(runner).claim(jobId, f.H.root, bytesToHex(pack(f.t.outputs)), '0x', { value: B })));
   await warp(WINDOW + 1);
   rgas += cost(await send(oc.connect(runner).finalize(jobId)));
   const gain = (await bal(runner.address)) - r0 + rgas + (await bal(accomplice.address)) - x0 + xgas;
-  console.log(`    R-4: pool ${pool} -> ${await oc.slashed()}; runner + accomplice net +${gain} wei`);
-  assert.equal(await oc.slashed(), pool, `the runner and an accomplice took ${pool - (await oc.slashed())} wei of the treasury's pool`);
+  console.log(`    R-4: watchers' pool ${pool} -> ${await oc.jackpotPool()}; runner + accomplice net +${gain} wei (minimum bond ${BOND})`);
+  assert.equal(gain, BOND, 'the pair took one minimum bond, no more');
+  assert.equal(await oc.jackpotPool(), pool - BOND);
+  assert.equal(await oc.slashed(), treasuryPool, 'the treasury\'s part is untouched');
 });
 
-test('R-5: the forced-error runner cannot hold a job forever at no cost with commit, claim, reveal loops', async () => {
+test('R-8: sweep sends only the treasury\'s part; the watchers\' jackpot pool survives it', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const { H, wrong, deps } = wrongOutput(INPUTS);
+  const B = await oc.bondFor(jobId);
+  const t0 = await oc.slashed(), p0 = await oc.jackpotPool();
+  await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B }));
+  await send(oc.connect(watcher).disputeOutput(jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
+  const cut = B - B / 2n;
+  assert.equal((await oc.jackpotPool()) - p0, cut / 2n, 'half the slashed amount goes to the watchers\' pool');
+  assert.equal((await oc.slashed()) - t0, cut - cut / 2n);
+  const treasury = signers[7].address, b0 = await bal(treasury);
+  const swept = await oc.slashed(), pool = await oc.jackpotPool();
+  await send(oc.connect(attacker).sweep()); // anyone may call it
+  assert.equal((await bal(treasury)) - b0, swept);
+  assert.equal(await oc.slashed(), 0n);
+  assert.equal(await oc.jackpotPool(), pool, 'sweep leaves the jackpot pool alone');
+  // anyone can top the pool up
+  await send(oc.connect(poster).fundJackpot({ value: parseEther('1') }));
+  assert.equal(await oc.jackpotPool(), pool + parseEther('1'));
+});
+
+test('R-5: the forced-error runner can hold a job for one commit, claim, reveal round at most', async () => {
   const jobId = await post(INPUTS, parseEther('1'));
   const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
   const B = await oc.bondFor(jobId);
-  const r0 = await bal(runner.address);
-  let gas = 0n, loops = 0;
-  for (let i = 0; i < 3; i++) {
-    try {
-      const salt = '0x' + (i + 1).toString(16).padStart(64, '0');
-      gas += cost(await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, salt))));
-      // a decoy: the claim is honest, so no watcher will challenge it
-      gas += cost(await send(oc.connect(runner).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: B })));
-      await warp(WINDOW + 1);
-      await assert.rejects(send(oc.connect(operator).finalize(jobId))); // a stranger must wait a second window
-      gas += cost(await send(oc.connect(runner).revealForced(jobId, salt))); // ...which never comes
-      loops++;
-    } catch { break; }
-  }
-  const lost = r0 - (await bal(runner.address)) - gas;
-  console.log(`    R-5: ${loops} loops of ${WINDOW} s each; the runner lost ${lost} wei beyond gas`);
-  assert.equal((await oc.jobs(jobId)).finalized, false);
-  assert.ok(loops <= 1, `the runner voided an honest claim and re-held the job ${loops} times for free`);
+  const salt = '0x' + '01'.padStart(64, '0');
+  await send(oc.connect(runner).commitForced(jobId, commitOf(jobId, salt)));
+  // a decoy: the claim is honest, so no watcher will challenge it
+  await send(oc.connect(runner).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: B }));
+  await warp(WINDOW + 1);
+  await assert.rejects(send(oc.connect(operator).finalize(jobId))); // a stranger must wait a second window
+  await send(oc.connect(runner).revealForced(jobId, salt));
+  assert.equal(await oc.forcedUsed(jobId), true);
+  // a second commitment on the same job is refused
+  await assert.rejects(send(oc.connect(runner).commitForced(jobId, commitOf(jobId, '0x' + '02'.padStart(64, '0')))));
+  // so the runner's next claim is an ordinary one: anyone finalizes it after one window
+  await send(oc.connect(runner).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: B }));
+  assert.equal(await oc.forcedAt(jobId), 0n);
+  await warp(WINDOW + 1);
+  await send(oc.connect(operator).finalize(jobId));
+  assert.equal((await oc.jobs(jobId)).finalized, true);
+});
+
+// ------------------------------------------------------------------ R-7 (Low)
+
+test('R-7: the poster can take back the fee of a job nobody claimed for CANCEL_WINDOWS windows', async () => {
+  const fee = parseEther('1');
+  const jobId = await post(INPUTS, fee);
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const windows = Number(await oc.CANCEL_WINDOWS());
+  await assert.rejects(send(oc.connect(poster).cancel(jobId)), 'too soon');
+  await warp(windows * WINDOW + 1);
+  await assert.rejects(send(oc.connect(attacker).cancel(jobId)), 'only the poster');
+  const p0 = await bal(poster.address);
+  const g = cost(await send(oc.connect(poster).cancel(jobId)));
+  assert.equal((await bal(poster.address)) - p0 + g, fee);
+  assert.equal(await oc.cancelled(jobId), true);
+  await assert.rejects(send(oc.connect(operator).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: await oc.bondFor(jobId) })), 'no claims on a cancelled job');
+  await assert.rejects(send(oc.connect(poster).cancel(jobId)), 'only once');
+});
+
+test('R-7: a claimed job cannot be cancelled, and an overturned claim restarts the wait', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const { t, H, wrong, deps } = wrongOutput(INPUTS);
+  const windows = Number(await oc.CANCEL_WINDOWS());
+  await warp(windows * WINDOW + 1);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(attacker).claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: B }));
+  await assert.rejects(send(oc.connect(poster).cancel(jobId)), 'a live claim');
+  await send(oc.connect(watcher).disputeOutput(jobId, 0, deps, { value: B, gasLimit: 2_000_000 }));
+  await assert.rejects(send(oc.connect(poster).cancel(jobId)), 'the wait starts again when the claim is overturned');
+  await send(oc.connect(operator).claim(jobId, H.root, bytesToHex(pack(t.outputs)), '0x', { value: await oc.bondFor(jobId) }));
+  await warp(WINDOW + 1);
+  await send(oc.finalize(jobId));
+  await assert.rejects(send(oc.connect(poster).cancel(jobId)), 'a finalized job');
+});
+
+// ------------------------------------------------------------------ R-10 (Low)
+
+const claimArgs = (jobId, t, H) => [jobId, H.root, bytesToHex(pack(t.outputs)), '0x'];
+
+test('R-10: an operator that committed to its claim takes the job back from a copy that got in first', async () => {
+  const fee = parseEther('1');
+  const jobId = await post(INPUTS, fee);
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(operator).commitClaim(await oc.claimCommitment(jobId, operator.address, ...claimArgs(jobId, t, H).slice(1))));
+  // the operator's claim is seen and copied, and the copy lands first
+  await send(oc.connect(attacker).claim(...claimArgs(jobId, t, H), { value: B }));
+  const c0 = await bal(attacker.address);
+  const rc = await send(oc.connect(operator).claim(...claimArgs(jobId, t, H), { value: B }));
+  assert.equal(events(rc, 'TakenOver')[0].copier, attacker.address);
+  assert.equal((await oc.jobs(jobId)).claimant, operator.address, 'the committed operator holds the claim');
+  assert.equal((await bal(attacker.address)) - c0, B, 'the copier gets its bond back, and no fee');
+  await warp(WINDOW + 1);
+  const o0 = await bal(operator.address);
+  const g = cost(await send(oc.connect(operator).finalize(jobId)));
+  assert.equal((await bal(operator.address)) - o0 + g, B + fee, 'the operator is paid the fee');
+});
+
+test('R-10: a takeover needs a commitment from an earlier block than the claim, by the same address, for the same claim', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const B = await oc.bondFor(jobId);
+  const [, root, outs] = claimArgs(jobId, t, H);
+  // no commitment: an ordinary second claim is refused
+  await send(oc.connect(operator).claim(...claimArgs(jobId, t, H), { value: B }));
+  await assert.rejects(send(oc.connect(watcher).claim(...claimArgs(jobId, t, H), { value: B, gasLimit: 500_000 })), 'claimed');
+  // a commitment made after the current claim does not take it over
+  await send(oc.connect(watcher).commitClaim(await oc.claimCommitment(jobId, watcher.address, root, outs, '0x')));
+  await assert.rejects(send(oc.connect(watcher).claim(...claimArgs(jobId, t, H), { value: B, gasLimit: 500_000 })), 'too late');
+  // a commitment by another address, or to a different claim, does not either
+  const job2 = await post(INPUTS, parseEther('1'));
+  await send(oc.connect(watcher).commitClaim(await oc.claimCommitment(job2, watcher.address, root, outs, '0x')));
+  const other = H.root.replace(/.$/, (c) => (c === '0' ? '1' : '0'));
+  await send(oc.connect(accomplice).commitClaim(await oc.claimCommitment(job2, accomplice.address, other, outs, '0x')));
+  await send(oc.connect(attacker).claim(job2, root, outs, '0x', { value: B }));
+  await assert.rejects(send(oc.connect(operator).claim(job2, root, outs, '0x', { value: B, gasLimit: 500_000 })), 'not its commitment');
+  await assert.rejects(send(oc.connect(accomplice).claim(job2, other, outs, '0x', { value: B, gasLimit: 500_000 })), 'a different claim');
+  await assert.rejects(send(oc.connect(watcher).claim(job2, root, outs, '0x', { value: B / 2n, gasLimit: 500_000 })), 'the bond');
+  await send(oc.connect(watcher).claim(job2, root, outs, '0x', { value: B }));
+  assert.equal((await oc.jobs(job2)).claimant, watcher.address);
+  await assert.rejects(send(oc.connect(watcher).commitClaim(await oc.claimCommitment(job2, watcher.address, root, outs, '0x'))), 'a commitment is used once');
 });

@@ -138,7 +138,7 @@ test('correct trace but wrong claimed output is caught', async () => {
   wrong[0] ^= 1;
   await (await asClaimant().claim(jobId, H.root, bytesToHex(pack(wrong)), '0x', { value: BOND })).wait();
   const pos = sigPosOf(c, 0, c.nSignals - c.nOut + 0);
-  const rc = await (await asChallenger().disputeOutput(jobId, 0, [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }], { value: BOND })).wait();
+  const rc = await (await asChallenger().disputeOutput(jobId, 0, [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }], { value: BOND, gasLimit: 2_000_000 })).wait();
   const ev = rc.logs.map((l) => oc.interface.parseLog(l)).find((e) => e?.name === 'Resolved').args;
   assert.equal(ev.winner, challenger.address);
 });
@@ -216,7 +216,7 @@ test('a wrong final state is caught against the claimant\'s own trace', async ()
     if (k < c.nOut) outs[k] ^= 1; else ns[k - c.nOut] ^= 1;
     await (await asClaimant().claim(jobId, H.root, bytesToHex(pack(outs)), bytesToHex(pack(ns)), { value: BOND })).wait();
     const pos = resultPos(c, beats, k);
-    const rc = await (await asChallenger().disputeOutput(jobId, k, [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }], { value: BOND })).wait();
+    const rc = await (await asChallenger().disputeOutput(jobId, k, [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }], { value: BOND, gasLimit: 2_000_000 })).wait();
     const ev = rc.logs.map((l) => oc.interface.parseLog(l)).find((e) => e?.name === 'Resolved').args;
     assert.equal(ev.winner, challenger.address, `result bit ${k}`);
   }

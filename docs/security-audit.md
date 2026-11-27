@@ -278,7 +278,7 @@ every-leaf sweeps on the REF and multi-beat circuits.
 A4 adds Truebit's forced errors. The `forcedRunner` (a constructor argument, one address) can
 `commitForced(jobId, keccak256(jobId, salt))` before it claims a job and then claim a wrong result
 on purpose. If another party proves it wrong, the runner gets its bond back in full and the catcher
-is paid a jackpot of min(bond, `slashed`) from the treasury pool, so watchers would earn even when no one
+is paid a jackpot of min(minimum `bond`, `jackpotPool`) from the watchers' pool, so watchers would earn even when no one
 cheats. That is the design: no deployment has a runner yet (testnet `runner` is zero). If nobody catches it, the runner reveals the salt after the first window
 (`revealForced`), the claim is voided and its bond refunded; a stranger cannot finalize a committed
 claim until a second window has passed. The runner may commit to honest claims as well, so a
@@ -289,8 +289,10 @@ then claims a wrong result *for real* loses nothing if it is caught. If nobody c
 second window ends and the wrong result finalizes, as it would for any cheat. So the runner has no
 extra way to profit from a lie, but its deterrent is the pool and its reputation rather than its
 bond. The role is for Overclock's own runner (B3) and nobody else; point it at a dedicated key. A
-dishonest runner's worst case is bounded by the pool: the jackpot is at most one bond and at most
-what `slashed` holds, and every payout is out of money the contract already counts as owed.
+dishonest runner's worst case is bounded by the pool: the jackpot is at most the minimum bond (not
+the job's bond, which the runner could size with a fee; review R-4) and at most what `jackpotPool`
+holds, each job takes one commitment ever (review R-5), and every payout is out of money the contract
+already counts as owed. `jackpotPool` gets half of each slashed amount and is never swept (review R-8).
 PoCs: *a forced error is caught and paid*, *an uncaught forced error is revealed after the window
 and its bond refunded, with no penalty*, *a forced claim ... finalizes only after a second window*,
 *a runner with no commitment is slashed like anyone else*, *only the runner can commit ... before it

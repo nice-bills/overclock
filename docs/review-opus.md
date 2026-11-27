@@ -6,6 +6,25 @@ Scope: `contracts/Overclock.sol` (v2, branch `v2` at `c93dc6b`), the economics, 
 higher has a PoC in [`test/review-opus.test.js`](../test/review-opus.test.js), and each PoC **fails on
 the current contract**.
 
+## Fix status
+
+Fixed on branch `t3/contract-security-review-fixes`, one commit per finding (or group). Each PoC in
+[`test/review-opus.test.js`](../test/review-opus.test.js) is now a regression test that asserts the
+fixed behaviour.
+
+| ID | Status | How |
+|---|---|---|
+| R-1 | Fixed | `_bitAt` keeps no per-signal memory; `leafGasBound` adds a memory term and a wide-REF calibration test |
+| R-2, R-6, R-9 | Fixed | Every payout goes through `_send`: pushed with `PAY_GAS` and no return data copied, credited to `owed` for `withdraw` if the push fails |
+| R-3 | Fixed | Each claim proven wrong doubles the job's bond (`strikes`, capped at 2^32) |
+| R-4 | Fixed | A forced-error jackpot is at most the minimum `bond`, whatever the job's fee, and is paid only from `jackpotPool` |
+| R-5 | Fixed | One forced-error commitment per job, ever (`forcedUsed`) |
+| R-7 | Fixed | `cancel(jobId)`: the poster takes the fee back once the job has been open for a claim `CANCEL_WINDOWS` (4) windows with no claim |
+| R-8 | Fixed | Half of each slashed amount goes to a separate `jackpotPool` (all of it to the treasury when there is no runner); `sweep()` sends only the treasury's part. `fundJackpot()` tops the pool up |
+| R-10 | Fixed (claims); documented (`disputeOutput`) | Opt-in claim commitments: `commitClaim(claimCommitment(jobId, me, root, outputs, newState))` in an earlier block, then `claim`. If a copy of that claim got in first, `claim` takes it over: the copier gets its bond back and no fee, and the claim's games and window carry over. A copied `disputeOutput` is left as is: the cheat is still caught and slashed, so the protocol's guarantee holds and only who is paid changes. A watcher that cares can play the full `challenge` game instead |
+| R-11 | Documented, no code change | A failed challenge restarts the window on purpose: every other watcher must get a full window to check the claim after a game ends. The stall is not free: each failed challenge costs the staller its whole bond b (the claimant gets b/2, the rest is slashed), and the honest claimant is paid for the wait. Posters with deadlines should pick a short-enough window and expect up to (2·rounds+1) windows per hostile challenger in the worst case. Capping challenges per claim would let a cheat's accomplice use up the cap and lock out honest watchers, which is worse |
+| R-12 | Fixed | `scripts/deploy.js` defaults to a 3,600 s window, and on X Layer mainnet (chain 196) refuses a window under an hour and wants `--runner 0x…` or an explicit `--no-runner` (`src/deploy-checks.js`, `test/deploy-checks.test.js`) |
+
 ## Findings, most severe first
 
 | ID | Sev | Where | Finding | PoC |
