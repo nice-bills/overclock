@@ -146,6 +146,8 @@ The demo goes through TapeOut's own flow end to end:
 
 `contracts/Machine.sol` shows how other contracts build on this. It is a stateful circuit that anyone can pay to advance, one job at a time, through `onOverclockResult` callbacks.
 
+A contract that posts jobs is the job's poster, so only it can `cancel` a job nobody claims and take the fee back. Give it a way to call `cancel` and a `receive()` for the refund, as `Machine.cancel` does for the user who paid; otherwise an unclaimed job's fee is locked for good.
+
 **Testing against the real contracts.** TapeOut has no testnet, so the rehearsal is a local fork of X Layer mainnet with the real TapeOut contracts at their real addresses. The mainnet run then used an existing processor and skipped the circuit-account step to keep costs down. See [docs/tapeout-notes.md](docs/tapeout-notes.md).
 
 ```sh

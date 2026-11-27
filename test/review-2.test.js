@@ -286,7 +286,7 @@ test('N-3 / I-2: a copied commitClaim does not stop the shipped operator: an exi
 
 // ------------------------------------------------------------------ N-4 (Low)
 
-test('N-4: the fee of a Machine.advance job nobody claims can be recovered after CANCEL_WINDOWS (R-7)', async () => {
+test('N-4: the fee of a Machine.advance job nobody claims goes back to the user who paid it, after CANCEL_WINDOWS (R-7)', async () => {
   // a finalized job to start the machine from
   // Machine.advance posts no inputs, so the machine is a 0-input circuit: one LATCH that holds its value
   const nl = '0x01' + u24(2), c = load(hexToBytes(nl), 0, 1);
@@ -304,13 +304,22 @@ test('N-4: the fee of a Machine.advance job nobody claims can be recovered after
   const rc = await send(machine.connect(user).advance(1, { value: fee }));
   const jobId = rc.logs.map((l) => { try { return oc.interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === 'JobPosted').args.jobId;
   assert.equal((await oc.jobs(jobId)).poster, machine.target);
+  // too soon: Overclock's own CANCEL_WINDOWS rule still holds
+  await assert.rejects(machine.connect(user).cancel(jobId, { gasLimit: 500_000 }).then((t) => t.wait()));
   await warp(Number(await oc.CANCEL_WINDOWS()) * WINDOW + 1);
-  // cancel is poster-only, and Machine has no cancel, no withdraw and no receive: nobody can get the fee out
-  let recovered = false;
-  for (const s of [user, poster, operator]) {
-    try { if ((await send(oc.connect(s).cancel(jobId, { gasLimit: 500_000 }))).status === 1) recovered = true; } catch {}
+  // Overclock's cancel is poster-only (the Machine), and only the user who paid can cancel through the Machine
+  for (const s of [poster, operator]) {
+    await assert.rejects(oc.connect(s).cancel(jobId, { gasLimit: 500_000 }).then((t) => t.wait()));
+    await assert.rejects(machine.connect(s).cancel(jobId, { gasLimit: 500_000 }).then((t) => t.wait()));
   }
-  const hasCancel = machine.interface.fragments.some((f) => f.type === 'function' && f.name === 'cancel');
-  console.log(`    N-4: Machine has cancel(): ${hasCancel}; fee recovered by anyone: ${recovered}; the contract still holds the ${fee} wei fee`);
-  assert.ok(recovered, 'the fee of an unclaimed Machine.advance job is locked in Overclock forever');
+  const b0 = await bal(user.address);
+  const crc = await send(machine.connect(user).cancel(jobId));
+  const back = (await bal(user.address)) + cost(crc) - b0;
+  console.log(`    N-4: the user cancelled through the Machine and got ${back} wei back; Machine holds ${await bal(machine.target)} wei`);
+  assert.equal(back, fee, 'the user got the fee back');
+  assert.equal(await bal(machine.target), 0n);
+  assert.ok(await oc.cancelled(jobId));
+  await assert.rejects(machine.connect(user).cancel(jobId, { gasLimit: 500_000 }).then((t) => t.wait()), 'a second cancel is refused');
+  // nobody else can pay the Machine
+  await assert.rejects(user.sendTransaction({ to: machine.target, value: 1n, gasLimit: 100_000 }).then((t) => t.wait()));
 });
