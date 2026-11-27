@@ -96,6 +96,7 @@ contract Overclock {
         uint64 claimedAt;
         uint32 openGames; // games still open against the current claim
         bool finalized;
+        uint64 claimBlock; // the block the current claim was made in (R-10)
     }
 
     enum Turn { Claimant, Challenger, Leaf, Done }
@@ -160,6 +161,10 @@ contract Overclock {
     /// A job takes at most one forced-error commitment, ever, so the runner can hold a job for at
     /// most one round of commit, claim and reveal (R-5).
     mapping(uint256 => bool) public forcedUsed;
+    /// Claim commitments (R-10): the block each was made in. An operator that commits to its claim,
+    /// claimCommitment(jobId, itself, traceRoot, outputs, newState), in an earlier block than its
+    /// claim takes over the same claim if someone copied it from its transaction and got in first.
+    mapping(bytes32 => uint256) public claimCommits;
 
     event JobPosted(uint256 indexed jobId, address cpu, uint256 id, uint32 beats);
     event Claimed(uint256 indexed jobId, address claimant, bytes32 traceRoot, bytes outputs);
@@ -176,6 +181,7 @@ contract Overclock {
     event Withdrawn(address indexed from, address to, uint256 amount);
     event JackpotFunded(address indexed from, uint256 amount);
     event Cancelled(uint256 indexed jobId);
+    event TakenOver(uint256 indexed jobId, address copier, address claimant);
 
     constructor(uint256 bond_, uint256 window_, ITapeOutFactory factory_, address treasury_, uint256 feeBps_, uint256 bondBps_, uint256 maxLeafGas_, address runner_) {
         require(feeBps_ <= 1000, "fee");
@@ -243,13 +249,24 @@ contract Overclock {
 
     function claim(uint256 jobId, bytes32 traceRoot, bytes calldata outputs, bytes calldata newState) external payable {
         Job storage j = jobs[jobId];
-        require(j.claimant == address(0) && !j.finalized, "claimed");
-        require(!cancelled[jobId], "cancelled");
+        require(!j.finalized && !cancelled[jobId], "claimed");
         require(msg.value == bondFor(jobId), "bond");
+        if (j.claimant != address(0)) {
+            // R-10: a copy of this caller's committed claim got in first. The copy is the same claim,
+            // so its games, window and bond carry over; the copier gets its bond back.
+            uint256 at = claimCommits[claimCommitment(jobId, msg.sender, traceRoot, outputs, newState)];
+            require(at != 0 && at < j.claimBlock && forcedAt[jobId] != claimCount[jobId], "claimed");
+            require(traceRoot == j.traceRoot && keccak256(outputs) == keccak256(j.outputs) && keccak256(newState) == keccak256(j.newState), "claimed");
+            address copier = j.claimant;
+            j.claimant = msg.sender;
+            emit TakenOver(jobId, copier, msg.sender);
+            _send(copier, msg.value); // the same bond: bondFor only changes once a claim is overturned
+            return;
+        }
         require(outputs.length == _bytes(j.nOut) && newState.length == _bytes(j.nState), "result length");
         // bits past nOut / nState are out of reach of any dispute, so they must be zero
         require(_padded(outputs, j.nOut) && _padded(newState, j.nState), "result padding");
-        (j.claimant, j.traceRoot, j.outputs, j.newState, j.claimedAt) = (msg.sender, traceRoot, outputs, newState, uint64(block.timestamp));
+        (j.claimant, j.traceRoot, j.outputs, j.newState, j.claimedAt, j.claimBlock) = (msg.sender, traceRoot, outputs, newState, uint64(block.timestamp), uint64(block.number));
         claimCount[jobId] += 1;
         if (msg.sender == forcedRunner && forcedCommit[jobId] != 0) forcedAt[jobId] = claimCount[jobId];
         emit Claimed(jobId, msg.sender, traceRoot, outputs);
@@ -272,6 +289,16 @@ contract Overclock {
             require(gasleft() >= CALLBACK_GAS * 64 / 63 + 20_000, "callback gas");
             try IOverclockReceiver(j.poster).onOverclockResult{gas: CALLBACK_GAS}(jobId, j.outputs, j.newState) {} catch {}
         }
+    }
+
+    /// R-10: commit to a claim a block ahead of it, so a copy of the claim transaction can't take the job.
+    function commitClaim(bytes32 commitment) external {
+        require(commitment != 0 && claimCommits[commitment] == 0, "commit");
+        claimCommits[commitment] = block.number;
+    }
+
+    function claimCommitment(uint256 jobId, address claimant, bytes32 traceRoot, bytes calldata outputs, bytes calldata newState) public pure returns (bytes32) {
+        return keccak256(abi.encode(jobId, claimant, traceRoot, outputs, newState));
     }
 
     /// The poster takes back the fee of a job nobody has claimed for CANCEL_WINDOWS windows.

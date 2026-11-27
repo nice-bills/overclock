@@ -401,3 +401,51 @@ test('R-7: a claimed job cannot be cancelled, and an overturned claim restarts t
   await send(oc.finalize(jobId));
   await assert.rejects(send(oc.connect(poster).cancel(jobId)), 'a finalized job');
 });
+
+// ------------------------------------------------------------------ R-10 (Low)
+
+const claimArgs = (jobId, t, H) => [jobId, H.root, bytesToHex(pack(t.outputs)), '0x'];
+
+test('R-10: an operator that committed to its claim takes the job back from a copy that got in first', async () => {
+  const fee = parseEther('1');
+  const jobId = await post(INPUTS, fee);
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const B = await oc.bondFor(jobId);
+  await send(oc.connect(operator).commitClaim(await oc.claimCommitment(jobId, operator.address, ...claimArgs(jobId, t, H).slice(1))));
+  // the operator's claim is seen and copied, and the copy lands first
+  await send(oc.connect(attacker).claim(...claimArgs(jobId, t, H), { value: B }));
+  const c0 = await bal(attacker.address);
+  const rc = await send(oc.connect(operator).claim(...claimArgs(jobId, t, H), { value: B }));
+  assert.equal(events(rc, 'TakenOver')[0].copier, attacker.address);
+  assert.equal((await oc.jobs(jobId)).claimant, operator.address, 'the committed operator holds the claim');
+  assert.equal((await bal(attacker.address)) - c0, B, 'the copier gets its bond back, and no fee');
+  await warp(WINDOW + 1);
+  const o0 = await bal(operator.address);
+  const g = cost(await send(oc.connect(operator).finalize(jobId)));
+  assert.equal((await bal(operator.address)) - o0 + g, B + fee, 'the operator is paid the fee');
+});
+
+test('R-10: a takeover needs a commitment from an earlier block than the claim, by the same address, for the same claim', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);
+  const B = await oc.bondFor(jobId);
+  const [, root, outs] = claimArgs(jobId, t, H);
+  // no commitment: an ordinary second claim is refused
+  await send(oc.connect(operator).claim(...claimArgs(jobId, t, H), { value: B }));
+  await assert.rejects(send(oc.connect(watcher).claim(...claimArgs(jobId, t, H), { value: B, gasLimit: 500_000 })), 'claimed');
+  // a commitment made after the current claim does not take it over
+  await send(oc.connect(watcher).commitClaim(await oc.claimCommitment(jobId, watcher.address, root, outs, '0x')));
+  await assert.rejects(send(oc.connect(watcher).claim(...claimArgs(jobId, t, H), { value: B, gasLimit: 500_000 })), 'too late');
+  // a commitment by another address, or to a different claim, does not either
+  const job2 = await post(INPUTS, parseEther('1'));
+  await send(oc.connect(watcher).commitClaim(await oc.claimCommitment(job2, watcher.address, root, outs, '0x')));
+  const other = H.root.replace(/.$/, (c) => (c === '0' ? '1' : '0'));
+  await send(oc.connect(accomplice).commitClaim(await oc.claimCommitment(job2, accomplice.address, other, outs, '0x')));
+  await send(oc.connect(attacker).claim(job2, root, outs, '0x', { value: B }));
+  await assert.rejects(send(oc.connect(operator).claim(job2, root, outs, '0x', { value: B, gasLimit: 500_000 })), 'not its commitment');
+  await assert.rejects(send(oc.connect(accomplice).claim(job2, other, outs, '0x', { value: B, gasLimit: 500_000 })), 'a different claim');
+  await assert.rejects(send(oc.connect(watcher).claim(job2, root, outs, '0x', { value: B / 2n, gasLimit: 500_000 })), 'the bond');
+  await send(oc.connect(watcher).claim(job2, root, outs, '0x', { value: B }));
+  assert.equal((await oc.jobs(job2)).claimant, watcher.address);
+  await assert.rejects(send(oc.connect(watcher).commitClaim(await oc.claimCommitment(job2, watcher.address, root, outs, '0x'))), 'a commitment is used once');
+});

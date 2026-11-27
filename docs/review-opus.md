@@ -21,6 +21,7 @@ fixed behaviour.
 | R-5 | Fixed | One forced-error commitment per job, ever (`forcedUsed`) |
 | R-7 | Fixed | `cancel(jobId)`: the poster takes the fee back once the job has been open for a claim `CANCEL_WINDOWS` (4) windows with no claim |
 | R-8 | Fixed | Half of each slashed amount goes to a separate `jackpotPool` (all of it to the treasury when there is no runner); `sweep()` sends only the treasury's part. `fundJackpot()` tops the pool up |
+| R-10 | Fixed (claims); documented (`disputeOutput`) | Opt-in claim commitments: `commitClaim(claimCommitment(jobId, me, root, outputs, newState))` in an earlier block, then `claim`. If a copy of that claim got in first, `claim` takes it over: the copier gets its bond back and no fee, and the claim's games and window carry over. A copied `disputeOutput` is left as is: the cheat is still caught and slashed, so the protocol's guarantee holds and only who is paid changes. A watcher that cares can play the full `challenge` game instead |
 
 ## Findings, most severe first
 
