@@ -58,9 +58,10 @@ contract Overclock {
     /// The one address allowed to post forced errors (see commitForced). Zero: none.
     address public immutable forcedRunner;
     // Worst-case gas model of the check, per circuit on the path from the top to the disputed leaf:
-    // a fixed cost for the external reads, plus a walk's cost per netlist record and per byte
-    // (the check walks a circuit's netlist up to three times). Calibrated against measured
-    // checks in test/audit.test.js, which fails if a measured check ever exceeds the bound.
+    // a fixed cost for the external reads, plus a walk's cost per netlist record (a REF record counts
+    // twice) and per byte (the check walks a circuit's netlist up to three times). Calibrated against
+    // measured checks in test/audit.test.js and test/review-2.test.js (adversarial shapes, which must
+    // stay under 90% of the bound); they fail if a measured check ever exceeds it.
     uint256 internal constant LEAF_LEVEL_GAS = 40_000;
     uint256 internal constant LEAF_RECORD_GAS = 1_500;
     uint256 internal constant LEAF_BYTE_GAS = 30;
@@ -681,7 +682,10 @@ contract Overclock {
                 w.off += 4;
             } else if (op == REF) {
                 (address sub, uint256 sid, uint8 ni, uint8 no) = _refHeader(nl, w.off);
-                if (sub != w.lastSub || sid != w.lastId) (w.lastSub, w.lastId, w.fs, w.subState) = (sub, sid, flatSize(sub, sid), _nState(sub, sid));
+                if (sub != w.lastSub || sid != w.lastId) {
+                    w.fs = flatSize(sub, sid); // memoizes _nStateOf too
+                    (w.lastSub, w.lastId, w.subState) = (sub, sid, _nStateOf[sub][sid]);
+                }
                 if (q < w.pos + w.fs) {
                     // the sub-circuit's block: constants, then copies of its inputs, then its own elements
                     uint256 c = q - w.pos;
@@ -707,6 +711,11 @@ contract Overclock {
         uint256 pos = p + 2 + nIn;
         uint256 stBase;
         uint256 off;
+        // the same last-target cache as _bitAt's: a REF record costs a walk step, not three mapping reads (N-1)
+        address lastSub;
+        uint256 lastId;
+        uint256 fs;
+        uint256 subState;
         while (off < nl.length) {
             uint8 op = _op(nl, off);
             if (op == NAND) {
@@ -719,9 +728,12 @@ contract Overclock {
                 off += 4;
             } else {
                 (address sub, uint256 sid, uint8 ni, uint8 no) = _refHeader(nl, off);
-                uint256 subState = _nState(sub, sid);
+                if (sub != lastSub || sid != lastId) {
+                    fs = flatSize(sub, sid); // memoizes _nStateOf too
+                    (lastSub, lastId, subState) = (sub, sid, _nStateOf[sub][sid]);
+                }
                 if (k < stBase + subState) return _latchD(sub, sid, pos, k - stBase);
-                pos += flatSize(sub, sid) + no;
+                pos += fs + no;
                 stBase += subState;
                 off += 31 + 3 * uint256(ni);
             }
@@ -793,6 +805,9 @@ contract Overclock {
                 n += 1;
                 off += 4;
             } else if (op == REF) {
+                // a REF record counts twice: each walk does more per REF (header decode, target check,
+                // size arithmetic) than per NAND or LATCH (N-1)
+                records++;
                 require(off + 31 <= nl.length, "truncated");
                 (address sub, uint256 sid, uint8 ni, uint8 no) = _refHeader(nl, off);
                 n += flatSize(sub, sid) + no;
@@ -832,11 +847,6 @@ contract Overclock {
     function _memGas(uint256 bytes_) internal pure returns (uint256) {
         uint256 w = (bytes_ + 31) / 32;
         return 3 * w + w * w / 512;
-    }
-
-    function _nState(address cpu, uint256 id) internal returns (uint256) {
-        flatSize(cpu, id);
-        return _nStateOf[cpu][id];
     }
 
     function _countSignals(bytes memory nl, uint256 nIn) internal pure returns (uint256 n) {

@@ -73,47 +73,122 @@ async function bisect(gameId, claimant, challenger, C, chooser) {
 
 // ------------------------------------------------------------------ N-1 (Medium)
 
-test('N-1: every circuit postJob accepts can be proven wrong within its leafGasBound and within 30M gas (R-1, state leaves)', async () => {
-  // A state leaf's check runs two walks over the circuit that owns its LATCH: _latchD, which reads a REF
-  // target's memoized sizes on every REF record (_nState + flatSize: three mapping reads, no last-target
-  // cache, about 2,300 gas a record), then _sigPosNl for the LATCH's input (about 600 more). The bound
-  // charges a 31-byte REF record 2,430. One circuit of 11,000 REFs to a one-NAND sub-circuit, then a LATCH
-  // of the last REF's output, has a bound under 30M and a state-leaf check over it.
-  const addr = (await cpu.getAddress()).toLowerCase();
-  const byId = new Map();
-  const resolve = (a, i) => byId.get(Number(i)) ?? null;
-  const refTo = (id) => '02' + addr.slice(2) + BigInt(id).toString(16).padStart(16, '0') + '00' + '01';
-  const put = async (nl, nState, gates) => {
-    const id = Number(await cpu.nextId());
-    byId.set(id, load(hexToBytes(nl), 0, 1, resolve));
-    await send(cpu.store(nl, 0, 1, nState, gates, { gasLimit: 390_000_000 }));
-    return id;
-  };
-  const sub = await put('0x00' + u24(0) + u24(1), 0, 1); // one NAND of the two constants
-  const R = 11000;
-  const id = await put('0x' + refTo(sub).repeat(R) + '01' + u24(2 + R - 1), 1, R + 1); // R REFs, then a LATCH of the last one
-  const top = byId.get(id);
-  const bound = await oc.leafGasBound.staticCall(addr, id);
-  const jobId = events(await send(oc.connect(poster).postJob(addr, id, '0x', '0x00', 1, false, { value: parseEther('1'), gasLimit: 390_000_000 })), 'JobPosted')[0].jobId;
-  console.log(`    N-1: postJob accepted, leafGasBound ${bound} (maxLeafGas ${await oc.maxLeafGas()})`);
-  const honest = traceJob(top, { state: [0], beats: 1 });
-  const q = honest.leaves.length - 1; // the state leaf
-  const lied = traceJob(top, { state: [0], beats: 1, fault: q });
+// Fixed: _latchD keeps the same last-target cache as _bitAt, and a REF record counts twice in the bound
+// (measured: a REF record costs about 3,000 gas over the three walks of a NAND check, not 2,430). The
+// PoC circuit is now refused; the largest circuit of the same shape the contract accepts is proven
+// within its bound and within 30M gas, on its state leaf and on a NAND that reads the last REF.
+
+const refTo = (addr, id) => '02' + addr.slice(2) + BigInt(id).toString(16).padStart(16, '0') + '00' + '01'; // no inputs, one output
+const nandOf = (a, b) => '00' + u24(a) + u24(b);
+const latchOf = (d) => '01' + u24(d);
+const byId = new Map();
+const resolveId = (a, i) => byId.get(Number(i)) ?? null;
+async function putCircuit(body, nIn = 0, nOut = 1) {
+  const c = load(hexToBytes('0x' + body), nIn, nOut, resolveId);
+  const id = Number(await cpu.nextId());
+  byId.set(id, c);
+  await send(cpu.store('0x' + body, nIn, nOut, c.nState, c.nGates, { gasLimit: 390_000_000 }));
+  return id;
+}
+
+// Post circuit `id` on `on`, claim it with leaf pick(n, c) flipped, play the game down to that leaf and
+// prove it; returns the check's gas, its bound and whether it fits in `cap` gas.
+async function proveLie(on, id, pick, cap = 30_000_000) {
+  const addr = (await cpu.getAddress()).toLowerCase(), c = byId.get(id);
+  const bound = await on.leafGasBound.staticCall(addr, id);
+  const state = new Array(c.nState).fill(0);
+  const jobId = events(await send(on.connect(poster).postJob(addr, id, '0x', bytesToHex(pack(state)), 1, false, { gasLimit: 390_000_000 })), 'JobPosted')[0].jobId;
+  const honest = traceJob(c, { state, beats: 1 });
+  const q = pick(honest.leaves.length, c);
+  const lied = traceJob(c, { state, beats: 1, fault: q });
   const H = new Tree(honest.leaves), C = new Tree(lied.leaves);
-  const B = await oc.bondFor(jobId);
-  await send(oc.connect(copier).claim(jobId, C.root, bytesToHex(pack(lied.outputs)), bytesToHex(pack(lied.newState)), { value: B }));
-  const gameId = events(await send(oc.connect(watcher).challenge(jobId, { value: B })), 'Challenged')[0].gameId;
+  const B = await on.bondFor(jobId);
+  await send(on.connect(copier).claim(jobId, C.root, bytesToHex(pack(lied.outputs)), bytesToHex(pack(lied.newState)), { value: B }));
+  const gameId = events(await send(on.connect(watcher).challenge(jobId, { value: B })), 'Challenged')[0].gameId;
   const b = new Bisector(H);
-  assert.equal(await bisect(gameId, copier, watcher, C, b), q);
-  const deps = depsOf(top, q).map((pos) => ({ pos, bit: honest.leaves[pos], siblings: b.siblings(pos, q) }));
-  const snap = await provider.send('evm_snapshot', []);
-  const real = (await send(oc.connect(watcher).resolveLeaf(gameId, deps, { gasLimit: 100_000_000 }))).gasUsed;
-  await provider.send('evm_revert', [snap]);
-  let proven = false;
-  try { proven = (await send(oc.connect(watcher).resolveLeaf(gameId, deps, { gasLimit: 30_000_000 }))).status === 1; } catch {}
-  console.log(`    N-1: resolveLeaf really costs ${real} gas (${Number(real * 100n / bound)}% of its bound); proven within 30M: ${proven}`);
-  assert.ok(real <= bound, `the check costs ${real} gas, over its bound ${bound}`);
-  assert.ok(proven, 'a wrong claim on an accepted circuit could not be proven within 30M gas');
+  let level = C.depth, index = 0;
+  while (level > 0) {
+    const nodes = revealNodes(C, level, index);
+    await send(on.connect(copier).reveal16(gameId, nodes));
+    const which = b.choose(level, index, nodes);
+    await send(on.connect(watcher).pick16(gameId, which));
+    index = index * 2 ** span(level) + which;
+    level -= span(level);
+  }
+  assert.equal(index, q);
+  const deps = depsOf(c, q).map((pos) => ({ pos, bit: honest.leaves[pos], siblings: b.siblings(pos, q) }));
+  // one try with `cap` gas: if it fits, its gasUsed is the check's real cost
+  const rc = await send(on.connect(watcher).resolveLeaf(gameId, deps, { gasLimit: cap }));
+  assert.equal(rc.status, 1, `the check did not fit in ${cap} gas`);
+  assert.equal((await on.jobs(jobId)).claimant, ZERO, 'the lie was proven');
+  return { used: rc.gasUsed, bound, fits: true };
+}
+const lastLeaf = (n) => n - 1;
+
+test('N-1: every circuit postJob accepts can be proven wrong within its leafGasBound and within 30M gas (R-1, state leaves)', async () => {
+  const addr = (await cpu.getAddress()).toLowerCase();
+  const sub = await putCircuit(nandOf(0, 1)); // one NAND of the two constants
+  // the PoC circuit: 11,000 REFs to the one-NAND sub-circuit, then a LATCH of the last one. Its check
+  // costs 32.9M gas; postJob now refuses it
+  const R = 11000;
+  const poc = await putCircuit(refTo(addr, sub).repeat(R) + latchOf(2 + R - 1));
+  await send(oc.leafGasBound(addr, poc, { gasLimit: 390_000_000 })); // memoizes the sizes, so the calls below are quick
+  const pocBound = await oc.leafGasBound.staticCall(addr, poc);
+  console.log(`    N-1: the PoC circuit's leafGasBound is now ${pocBound} (maxLeafGas ${await oc.maxLeafGas()})`);
+  assert.ok(pocBound > await oc.maxLeafGas());
+  await assert.rejects(oc.connect(poster).postJob.staticCall(addr, poc, '0x', '0x00', 1, false, { gasLimit: 390_000_000 }), /check too costly/);
+  // the largest circuit of the same shape that is accepted, with both a state leaf and a NAND of the
+  // last REF's output (three full walks): each check is under its bound and fits in 30M gas
+  const A = 7000;
+  const big = await putCircuit(refTo(addr, sub).repeat(A) + latchOf(2 + A - 1) + nandOf(2 + A - 1, 2 + A - 1));
+  for (const [what, pick] of [['state leaf', lastLeaf], ['last NAND', (n) => n - 2]]) {
+    const { used, bound, fits } = await proveLie(oc, big, pick);
+    console.log(`    N-1: ${A} REFs, ${what}: resolveLeaf costs ${used} gas (${Number(used * 100n / bound)}% of its bound ${bound}); proven within 30M: ${fits}`);
+    assert.ok(bound <= 30_000_000n, `bound ${bound}`);
+    assert.ok(used <= bound, `the check costs ${used} gas, over its bound ${bound}`);
+    assert.ok(fits, 'a wrong claim on an accepted circuit could not be proven within 30M gas');
+  }
+});
+
+test('N-1: adversarial shapes stay well under the gas bound (REF runs, target misses, LATCH runs, nesting)', async () => {
+  // Each shape is a long run of one kind of record, then the leaf whose check walks all of it: a state
+  // leaf (_latchD and _sigPosNl) or a NAND of the last signal (_bitAt and two _sigPosNl). The bound must
+  // hold with a margin: every shape measured at most 90% of it (about 76% for the worst today).
+  const wide = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 200_000_000, ZERO);
+  const addr = (await cpu.getAddress()).toLowerCase(), ref = (id) => refTo(addr, id);
+  const s1 = await putCircuit(nandOf(0, 1)), s2 = await putCircuit(nandOf(1, 1));
+  const sl = await putCircuit(latchOf(2)); // one LATCH of itself: one state bit
+  const R = 800, N = 3 * R, D = 100;
+  const one = ref(s1).repeat(R), alt = (ref(s1) + ref(s2)).repeat(R / 2);
+  const subs = [];
+  for (let i = 0; i < D; i++) subs.push(await putCircuit(nandOf(0, 1) + nandOf(2, 2).repeat(i % 3)));
+  const many = subs.map(ref).join('');
+  const R1 = 100, mid = await putCircuit(ref(s1).repeat(R1) + latchOf(2 + R1 - 1));
+  const tail = (n) => latchOf(2 + n - 1) + nandOf(2 + n - 1, 2 + n - 1); // a state leaf, then a NAND, of the last signal
+  const shapes = [
+    [`${R} REFs to one target`, await putCircuit(one + tail(R))],
+    [`${R} REFs, every one a target miss`, await putCircuit(alt + tail(R))],
+    [`${D} REFs to distinct targets`, await putCircuit(many + tail(D))],
+    [`${R} REFs to a one-LATCH circuit`, await putCircuit(ref(sl).repeat(R) + tail(R))],
+    [`${N} NANDs`, await putCircuit(nandOf(0, 1).repeat(N) + tail(N))],
+    [`${N} LATCHes`, await putCircuit(latchOf(0).repeat(N) + tail(N))],
+    [`10 REFs to (${R1} REFs, a LATCH)`, await putCircuit(ref(mid).repeat(10) + tail(10))],
+  ];
+  let worst = 0;
+  for (const [what, id] of shapes) {
+    const c = byId.get(id);
+    // the tail's NAND, the tail's LATCH (its state leaf), and for a state-holding body its first state bit
+    const picks = [['NAND', (n) => n - 1 - c.nState], ['state leaf', lastLeaf]];
+    if (c.nState > 1) picks.push(['last state bit of the body', (n) => n - 2]);
+    for (const [leaf, pick] of picks) {
+      const { used, bound } = await proveLie(wide, id, pick, 100_000_000);
+      const pct = Number(used * 1000n / bound) / 10;
+      console.log(`    N-1: ${what}, ${leaf}: ${used} / ${bound} gas (${pct}%)`);
+      assert.ok(used * 10n <= bound * 9n, `${what}, ${leaf}: ${used} gas is over 90% of the bound ${bound}`);
+      if (pct > worst) worst = pct;
+    }
+  }
+  console.log(`    N-1: worst shape ${worst}% of its bound`);
 });
 
 // ------------------------------------------------------------------ N-2 (Low, privileged)
