@@ -26,6 +26,21 @@ states what should hold, so it **fails while the finding is open**.
 | I-1 | Info | Contract size: 23,455 of 24,576 bytes (1,121 bytes, 4.6 %, of headroom) | measured |
 | I-2 | Info | `commitClaim` reverts on an existing commitment, so a mempool copy of an operator's `commitClaim` makes its transaction revert (harmlessly, same block) | argument |
 
+## Fix status
+
+Fixed on branch `t3/n1-n6-review-2-fixes`, one commit per finding. Each PoC in
+[`test/review-2.test.js`](../test/review-2.test.js) now asserts the fixed behaviour.
+
+| ID | Status | Fix | Commit |
+|---|---|---|---|
+| N-1 | Fixed | `_latchD` keeps `_bitAt`'s last-target cache, and a REF record counts twice in `leafGasBound` (2 × 1,500 + 30 a byte). Measuring found the NAND path over its bound too (a NAND of the last of 3,000 REFs: 118 %), not only `_latchD`. The PoC circuit's bound is now 45.6M, so `postJob` refuses it; the largest accepted circuit of its shape (7,000 REFs) costs 48 % of its bound on the state leaf and 76 % on a NAND of the last REF, both proven within 30M gas. A new test runs adversarial shapes (REF runs, a target miss on every record, distinct targets, LATCH and NAND runs, nesting) and requires each under 90 % of the bound; the worst is 74 %. Runtime 23,533 bytes (1,043 of headroom). | `9086870` |
+| N-2 | Fixed | The R-10 takeover also applies to a forced claim, and clears `forcedCommit` and `forcedAt`. The claim becomes the operator's, the runner gets its bond back and can't reveal, and the claim finalizes after one window. | `671b209` |
+| N-3, I-2 | Fixed | `Operator` sends `commitClaim` before each honest claim (the claim follows the commit's receipt, so it is in a later block). A commitment that already exists counts, so a copied `commitClaim` is harmless. If a copy of the claim got in first, the operator claims again, which takes it over (one try). On a contract without `commitClaim` (v1) it claims as before. Forced and deliberately wrong claims are not committed. | `ba77066` |
+| N-4 | Fixed | `Machine` records who paid for each advance. `Machine.cancel(jobId)`, by that payer only, cancels the job in Overclock after `CANCEL_WINDOWS` and forwards the refund. `receive()` accepts only Overclock. The README tells contract posters they need both. | `3a81575` |
+| N-5 | Fixed (deploy) | `deploy.js` and `deploy-stack.js` take `--max-leaf-gas`, default 16,000,000, and pass it to the constructor. On chain 196, `deployProblems` refuses more than 2^24. | `164963b` |
+| N-6 | Fixed (deploy) | On chain 196, `--bond` must be given and be at least 0.01 OKB (`MIN_MAINNET_BOND`). At that bond, catching a lie on a fee-0 job pays a watcher 0.005 OKB, about 8 times the gas of a full game at today's price. Both scripts print every parameter before deploying. Choose the real bond before the deploy: it is immutable. | `164963b` |
+| I-1 | Noted | Measured after the fixes: 23,533 bytes. | — |
+
 ## How the earlier fixes were checked
 
 **R-1 (gas bound, memory term).** I walked every path of the one-step check and matched it to a term of
