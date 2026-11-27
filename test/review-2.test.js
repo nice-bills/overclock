@@ -237,6 +237,53 @@ test('N-3: the shipped operator commits to its claim a block ahead, so a copied 
   assert.ok(at !== 0n && at < j.claimBlock, 'the operator claimed without a commitment, so anyone who copies its claim transaction keeps the fee');
 });
 
+// An operator whose transactions a copier sees first: before the operator's `fn` transaction, the copier
+// sends the same call itself (from: the copier, same arguments and bond).
+function frontRun(op, fn) {
+  const orig = op.send.bind(op);
+  let done = false;
+  op.send = async (what, f, ...args) => {
+    if (f === fn && !done) {
+      done = true;
+      const value = args.at(-1)?.value !== undefined ? args.at(-1) : {};
+      const plain = args.at(-1)?.value !== undefined ? args.slice(0, -1) : args;
+      await send(oc.connect(copier)[fn](...plain, value));
+    }
+    return orig(what, f, ...args);
+  };
+}
+
+test('N-3: the shipped operator takes over a copy of its claim that got in first, and the copier gets no fee', async () => {
+  const fee = parseEther('1');
+  const jobId = await post(INPUTS, fee);
+  const op = new Operator({ oc, signer: operator, name: 'operator' });
+  op.only = new Set([Number(jobId)]);
+  frontRun(op, 'claim');
+  const c0 = await bal(copier.address);
+  await op.tick();
+  const j = await oc.jobs(jobId);
+  assert.equal(j.claimant, operator.address, 'the operator took its claim over');
+  assert.equal(await bal(copier.address) > c0 - parseEther('0.01'), true, 'the copier got its bond back');
+  await warp(WINDOW + 1);
+  const o0 = await bal(operator.address);
+  await op.tick(); // finalizes
+  assert.ok((await oc.jobs(jobId)).finalized);
+  assert.ok((await bal(operator.address)) > o0 + fee - parseEther('0.1'), 'the operator was paid the fee');
+  assert.ok((await bal(copier.address)) < c0, 'the copier was paid nothing');
+});
+
+test('N-3 / I-2: a copied commitClaim does not stop the shipped operator: an existing commitment counts', async () => {
+  const jobId = await post(INPUTS, parseEther('1'));
+  const op = new Operator({ oc, signer: operator, name: 'operator' });
+  op.only = new Set([Number(jobId)]);
+  frontRun(op, 'commitClaim');
+  await op.tick();
+  const j = await oc.jobs(jobId);
+  assert.equal(j.claimant, operator.address, 'the operator claimed');
+  const at = await oc.claimCommits(await oc.claimCommitment(jobId, operator.address, j.traceRoot, j.outputs, j.newState));
+  assert.ok(at !== 0n && at < j.claimBlock);
+});
+
 // ------------------------------------------------------------------ N-4 (Low)
 
 test('N-4: the fee of a Machine.advance job nobody claims can be recovered after CANCEL_WINDOWS (R-7)', async () => {

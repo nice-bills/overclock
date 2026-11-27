@@ -151,6 +151,7 @@ class Agent {
 
   // Drop a settled job's traces: a big job's trace and tree take hundreds of MB.
   forget(jobId) {
+    this.committed?.delete(Number(jobId));
     for (const [k, v] of this.traces) if (k.startsWith(`${jobId}:`)) { v.tree.release?.(); this.traces.delete(k); }
   }
 
@@ -181,6 +182,8 @@ export class Operator extends Agent {
     this.skip = new Set();
     this.closed = new Set(); // games known to be over
     this.lastError = new Map(); // jobId -> the last error handling it (claim_job reports it)
+    this.commit = opts.commit ?? true; // commit to each honest claim a block ahead (R-10)
+    this.committed = new Map(); // jobId -> { root, outputs, newState } of a claim we committed to
   }
 
   async tick() {
@@ -223,7 +226,17 @@ export class Operator extends Agent {
       const { t, tree, ms } = await this.trace(job, fault);
       this.mine.set(i, fault);
       this.log({ who: this.name, what: fault >= 0 ? `computed ${t.n} leaves and corrupted leaf ${fault}` : `computed ${t.n} leaves`, ms });
-      await this.send(fault >= 0 ? 'claims a wrong result' : 'claims the result', 'claim', i, tree.root, bytesToHex(pack(t.outputs)), bytesToHex(pack(t.newState)), { value: await this.oc.bondFor(i) });
+      const claim = { root: tree.root, outputs: bytesToHex(pack(t.outputs)), newState: bytesToHex(pack(t.newState)) };
+      // R-10 (N-3): an honest claim is committed to first, in an earlier block, so a copy of the claim
+      // transaction that gets in first can be taken over
+      if (fault < 0 && this.commit && (await this.commitTo(i, me, claim))) this.committed.set(i, claim);
+      try {
+        await this.send(fault >= 0 ? 'claims a wrong result' : 'claims the result', 'claim', i, claim.root, claim.outputs, claim.newState, { value: await this.oc.bondFor(i) });
+      } catch (e) {
+        if (!(await this.takeOver(i, me))) throw e;
+      }
+    } else if (await this.takeOver(i, me, job)) {
+      // a copy of our committed claim got in first; it is ours now
     } else if (this.salts.has(i) && job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
       // our forced error went unnoticed: own up and get the bond back, then claim honestly
       await this.send('reveals its forced error', 'revealForced', i, this.salts.get(i));
@@ -235,6 +248,36 @@ export class Operator extends Agent {
       this.skip.add(i);
       this.forget(i);
     }
+  }
+
+  // Commit to a claim (R-10), once. A commitment that already exists counts: anyone can copy a
+  // commitClaim transaction, and the copy stores the same block (I-2). Contracts without commitClaim
+  // (v1) are claimed without one. Returns true if the claim is committed.
+  async commitTo(i, me, { root, outputs, newState }) {
+    const c = keccak256(AbiCoder.defaultAbiCoder().encode(['uint256', 'address', 'bytes32', 'bytes', 'bytes'], [i, me, root, outputs, newState]));
+    let at;
+    try { at = await this.oc.claimCommits(c); } catch { return false; } // no commitClaim on this contract
+    if (at !== 0n) return true;
+    try {
+      await this.send('commits to its claim', 'commitClaim', c);
+    } catch (e) {
+      if ((await this.oc.claimCommits(c)) === 0n) throw e;
+    }
+    return true;
+  }
+
+  // Someone else holds a claim identical to the one we committed to: claim it again, which takes it over
+  // (the copier gets its bond back). Returns true if we did.
+  async takeOver(i, me, job) {
+    const mine = this.committed.get(i);
+    if (!mine) return false;
+    job ??= await readJob(this.oc, i);
+    if (job.finalized || job.claimant === '0x0000000000000000000000000000000000000000' || job.claimant.toLowerCase() === me) return false;
+    if (job.traceRoot !== mine.root || job.outputs !== mine.outputs || job.newState !== mine.newState) return false;
+    this.committed.delete(i); // one try: a refused takeover is not retried
+    await this.send('takes over a copy of its claim', 'claim', i, mine.root, mine.outputs, mine.newState, { value: await this.oc.bondFor(i) });
+    this.committed.set(i, mine);
+    return true;
   }
 
   // Answer every open game on our claims, the soonest deadline first.
