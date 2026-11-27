@@ -47,8 +47,9 @@ async function deploy(a, signer, ...args) {
 const events = (rc, name) => rc.logs.map((l) => { try { return oc.interface.parseLog(l); } catch { return null; } }).filter((e) => e?.name === name).map((e) => e.args);
 const send = async (p) => (await p).wait();
 const bal = (a) => provider.getBalance(a);
-// the contract's balance minus the slashed pool it holds for the treasury
-const free = async () => (await bal(oc.target)) - (await oc.slashed());
+// the contract's balance minus what it holds of slashed bonds (the treasury's part and the jackpot pool)
+const kept = async () => (await oc.slashed()) + (await oc.jackpotPool()); // all slashed bonds still held
+const free = async () => (await bal(oc.target)) - (await kept());
 const cutOf = (b) => b - b / 2n; // the part of a losing bond that goes to the treasury
 const bondOf = (jobId) => oc.bondFor(jobId);
 const warp = async (s) => { await provider.send('evm_increaseTime', [s]); await provider.send('evm_mine', []); };
@@ -129,7 +130,7 @@ test('a claimant who survives a challenge is paid the challenger\'s bond, not tw
   const pos = sigPosOf(pop, 0, pop.nSignals - pop.nOut);
   const dep = [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }];
   for (let i = 0; i < 4; i++) {
-    try { await send(oc.connect(accomplice).disputeOutput(jobId, 0, dep, { value: await bondOf(jobId) })); } catch { break; }
+    try { await send(oc.connect(accomplice).disputeOutput(jobId, 0, dep, { value: await bondOf(jobId), gasLimit: 2_000_000 })); } catch { break; }
   }
   await warp(WINDOW + 1);
   try { await send(oc.finalize(jobId)); } catch {}
@@ -228,8 +229,9 @@ test('a cheat\'s accomplice who challenges first cannot keep an honest watcher o
   const b = new Bisector(H);
   const q = await bisect(gameId, { claimant: attacker, challenger: watcher }, C, (l, i, nodes) => b.choose(l, i, nodes));
   const before = await bal(watcher.address);
+  const bd = await bondOf(jobId); // the claim's bond: the next claim puts up twice this (review R-3)
   await send(oc.connect(attacker).resolveLeaf(gameId, depsOf(pop, q).map((pos) => ({ pos, bit: honest.leaves[pos], siblings: b.siblings(pos, q) }))));
-  const bd = await bondOf(jobId);
+  assert.equal(await bondOf(jobId), 2n * bd);
   assert.ok(bd > BOND, 'the job\'s bond scales with its fee');
   assert.equal(await bal(watcher.address), before + 2n * bd - cutOf(bd), 'the watcher is paid its bond and half the cheat\'s');
   assert.equal((await oc.jobs(jobId)).claimant, ZERO, 'the wrong claim is gone');
@@ -253,6 +255,7 @@ test('a claim cannot finalize while any game against it is open', async () => {
   await claim(jobId, operator, H.root, t.outputs);
   const g1 = await challenge(jobId, accomplice);
   const g2 = await challenge(jobId, watcher);
+  const bd = await bondOf(jobId); // what g2 put up; the strike from g1 doubles bondFor
   await warp(WINDOW + 1);
   await assert.rejects(send(oc.finalize(jobId)));
   await send(oc.timeout(g1)); // the claimant was due to move: it loses g1, and the claim with it
@@ -260,7 +263,7 @@ test('a claim cannot finalize while any game against it is open', async () => {
   const before = await bal(watcher.address);
   await send(oc.connect(operator).timeout(g2)); // stale now: the watcher's bond comes back, and no more
   assert.equal((await oc.games(g2)).turn, 3n);
-  assert.equal(await bal(watcher.address), before + await bondOf(jobId));
+  assert.equal(await bal(watcher.address), before + bd);
 });
 
 test('a move after its deadline is refused, and the side that was due loses on timeout', async () => {
@@ -285,7 +288,7 @@ test('a caught cheat cannot rescue its bond by settling the claim through an acc
   const H = buildTree(t.leaves);
   const lie = t.outputs.slice();
   lie[0] ^= 1;
-  const slashed0 = await oc.slashed();
+  const slashed0 = await kept();
   const B = await bondOf(jobId), CUT = cutOf(B);
   const cost = (rc) => rc.gasUsed * rc.gasPrice;
   const start = { c: await bal(attacker.address), a: await bal(accomplice.address), w: await bal(watcher.address) };
@@ -297,13 +300,13 @@ test('a caught cheat cannot rescue its bond by settling the claim through an acc
   const gameId = events(rc, 'Challenged')[0].gameId;
   // the cheat's second account settles it first, in one transaction
   const pos = sigPosOf(pop, 0, pop.nSignals - pop.nOut);
-  gas += cost(await send(oc.connect(accomplice).disputeOutput(jobId, 0, [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }], { value: B })));
+  gas += cost(await send(oc.connect(accomplice).disputeOutput(jobId, 0, [{ pos, bit: t.leaves[pos], siblings: H.proof(pos) }], { value: B, gasLimit: 2_000_000 })));
   wgas += cost(await send(oc.connect(watcher).timeout(gameId)));
   const cheatNet = (await bal(attacker.address)) + (await bal(accomplice.address)) - start.c - start.a + gas;
   const watcherNet = (await bal(watcher.address)) - start.w + wgas;
   assert.equal(cheatNet, -CUT, 'the cheat and its accomplice together lose half a bond');
   assert.equal(watcherNet, 0n, 'the honest watcher gets its bond back');
-  assert.equal((await oc.slashed()) - slashed0, CUT, 'the slashed half is held for the treasury');
+  assert.equal((await kept()) - slashed0, CUT, 'the slashed half is held for the treasury');
 });
 
 test('stalling a claim with self-challenges costs half a bond each time', async () => {
@@ -428,7 +431,7 @@ test('a lie on a big job costs more than a lie on a small one, and the split fol
     lied[30] ^= 1;
     const H = buildTree(honest.leaves), C = buildTree(lied);
     const b = await bondOf(jobId);
-    const slashed0 = await oc.slashed();
+    const slashed0 = await kept();
     const w0 = await bal(watcher.address);
     await claim(jobId, attacker, C.root, honest.outputs);
     const gameId = await challenge(jobId, watcher);
@@ -436,7 +439,7 @@ test('a lie on a big job costs more than a lie on a small one, and the split fol
     const q = await bisect(gameId, { claimant: attacker, challenger: watcher }, C, (l, i, nodes) => bs.choose(l, i, nodes));
     const deps = depsOf(pop, q).map((pos) => ({ pos, bit: honest.leaves[pos], siblings: bs.siblings(pos, q) }));
     const rc = await send(oc.connect(watcher).resolveLeaf(gameId, deps));
-    return { b, slashedBy: (await oc.slashed()) - slashed0, watcherNet: (await bal(watcher.address)) - w0 };
+    return { b, slashedBy: (await kept()) - slashed0, watcherNet: (await bal(watcher.address)) - w0 };
   };
   const small = await lose(0n), big = await lose(parseEther('10'));
   assert.equal(small.slashedBy, cutOf(small.b));
@@ -612,7 +615,7 @@ test('a forced error is caught and paid: the catcher gets a jackpot from the poo
   const a = await lie(INPUTS, 35);
   await claim(jobA, attacker, a.C.root, a.honest.outputs);
   await catchClaim(jobA, accomplice, a.C, a.H, a.honest);
-  const pool = await oc.slashed();
+  const pool = await oc.jackpotPool();
   assert.ok(pool > 0n);
   // the runner forces an error
   const inputs = [1, 1, 0, 1, 0, 0, 1, 1];
@@ -626,8 +629,8 @@ test('a forced error is caught and paid: the catcher gets a jackpot from the poo
   const { rc } = await catchClaim(jobId, watcher, f.C, f.H, f.honest);
   const ev = events(rc, 'ForcedCaught')[0];
   assert.equal(ev.catcher, watcher.address);
-  assert.equal(ev.jackpot, B < pool ? B : pool);
-  assert.equal(await oc.slashed(), pool - ev.jackpot, 'the jackpot comes out of the slashed pool');
+  assert.equal(ev.jackpot, BOND < pool ? BOND : pool); // at most the minimum bond, whatever the job's (review R-4)
+  assert.equal(await oc.jackpotPool(), pool - ev.jackpot, 'the jackpot comes out of the watchers\' pool');
   const gasCap = parseEther('0.05'); // the dispute's transactions cost gas, nothing like a bond
   const rLoss = r0 - (await bal(runnerS().address)), wGain = (await bal(watcher.address)) - w0;
   assert.ok(rLoss >= 0n && rLoss < gasCap, `the runner lost ${rLoss}: only gas, not a bond`);
@@ -644,7 +647,7 @@ test('an uncaught forced error is revealed after the window and its bond refunde
   const cost = (rc) => rc.gasUsed * rc.gasPrice;
   const R = runnerS();
   const r0 = await bal(R.address);
-  const slashed0 = await oc.slashed();
+  const slashed0 = await kept();
   let gas = 0n;
   gas += cost(await send(oc.connect(R).commitForced(jobId, commitOf(jobId, SALT))));
   gas += cost(await send(oc.connect(R).claim(jobId, f.C.root, bytesToHex(pack(f.honest.outputs)), '0x', { value: B })));
@@ -656,7 +659,7 @@ test('an uncaught forced error is revealed after the window and its bond refunde
   await assert.rejects(send(oc.connect(attacker).revealForced(jobId, SALT))); // not the runner
   gas += cost(await send(oc.connect(R).revealForced(jobId, SALT)));
   assert.equal(await bal(R.address), r0 - gas, 'bond refunded in full: the runner paid only gas');
-  assert.equal(await oc.slashed(), slashed0, 'nothing was slashed');
+  assert.equal(await kept(), slashed0, 'nothing was slashed');
   assert.equal((await oc.jobs(jobId)).claimant, ZERO, 'the wrong claim is void');
   await assert.rejects(send(oc.connect(R).revealForced(jobId, SALT)), undefined, 'once');
   // an honest operator now claims the job and is paid
@@ -683,10 +686,10 @@ test('a runner with no commitment is slashed like anyone else', async () => {
   const jobId = await post(inputs, parseEther('1'));
   const f = await lie(inputs, 36);
   const B = await bondOf(jobId);
-  const slashed0 = await oc.slashed();
+  const slashed0 = await kept();
   await send(oc.connect(runnerS()).claim(jobId, f.C.root, bytesToHex(pack(f.honest.outputs)), '0x', { value: B }));
   await catchClaim(jobId, watcher, f.C, f.H, f.honest);
-  assert.equal((await oc.slashed()) - slashed0, cutOf(B));
+  assert.equal((await kept()) - slashed0, cutOf(B));
 });
 
 test('a runner contract that refuses its refund cannot keep its caught claim from settling', async () => {
@@ -732,13 +735,13 @@ test('the runner and watcher bots play forced errors: one is caught and paid, on
   const sl = await lie(INPUTS, 34);
   await claim(seed, attacker, sl.C.root, sl.honest.outputs);
   await catchClaim(seed, accomplice, sl.C, sl.H, sl.honest);
-  assert.ok((await oc.slashed()) > 0n);
+  assert.ok((await oc.jackpotPool()) > 0n);
   // caught
   const jobA = await post([1, 1, 1, 0, 0, 1, 0, 1], parseEther('1'));
   const runnerBot = await mk(Operator, runnerS(), 'runner', { forced: () => 36 });
   const watcherBot = await mk(Challenger, watcher, 'watcher');
   runnerBot.only = watcherBot.only = new Set([Number(jobA)]);
-  const slashed0 = await oc.slashed();
+  const slashed0 = await oc.jackpotPool();
   await tick(runnerBot);
   assert.notEqual(await oc.forcedCommit(jobA), ethersZero, 'the runner committed first');
   assert.notEqual((await oc.jobs(jobA)).claimant, ZERO);
@@ -746,7 +749,7 @@ test('the runner and watcher bots play forced errors: one is caught and paid, on
   for (let i = 0; i < 12 && !logs.some((e) => e.jackpot); i++) await tick(watcherBot, runnerBot);
   const caught = logs.find((e) => e.jackpot);
   assert.ok(caught && BigInt(caught.jackpot) > 0n, 'and was paid a jackpot');
-  assert.ok((await oc.slashed()) < slashed0);
+  assert.ok((await oc.jackpotPool()) < slashed0);
   assert.equal((await oc.jobs(jobA)).claimant, runnerS().address, 'the runner then claims the job honestly');
   assert.equal(await oc.forcedCommit(jobA), ethersZero);
   await warp(WINDOW + 1);
@@ -780,11 +783,11 @@ async function owed() {
   const nJobs = Number(await oc.jobCount());
   for (let i = 0; i < nJobs; i++) {
     const j = await oc.jobs(i);
-    if (j.finalized) continue;
+    if (j.finalized || (await oc.cancelled(i))) continue; // a cancelled job's fee went back to its poster
     sum += j.fee;
     if (j.claimant !== ZERO) sum += await bondOf(i);
   }
-  sum += await oc.slashed();
+  sum += await kept();
   for (const s of signers) sum += await oc.owed(s.address); // payouts that could not be pushed
   const nGames = Number(await oc.gameCount());
   for (let g = 0; g < nGames; g++) { const gm = await oc.games(g); if (Number(gm.level) !== 255) sum += await oc.gameBond(g); }
@@ -874,7 +877,7 @@ for (const seed of [1, 2, 3]) {
         const k = Math.floor(rand() * 4);
         const pos = sigPosOf(pop, 0, pop.nSignals - pop.nOut + k);
         try {
-          await send(oc.connect(pick(players)).disputeOutput(j.jobId, k, [{ pos, bit: j.claim.leaves[pos], siblings: j.claim.tree.proof(pos) }], { value: await bondOf(j.jobId) }));
+          await send(oc.connect(pick(players)).disputeOutput(j.jobId, k, [{ pos, bit: j.claim.leaves[pos], siblings: j.claim.tree.proof(pos) }], { value: await bondOf(j.jobId), gasLimit: 2_000_000 }));
         } catch { continue; } // window over
         if ((await oc.jobs(j.jobId)).claimant === ZERO) j.claim = null;
         await check('disputeOutput');

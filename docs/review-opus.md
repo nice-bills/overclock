@@ -6,6 +6,22 @@ Scope: `contracts/Overclock.sol` (v2, branch `v2` at `c93dc6b`), the economics, 
 higher has a PoC in [`test/review-opus.test.js`](../test/review-opus.test.js), and each PoC **fails on
 the current contract**.
 
+## Fix status
+
+Fixed on branch `t3/contract-security-review-fixes`, one commit per finding (or group). Each PoC in
+[`test/review-opus.test.js`](../test/review-opus.test.js) is now a regression test that asserts the
+fixed behaviour.
+
+| ID | Status | How |
+|---|---|---|
+| R-1 | Fixed | `_bitAt` keeps no per-signal memory; `leafGasBound` adds a memory term and a wide-REF calibration test |
+| R-2, R-6, R-9 | Fixed | Every payout goes through `_send`: pushed with `PAY_GAS` and no return data copied, credited to `owed` for `withdraw` if the push fails |
+| R-3 | Fixed | Each claim proven wrong doubles the job's bond (`strikes`, capped at 2^32) |
+| R-4 | Fixed | A forced-error jackpot is at most the minimum `bond`, whatever the job's fee, and is paid only from `jackpotPool` |
+| R-5 | Fixed | One forced-error commitment per job, ever (`forcedUsed`) |
+| R-7 | Fixed | `cancel(jobId)`: the poster takes the fee back once the job has been open for a claim `CANCEL_WINDOWS` (4) windows with no claim |
+| R-8 | Fixed | Half of each slashed amount goes to a separate `jackpotPool` (all of it to the treasury when there is no runner); `sweep()` sends only the treasury's part. `fundJackpot()` tops the pool up |
+
 ## Findings, most severe first
 
 | ID | Sev | Where | Finding | PoC |

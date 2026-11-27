@@ -48,6 +48,9 @@ contract Overclock {
     uint256 public constant PAY_GAS = 50_000;
     /// Each claim on a job that is proven wrong doubles the job's bond (R-3), up to 2^MAX_STRIKES times.
     uint256 public constant MAX_STRIKES = 32;
+    /// A poster may cancel a job, and get its fee back, once it has been open for a claim this many
+    /// windows with nobody claiming it (R-7).
+    uint256 public constant CANCEL_WINDOWS = 4;
     /// The most gas the one-step check (resolveLeaf) may need on a circuit this contract accepts,
     /// by the bound in leafGasBound. 0 at deploy means DEFAULT_MAX_LEAF_GAS.
     uint256 public constant DEFAULT_MAX_LEAF_GAS = 30_000_000;
@@ -129,20 +132,34 @@ contract Overclock {
     /// Claims on each job proven wrong (forced errors aside). Each one doubles the job's bond, so a
     /// liar can't stall a job round after round at a flat price (R-3).
     mapping(uint256 => uint256) public strikes;
-    /// Half of every losing bond in a settled game, held for the treasury. A cheat who settles
-    /// its own claim through an accomplice, or stalls it with self-challenges, loses this much.
+    /// When each job last became open for a claim (posted, or its claim overturned or voided), in
+    /// the low 64 bits; claimCount above them, so every write changes the slot and costs the same gas
+    /// whatever the block's timestamp (a gas estimate made in the same second stays good). See openedAt.
+    mapping(uint256 => uint256) internal _opened;
+    /// Jobs their poster cancelled (fee refunded). A cancelled job takes no claims.
+    mapping(uint256 => bool) public cancelled;
+    /// The treasury's part of every losing bond in a settled game (half of it, or all of it when
+    /// there is no forced-error runner); `sweep` sends it on. A cheat who settles its own claim
+    /// through an accomplice, or stalls it with self-challenges, loses half a bond.
     uint256 public slashed;
+    /// The watchers' pool for forced-error jackpots: the other half of every slashed amount when
+    /// there is a runner, plus anything sent to fundJackpot. Only jackpots take from it; sweep
+    /// cannot (R-8), and one jackpot is at most the minimum bond, whatever the job's fee (R-4).
+    uint256 public jackpotPool;
     /// Payouts that could not be pushed, for `withdraw`.
     mapping(address => uint256) public owed;
     /// Forced errors (Truebit's answer to the verifier's dilemma). The forcedRunner commits to a job
     /// before claiming it, keccak256(abi.encode(jobId, salt)), and may then claim a deliberately
-    /// wrong result. Whoever proves it wrong first is paid a jackpot out of `slashed`; the forcedRunner
+    /// wrong result. Whoever proves it wrong first is paid a jackpot out of `jackpotPool`; the forcedRunner
     /// loses nothing. A forced claim nobody catches is revealed by the forcedRunner after the window
     /// and voided with its bond refunded. The forcedRunner may also commit to claims that are right,
     /// so a commitment alone says nothing about the claim.
     mapping(uint256 => bytes32) public forcedCommit;
     /// claimCount of the claim that is under a commitment, 0 if none.
     mapping(uint256 => uint256) public forcedAt;
+    /// A job takes at most one forced-error commitment, ever, so the runner can hold a job for at
+    /// most one round of commit, claim and reveal (R-5).
+    mapping(uint256 => bool) public forcedUsed;
 
     event JobPosted(uint256 indexed jobId, address cpu, uint256 id, uint32 beats);
     event Claimed(uint256 indexed jobId, address claimant, bytes32 traceRoot, bytes outputs);
@@ -157,6 +174,8 @@ contract Overclock {
     event Continued(uint256 indexed jobId, uint256 indexed parentJobId);
     event Owed(address indexed to, uint256 amount);
     event Withdrawn(address indexed from, address to, uint256 amount);
+    event JackpotFunded(address indexed from, uint256 amount);
+    event Cancelled(uint256 indexed jobId);
 
     constructor(uint256 bond_, uint256 window_, ITapeOutFactory factory_, address treasury_, uint256 feeBps_, uint256 bondBps_, uint256 maxLeafGas_, address runner_) {
         require(feeBps_ <= 1000, "fee");
@@ -212,6 +231,7 @@ contract Overclock {
         Job storage j = jobs.push();
         (j.cpu, j.id, j.inputs, j.state, j.fee, j.poster, j.parent) = (cpu, id, inputs, state, msg.value, msg.sender, parent);
         (j.beats, j.perBeat, j.nIn, j.nOut, j.nState, j.flat) = (beats, perBeat, nIn, nOut, nState, uint64(f));
+        _reopen(jobId);
         emit JobPosted(jobId, cpu, id, beats);
     }
 
@@ -224,6 +244,7 @@ contract Overclock {
     function claim(uint256 jobId, bytes32 traceRoot, bytes calldata outputs, bytes calldata newState) external payable {
         Job storage j = jobs[jobId];
         require(j.claimant == address(0) && !j.finalized, "claimed");
+        require(!cancelled[jobId], "cancelled");
         require(msg.value == bondFor(jobId), "bond");
         require(outputs.length == _bytes(j.nOut) && newState.length == _bytes(j.nState), "result length");
         // bits past nOut / nState are out of reach of any dispute, so they must be zero
@@ -251,6 +272,25 @@ contract Overclock {
             require(gasleft() >= CALLBACK_GAS * 64 / 63 + 20_000, "callback gas");
             try IOverclockReceiver(j.poster).onOverclockResult{gas: CALLBACK_GAS}(jobId, j.outputs, j.newState) {} catch {}
         }
+    }
+
+    /// The poster takes back the fee of a job nobody has claimed for CANCEL_WINDOWS windows.
+    function cancel(uint256 jobId) external {
+        Job storage j = jobs[jobId];
+        require(msg.sender == j.poster && j.claimant == address(0) && !j.finalized && !cancelled[jobId], "state");
+        require(block.timestamp >= openedAt(jobId) + CANCEL_WINDOWS * window, "too soon");
+        cancelled[jobId] = true;
+        emit Cancelled(jobId);
+        _send(msg.sender, j.fee);
+    }
+
+    /// When job `jobId` last became open for a claim: posted, or its claim overturned or voided.
+    function openedAt(uint256 jobId) public view returns (uint256) {
+        return uint64(_opened[jobId]);
+    }
+
+    function _reopen(uint256 jobId) internal {
+        _opened[jobId] = (claimCount[jobId] << 64) | block.timestamp;
     }
 
     /// Withdraw payouts that could not be pushed (see PAY_GAS), to any address, with all the gas left.
@@ -421,8 +461,8 @@ contract Overclock {
     function commitForced(uint256 jobId, bytes32 commitment) external {
         Job storage j = jobs[jobId];
         require(forcedRunner != address(0) && msg.sender == forcedRunner, "forcedRunner");
-        require(j.claimant == address(0) && !j.finalized && commitment != 0 && forcedCommit[jobId] == 0, "state");
-        forcedCommit[jobId] = commitment;
+        require(j.claimant == address(0) && !j.finalized && commitment != 0 && !forcedUsed[jobId], "state");
+        (forcedCommit[jobId], forcedUsed[jobId]) = (commitment, true);
         emit ForcedCommitted(jobId);
     }
 
@@ -433,11 +473,12 @@ contract Overclock {
         require(msg.sender == forcedRunner && j.claimant == msg.sender && !j.finalized && j.openGames == 0, "state");
         require(forcedAt[jobId] == claimCount[jobId] && forcedCommit[jobId] == keccak256(abi.encode(jobId, salt)), "commit");
         require(block.timestamp >= j.claimedAt + window, "window");
-        (j.claimant, j.traceRoot) = (address(0), bytes32(0));
+        (j.claimant, j.traceRoot, j.claimedAt) = (address(0), bytes32(0), 0);
         claimCount[jobId] += 1;
         delete j.outputs;
         delete j.newState;
         (forcedCommit[jobId], forcedAt[jobId]) = (bytes32(0), 0);
+        _reopen(jobId);
         emit ForcedRevealed(jobId);
         _send(msg.sender, bondFor(jobId));
     }
@@ -458,27 +499,31 @@ contract Overclock {
             address loser = j.claimant;
             bool forced = loser == forcedRunner && forcedAt[g.jobId] == claimCount[g.jobId];
             // reopen the job for an honest claim; other games on this claim become stale
-            (j.claimant, j.traceRoot, j.openGames) = (address(0), bytes32(0), 0);
+            // claimedAt is cleared too, so the next claim's write always changes its slot and costs the
+            // same gas whenever it lands (a gas estimate made in the same second stays good)
+            (j.claimant, j.traceRoot, j.openGames, j.claimedAt) = (address(0), bytes32(0), 0, 0);
             claimCount[g.jobId] += 1; // the claim is gone, so its other games are stale from now on
+            _reopen(g.jobId);
             delete j.outputs;
             delete j.newState;
             if (forced) {
-                // the forcedRunner meant to be caught: it gets its bond back and the catcher a jackpot from the pool
-                uint256 jackpot = b < slashed ? b : slashed;
-                slashed -= jackpot;
+                // the forcedRunner meant to be caught: it gets its bond back and the catcher a jackpot
+                // from the watchers' pool, at most the minimum bond however big the job's bond is
+                uint256 jackpot = bond < jackpotPool ? bond : jackpotPool;
+                jackpotPool -= jackpot;
                 (forcedCommit[g.jobId], forcedAt[g.jobId]) = (bytes32(0), 0);
                 (winner, prize, refundTo, refund) = (g.challenger, b + jackpot, loser, b);
                 emit ForcedCaught(g.jobId, gameId, winner, jackpot);
             } else {
                 // the challenger gets its bond back plus half the claimant's, the rest is held for the
                 // treasury; the next claim on this job puts up twice the bond
-                slashed += cut;
+                _slash(cut);
                 strikes[g.jobId] += 1;
                 (winner, prize) = (g.challenger, 2 * b - cut);
             }
         } else {
             // the claimant gets half the challenger's bond; its own stays staked on the claim until finalize
-            slashed += cut;
+            _slash(cut);
             (winner, prize) = (j.claimant, b - cut);
             j.openGames -= 1;
             j.claimedAt = uint64(block.timestamp); // a fresh window for other watchers
@@ -489,6 +534,21 @@ contract Overclock {
         // the game from settling (M-5, R-2)
         _send(refundTo, refund);
         _send(winner, prize);
+    }
+
+    /// Half of a slashed amount to the treasury and half to the watchers' pool, or all of it to the
+    /// treasury when there is no forced-error runner to pay jackpots.
+    function _slash(uint256 amount) internal {
+        uint256 toPool = forcedRunner == address(0) ? 0 : amount / 2;
+        jackpotPool += toPool;
+        slashed += amount - toPool;
+    }
+
+    /// Add to the watchers' jackpot pool (only with a forced-error runner, the pool's only use).
+    function fundJackpot() external payable {
+        require(forcedRunner != address(0), "no runner");
+        jackpotPool += msg.value;
+        emit JackpotFunded(msg.sender, msg.value);
     }
 
     // ---------------------------------------------------------------- the one-step check
@@ -829,8 +889,8 @@ contract Overclock {
         }
     }
 
-    /// Sends the slashed pool to the treasury. Pull-based, so a treasury that rejects payment
-    /// can never block a dispute.
+    /// Sends the treasury's share of slashed bonds to the treasury. Pull-based, so a treasury that
+    /// rejects payment can never block a dispute. The watchers' jackpot pool is kept apart and never swept.
     function sweep() external {
         uint256 amount = slashed;
         slashed = 0;
@@ -838,16 +898,18 @@ contract Overclock {
     }
 
     /// Push a payout with PAY_GAS gas and no return data copied; if the recipient rejects it (or
-    /// runs out of gas), credit it to `owed` for `withdraw`. The caller must leave the push its full
-    /// PAY_GAS, so nobody can make a payout fail on purpose by sending too little gas.
+    /// runs out of gas), credit it to `owed` for `withdraw`. A push that fails without its full
+    /// PAY_GAS reverts instead, so nobody can make a payout fail on purpose by sending too little
+    /// gas. (Checked after the push, so a push that succeeds, as to any plain account, needs no margin.)
     function _send(address to, uint256 amount) internal {
         if (amount == 0) return;
-        require(gasleft() >= PAY_GAS * 64 / 63 + 15_000, "pay gas");
+        uint256 g = gasleft();
         bool ok;
         assembly ("memory-safe") {
             ok := call(PAY_GAS, to, amount, 0, 0, 0, 0)
         }
         if (!ok) {
+            require(g >= PAY_GAS * 64 / 63 + 15_000, "pay gas");
             owed[to] += amount;
             emit Owed(to, amount);
         }
