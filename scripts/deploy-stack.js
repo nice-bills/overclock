@@ -4,6 +4,7 @@
 // deployments/<chainId>.json, which the MCP server reads for the default contract and machines.
 //
 //   RPC_URL=https://testrpc.xlayer.tech PRIVATE_KEY=0x... node scripts/deploy-stack.js [--bond 0.001] [--bond-bps 10000] [--window 120] [--runner 0x...]
+//     [--max-leaf-gas 16000000]   (the deploy refuses mainnet demo parameters: src/deploy-checks.js)
 //   RPC_URL=https://testrpc.xlayer.tech node scripts/deploy-stack.js --wallet [--port 8787]
 //     No key: prints a localhost page; open it, connect MetaMask or OKX Wallet, approve each transaction.
 
@@ -14,6 +15,7 @@ import { WalletBridge } from '../src/wallet.js';
 import { createCPU, mint, burnCost, tapeout } from '../src/tapeout.js';
 import { cellCircuit, boardCircuit } from '../src/life.js';
 import { cpuCircuit } from '../src/cpu4.js';
+import { deployProblems, describeParams, DEFAULT_MAX_LEAF_GAS } from '../src/deploy-checks.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const provider = new JsonRpcProvider(process.env.RPC_URL, undefined, { cacheTimeout: -1 });
@@ -28,6 +30,13 @@ provider.call = async (tx) => {
   }
 };
 const net = await provider.getNetwork();
+const bondArg = arg('bond'), window = Number(arg('window', 120)), BOND_BPS = Number(arg('bond-bps', 10000)), runner = arg('runner', '0x0000000000000000000000000000000000000000'); // runner: the forced-error runner, zero = none
+const maxLeafGas = Number(arg('max-leaf-gas', DEFAULT_MAX_LEAF_GAS)), bond = bondArg ?? '0.001';
+const problems = deployProblems({ chainId: net.chainId, window, runner, noRunner: process.argv.includes('--no-runner'), bond: bondArg, maxLeafGas });
+if (problems.length) {
+  for (const p of problems) console.error(`refusing to deploy: ${p}`);
+  process.exit(1);
+}
 let me, bridge = null;
 if (process.env.PRIVATE_KEY) {
   me = new Wallet(process.env.PRIVATE_KEY, provider);
@@ -49,6 +58,7 @@ if (process.env.PRIVATE_KEY) {
 
 const start = await provider.getBalance(me.address);
 console.log(`chain ${net.chainId}, deployer ${me.address}, balance ${formatEther(start)}`);
+console.log(`Overclock will be deployed with:\n${describeParams({ bond: `${bond} OKB${bondArg ? '' : ' (default)'}`, bondBps: `+${BOND_BPS} bps of the fee`, window: `${window} s`, maxLeafGas, factory: 'TapeOutFactoryLocal (deployed first)', treasury: me.address, feeBps: '200 bps', runner })}`);
 
 const deploy = async (name, ...args) => {
   const a = artifact(name);
@@ -77,11 +87,10 @@ const cellId = await put('life cell', cellCircuit());
 const boardId = await put('life 8x8 board', boardCircuit(8, 8, processor, cellId));
 const cpuId = await put('4-bit CPU', cpuCircuit());
 
-const bond = arg('bond', '0.001'), window = Number(arg('window', 120)), BOND_BPS = Number(arg('bond-bps', 10000)), runner = arg('runner', '0x0000000000000000000000000000000000000000'); // runner: the forced-error runner, zero = none
-const oc = await deploy('Overclock', parseEther(bond), window, await factory.getAddress(), me.address, 200, BOND_BPS, 0, runner);
+const oc = await deploy('Overclock', parseEther(bond), window, await factory.getAddress(), me.address, 200, BOND_BPS, maxLeafGas, runner);
 const out = {
   chainId: Number(net.chainId), overclock: await oc.getAddress(), factory: await factory.getAddress(),
-  bond: parseEther(bond).toString(), window, feeBps: 200, bondBps: BOND_BPS, runner, treasury: me.address, tapeout: 'TapeOutLocal stand-in',
+  bond: parseEther(bond).toString(), window, feeBps: 200, bondBps: BOND_BPS, maxLeafGas, runner, treasury: me.address, tapeout: 'TapeOutLocal stand-in',
   machines: { life: { processor, circuitId: boardId }, cpu: { processor, circuitId: cpuId } },
 };
 mkdirSync('deployments', { recursive: true });
