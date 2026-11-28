@@ -2,7 +2,7 @@
 
 英文原版见 [submission.md](submission.md)。本文按报名表的字段顺序作答，每个数字都链接到交易或本仓库中的文件。
 
-**现状，一段话说清。** Overclock v1 已部署在 X Layer 主网，跑过三个任务，每个任务里都有一次作假在链上被抓住。v2（即本仓库：16 路争议、随费用增长的保证金、保证金对半分配、强制错误、证书）已通过全部测试，并在本地链上运行，另外已部署在 **X Layer 测试网**：`0xc17cdBae182E768e580b3A6DF243A75D601ad521`（[docs/testnet-run.md](testnet-run.md)：一个诚实任务，以及一个被连续抓住四次的作假者）。测试网使用 `TapeOutLocal` 替身合约而非真正的 TapeOut，挑战期为 120 秒。**v2 目前尚未部署到主网**，上线后将停用 v1 合约。下文凡涉及合约，都会注明说的是 v1 还是 v2。
+**现状，一段话说清。** Overclock v1 已部署在 X Layer 主网，跑过三个任务，每个任务里都有一次作假在链上被抓住。v2（即本仓库：16 路争议、随费用增长的保证金、保证金对半分配、强制错误、证书）已通过全部测试，并在本地链上运行，另外已部署在 **X Layer 测试网**：`0x52bD3f18263c4b05cE7550B5c601780F9A495742`（[docs/testnet-run.md](testnet-run.md)：一个诚实任务，以及在修复后的合约上被链上抓住的作假者）。测试网使用 `TapeOutLocal` 替身合约而非真正的 TapeOut，挑战期为 120 秒。**v2 目前尚未部署到主网**，上线后将停用 v1 合约。下文凡涉及合约，都会注明说的是 v1 还是 v2。
 
 ## 项目
 
@@ -103,7 +103,7 @@ Overclock 在同一套协议上做两件事。
 | AlephTape 的 processor | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54)：#11，他们的手写数字识别网络（161,080 个门） |
 | FAB-Genisis processor（FabX 矿机） | [`0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6`](https://www.oklink.com/x-layer/address/0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6)：#54、#1648、#325、#2346、#4890、#4897、#310、#4832 已有证书 |
 | FabX 参考 processor（官方 Gate Challenge 参考电路，`id == taskId`） | [`0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C`](https://www.oklink.com/x-layer/address/0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C) |
-| X Layer 测试网（链 ID 1952）：Overclock v2 | [`0xc17cdBae182E768e580b3A6DF243A75D601ad521`](https://www.oklink.com/x-layer-testnet/address/0xc17cdBae182E768e580b3A6DF243A75D601ad521)，使用 `TapeOutLocal` 替身合约（processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`：生命游戏 #2、4 位 CPU #3），挑战期 120 秒，没有强制错误运营者（[deployments/1952.json](../deployments/1952.json)，[docs/testnet-run.md](testnet-run.md)） |
+| X Layer 测试网（链 ID 1952）：Overclock v2 | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742)，使用 `TapeOutLocal` 替身合约（processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`：生命游戏 #2、4 位 CPU #3），挑战期 120 秒，没有强制错误运营者（[deployments/1952.json](../deployments/1952.json)，[docs/testnet-run.md](testnet-run.md)） |
 | 全部主网交易 | [docs/mainnet-run.md](mainnet-run.md)（生命游戏），[docs/headline-demos.md](headline-demos.md)（CPU 与数字识别网络） |
 
 ## 访问链接

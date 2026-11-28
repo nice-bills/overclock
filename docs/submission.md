@@ -8,7 +8,7 @@ enough to paste field by field; every number links to a transaction or a file in
 **Status in one paragraph.** Overclock v1 is on X Layer mainnet and has run three jobs, a cheat caught
 on-chain in each. v2 (this repository: 16-way disputes, scaled bonds, the bond split, forced errors,
 certificates) passes its tests, runs on a local chain, and is **live on X Layer testnet** at
-`0xc17cdBae182E768e580b3A6DF243A75D601ad521` ([docs/testnet-run.md](testnet-run.md): an honest job and a liar caught four times). The testnet uses the `TapeOutLocal` stand-in, not the real TapeOut, and a 120 s window. **It is not deployed on mainnet yet**, and
+`0x52bD3f18263c4b05cE7550B5c601780F9A495742` ([docs/testnet-run.md](testnet-run.md): an honest job, and a liar caught on-chain on the fully fixed contract). The testnet uses the `TapeOutLocal` stand-in, not the real TapeOut, and a 120 s window. **It is not deployed on mainnet yet**, and
 the v1 contract is to be retired when it is. Everything below says which one it means.
 
 ## Project
@@ -180,7 +180,7 @@ the design changes. A watcher keeps watching for the liar's bond; forced errors,
 | AlephTape's processor | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54): #11, their digit net (161,080 gates) |
 | FAB-Genisis processor (FabX miners) | [`0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6`](https://www.oklink.com/x-layer/address/0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6): certificates for #54, #1648, #325, #2346, #4890, #4897, #310, #4832 |
 | FabX reference processor (official Gate Challenge references, `id == taskId`) | [`0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C`](https://www.oklink.com/x-layer/address/0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C) |
-| X Layer testnet (chain 1952): Overclock v2 | [`0xc17cdBae182E768e580b3A6DF243A75D601ad521`](https://www.oklink.com/x-layer-testnet/address/0xc17cdBae182E768e580b3A6DF243A75D601ad521), with the `TapeOutLocal` stand-in (processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`: Life #2, 4-bit CPU #3), window 120 s, no runner ([deployments/1952.json](../deployments/1952.json), [docs/testnet-run.md](testnet-run.md)) |
+| X Layer testnet (chain 1952): Overclock v2 | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742), with the `TapeOutLocal` stand-in (processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`: Life #2, 4-bit CPU #3), window 120 s, no runner ([deployments/1952.json](../deployments/1952.json), [docs/testnet-run.md](testnet-run.md)) |
 | Every mainnet transaction | [docs/mainnet-run.md](mainnet-run.md) (Game of Life), [docs/headline-demos.md](headline-demos.md) (CPU and digit net) |
 
 ## Access link

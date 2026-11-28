@@ -58,8 +58,8 @@ Headline results, all on mainnet with a cheat caught on-chain in each run:
 
 **X Layer testnet (chain 1952)**: v2 playground from `deploy-stack.js`, see [deployments/1952.json](deployments/1952.json)
 and the recorded runs in [docs/testnet-run.md](docs/testnet-run.md).
-Overclock v2 `0xc17cdBae182E768e580b3A6DF243A75D601ad521` (bond 0.001 OKB + 100% of the fee, window 120 s, 2% fee), TapeOutLocal factory
-`0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`, processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`
+Overclock v2 `0x52bD3f18263c4b05cE7550B5c601780F9A495742` (bond 0.001 OKB + 100% of the fee, window 120 s, 2% fee), TapeOutLocal factory
+`0xa348712FBB2C472b2e4685A9b727D29c66D35726`, processor `0x08348aec35f3a7a94fd11814f376b955e335d4e5`
 (life #2, cpu #3). It uses the **TapeOutLocal stand-in, not the real TapeOut**, and **no forced-error runner**
 (`runner` is zero), so forced errors have only run on a local chain. The older 19 Oct playground predates v2 and is superseded.
 

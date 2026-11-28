@@ -1,21 +1,22 @@
 {
  "chainId": 1952,
- "overclock": "0xc17cdBae182E768e580b3A6DF243A75D601ad521",
- "factory": "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
+ "overclock": "0x52bD3f18263c4b05cE7550B5c601780F9A495742",
+ "factory": "0xa348712FBB2C472b2e4685A9b727D29c66D35726",
  "bond": "1000000000000000",
  "window": 120,
  "feeBps": 200,
  "bondBps": 10000,
+ "maxLeafGas": 16000000,
  "runner": "0x0000000000000000000000000000000000000000",
  "treasury": "0xA9B480C2694aa3F16cd109FCD2C91aCbf3BC689F",
  "tapeout": "TapeOutLocal stand-in",
  "machines": {
   "life": {
-   "processor": "0x85a7fab28006af952f95333507c5542a8a8a8bff",
+   "processor": "0x08348aec35f3a7a94fd11814f376b955e335d4e5",
    "circuitId": 2
   },
   "cpu": {
-   "processor": "0x85a7fab28006af952f95333507c5542a8a8a8bff",
+   "processor": "0x08348aec35f3a7a94fd11814f376b955e335d4e5",
    "circuitId": 3
   }
  }
