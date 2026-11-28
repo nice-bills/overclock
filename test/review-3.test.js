@@ -66,8 +66,9 @@ test('F-2: two honest operators that both committed to the same claim do not tra
   await Promise.all([a.tick(), b.tick()]);
   // then the two bots keep polling, as `overclock operator` does every 4 s, for a short while
   for (let i = 0; i < 4; i++) { await a.tick(); await b.tick(); }
-  const takeovers = log.filter((e) => e.events?.some((x) => x.name === 'TakenOver')).length;
-  console.log(`    F-2: ${takeovers} takeovers between two honest operators in 5 polls each; claimant now ${(await oc.jobs(jobId)).claimant === opA.address ? 'A' : 'B'}`);
+  const tk = log.filter((e) => e.events?.some((x) => x.name === 'TakenOver')), takeovers = tk.length;
+  const avg = takeovers ? Math.round(tk.reduce((s, e) => s + e.gas, 0) / takeovers) : 0;
+  console.log(`    F-2: ${takeovers} takeovers between two honest operators in 5 polls each (${avg} gas each); claimant now ${(await oc.jobs(jobId)).claimant === opA.address ? 'A' : 'B'}`);
   assert.ok(takeovers <= 1, `the claim changed hands ${takeovers} times: two honest operators trade it back and forth on every poll, each paying gas, until the window ends`);
 });
 
