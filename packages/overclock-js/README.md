@@ -40,7 +40,7 @@ The package also re-exports the pieces it is built from (`Operator`, `Challenger
 
 ## Try it
 
-From the repository root, on a local dev node (nothing leaves your machine):
+Clone the [repository](https://github.com/nice-bills/overclock); from its root, on a local dev node (nothing leaves your machine):
 
 ```sh
 npm run build                                   # compile the contracts once
@@ -56,4 +56,4 @@ The script deploys a throwaway stack (a mock TapeOut processor holding a real 8-
 - It targets Overclock v2 (per-job bond `bondFor(jobId)`). `verifyClaim` only tells you; to dispute a bad claim, run the repository's `Challenger`, which plays the 16-way dissection.
 - Status is computed from the latest block's time, so a quiet chain can show `claimed` a little after the window ended. `finalize` itself is judged by the contract.
 - `runLocally` and `verifyClaim` hold the whole trace in memory, and switch to the streaming engine for traces above 2^27 leaves (`stream` option).
-- This package lives in the Overclock repository and imports its `src/` modules directly. It is not published to npm: shipping it needs a build step that vendors those modules.
+- Install it with `npm install overclock-js ethers` (ethers v6 is a peer dependency). The published package is a bundle: `npm pack` and `npm publish` run `prepack`, which bundles the repository's `src/` modules into `dist/` and ships the compiled contract ABIs in `build/`. `examples/` and the tests stay in the repository.

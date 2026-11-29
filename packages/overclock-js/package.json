@@ -1,34 +1,51 @@
 {
   "name": "overclock-js",
   "version": "0.1.0",
-  "description": "Post a TapeOut circuit job to Overclock, watch it settle, and read a verified result",
+  "description": "TapeCode library for Overclock: post a TapeOut circuit job to X Layer, watch it settle, and read a verified result",
   "type": "module",
   "license": "MIT",
-  "main": "./src/index.js",
+  "author": "nice-bills",
+  "homepage": "https://github.com/nice-bills/overclock/tree/main/packages/overclock-js#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nice-bills/overclock.git",
+    "directory": "packages/overclock-js"
+  },
+  "bugs": {
+    "url": "https://github.com/nice-bills/overclock/issues"
+  },
+  "main": "./dist/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "files": [
-    "src",
-    "examples",
-    "README.md"
+    "dist",
+    "build",
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "example": "node examples/post-and-read.js"
-  },
-  "dependencies": {
-    "@noble/hashes": "^1.3.2"
+    "example": "node examples/post-and-read.js",
+    "prepack": "node ../../scripts/bundle-overclock-js.js --out ."
   },
   "peerDependencies": {
     "ethers": "^6.0.0"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "overclock",
     "tapeout",
+    "tapecode",
     "optimistic",
-    "x-layer"
+    "fraud-proof",
+    "circuits",
+    "x-layer",
+    "okx"
   ]
 }
