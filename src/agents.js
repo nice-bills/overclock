@@ -168,6 +168,10 @@ class Agent {
   }
 }
 
+// Overclock.claimCommitment, computed off-chain
+const commitmentOf = (i, who, { root, outputs, newState }) => keccak256(AbiCoder.defaultAbiCoder().encode(['uint256', 'address', 'bytes32', 'bytes', 'bytes'], [i, who, root, outputs, newState]));
+const sameClaim = (job, c) => job.traceRoot === c.root && job.outputs === c.outputs && job.newState === c.newState;
+
 const plain = (args) => Object.fromEntries(Object.entries(args.toObject()).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v]));
 
 export class Operator extends Agent {
@@ -184,6 +188,7 @@ export class Operator extends Agent {
     this.lastError = new Map(); // jobId -> the last error handling it (claim_job reports it)
     this.commit = opts.commit ?? true; // commit to each honest claim a block ahead (R-10)
     this.committed = new Map(); // jobId -> { root, outputs, newState } of a claim we committed to
+    this.rebuilt = new Set(); // jobs whose commitment we looked for after a restart
   }
 
   async tick() {
@@ -233,7 +238,15 @@ export class Operator extends Agent {
       try {
         await this.send(fault >= 0 ? 'claims a wrong result' : 'claims the result', 'claim', i, claim.root, claim.outputs, claim.newState, { value: await this.oc.bondFor(i) });
       } catch (e) {
-        if (!(await this.takeOver(i, me))) throw e;
+        if (await this.takeOver(i, me)) return;
+        // lost the race to an identical claim whose commitment is as old as ours or older (F-2): it
+        // keeps the job, and there is nothing for us to do
+        const now = await readJob(this.oc, i).catch(() => null);
+        if (now && sameClaim(now, claim) && now.claimant.toLowerCase() !== me) {
+          this.log({ who: this.name, what: `leaves job ${i} to ${now.claimant}, which holds the same claim with an earlier or equal commitment` });
+          return;
+        }
+        throw e;
       }
     } else if (await this.takeOver(i, me, job)) {
       // a copy of our committed claim got in first; it is ours now
@@ -254,7 +267,7 @@ export class Operator extends Agent {
   // commitClaim transaction, and the copy stores the same block (I-2). Contracts without commitClaim
   // (v1) are claimed without one. Returns true if the claim is committed.
   async commitTo(i, me, { root, outputs, newState }) {
-    const c = keccak256(AbiCoder.defaultAbiCoder().encode(['uint256', 'address', 'bytes32', 'bytes', 'bytes'], [i, me, root, outputs, newState]));
+    const c = commitmentOf(i, me, { root, outputs, newState });
     let at;
     try { at = await this.oc.claimCommits(c); } catch { return false; } // no commitClaim on this contract
     if (at !== 0n) return true;
@@ -267,16 +280,35 @@ export class Operator extends Agent {
   }
 
   // Someone else holds a claim identical to the one we committed to: claim it again, which takes it over
-  // (the copier gets its bond back). Returns true if we did.
+  // (the copier gets its bond back). The contract lets only a strictly earlier commitment take over
+  // (F-2), so we try only when ours is older than the claim and than the claimant's own commitment,
+  // and at most once per job. Returns true if we did.
   async takeOver(i, me, job) {
-    const mine = this.committed.get(i);
-    if (!mine) return false;
     job ??= await readJob(this.oc, i);
     if (job.finalized || job.claimant === '0x0000000000000000000000000000000000000000' || job.claimant.toLowerCase() === me) return false;
-    if (job.traceRoot !== mine.root || job.outputs !== mine.outputs || job.newState !== mine.newState) return false;
-    this.committed.delete(i); // one try: a refused takeover is not retried
+    let mine = this.committed.get(i);
+    if (!mine) {
+      // a restarted operator forgets its commitments: one to exactly this claim under our address
+      // counts only once our own trace gives the same result (anyone can store any commitment hash)
+      if (this.rebuilt.has(i) || !this.commit) return false;
+      this.rebuilt.add(i);
+      const c = { root: job.traceRoot, outputs: job.outputs, newState: job.newState };
+      let at = 0n;
+      try { at = await this.oc.claimCommits(commitmentOf(i, me, c)); } catch { return false; }
+      if (at === 0n) return false;
+      const { t, tree } = await this.trace(job, -1);
+      mine = { root: tree.root, outputs: bytesToHex(pack(t.outputs)), newState: bytesToHex(pack(t.newState)) };
+      if (!sameClaim(job, mine)) return false;
+    }
+    if (!sameClaim(job, mine)) return false;
+    this.committed.delete(i); // one try: a refused or successful takeover is not repeated
+    const [ours, theirs, claimBlock] = await Promise.all([
+      this.oc.claimCommits(commitmentOf(i, me, mine)),
+      this.oc.claimCommits(commitmentOf(i, job.claimant, mine)),
+      this.oc.jobs(i).then((j) => j.claimBlock),
+    ]);
+    if (ours === 0n || ours >= claimBlock || (theirs !== 0n && ours >= theirs)) return false;
     await this.send('takes over a copy of its claim', 'claim', i, mine.root, mine.outputs, mine.newState, { value: await this.oc.bondFor(i) });
-    this.committed.set(i, mine);
     return true;
   }
 
