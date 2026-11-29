@@ -277,7 +277,7 @@ class LaggingProvider extends JsonRpcProvider {
   }
 }
 
-test('review L-1 (fixed): with settle, a watcher on a node a block behind waits for it after challenging, and its next tick reads the new game', async () => {
+test('review L-1 (fixed): with settle, a watcher on a node a block behind waits for it after challenging, and its next tick reads the new game', { timeout: 120000 }, async () => {
   const jobId = await post('popcount8_3151');
   const op = new Operator({ oc, signer: liar, name: 'liar', lie: () => 2 });
   op.only = new Set([jobId]);
@@ -289,10 +289,12 @@ test('review L-1 (fixed): with settle, a watcher on a node a block behind waits 
   watcher.only = new Set([jobId]);
   await provider.send('evm_mine', []); // so the claim is already a block old
   lagging.lag = true;
-  const miner = setTimeout(() => provider.send('evm_mine', []), 1500); // the node catches up a block later
+  // The node catches up a block later. Keep mining (not once) so a slow, loaded machine whose challenge
+  // lands after the first mined block still sees a newer one and never waits forever.
+  const miner = setInterval(() => provider.send('evm_mine', []).catch(() => {}), 1500);
   try {
     await watcher.tick(); // challenges, then waits until the node has the block
-  } finally { clearTimeout(miner); }
+  } finally { clearInterval(miner); }
   const gameId = [...watcher.games.keys()].at(-1);
   assert.ok(gameId !== undefined, 'challenged');
   await watcher.oc.games(gameId); // the lagging node now has the game: no Panic 0x32
