@@ -25,7 +25,7 @@
 // carry in a UTC day.
 //
 // HTTP mode only answers /mcp for its own host names (127.0.0.1, localhost and --host at the port, the PUBLIC_URL
-// host, and OVERCLOCK_ALLOWED_HOSTS=host:port,...), which stops DNS rebinding. With OVERCLOCK_HTTP_TOKEN set,
+// host, Render's RENDER_EXTERNAL_HOSTNAME, and OVERCLOCK_ALLOWED_HOSTS=host:port,...), which stops DNS rebinding. With OVERCLOCK_HTTP_TOKEN set,
 // every /mcp request needs "Authorization: Bearer <token>"; with OVERCLOCK_PRIVATE_KEY it must be set. Sessions are
 // capped: OVERCLOCK_MAX_SESSIONS in all (default 500), OVERCLOCK_MAX_SESSIONS_PER_IP (default 50).
 
@@ -165,6 +165,7 @@ if (http) {
     const p = srv.address().port;
     const list = new Set([`127.0.0.1:${p}`, `localhost:${p}`, `[::1]:${p}`, `${host}:${p}`]);
     if (PUBLIC_URL) list.add(new URL(PUBLIC_URL).host);
+    if (env('RENDER_EXTERNAL_HOSTNAME')) list.add(env('RENDER_EXTERNAL_HOSTNAME')); // set by Render for the service's own public name
     for (const h of (env('OVERCLOCK_ALLOWED_HOSTS') ?? '').split(',').map((x) => x.trim()).filter(Boolean)) list.add(h);
     return [...list].map((h) => h.toLowerCase());
   };

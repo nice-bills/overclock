@@ -57604,6 +57604,7 @@ if (http2) {
     const p = srv.address().port;
     const list = /* @__PURE__ */ new Set([`127.0.0.1:${p}`, `localhost:${p}`, `[::1]:${p}`, `${host}:${p}`]);
     if (PUBLIC_URL) list.add(new URL(PUBLIC_URL).host);
+    if (env("RENDER_EXTERNAL_HOSTNAME")) list.add(env("RENDER_EXTERNAL_HOSTNAME"));
     for (const h of (env("OVERCLOCK_ALLOWED_HOSTS") ?? "").split(",").map((x) => x.trim()).filter(Boolean)) list.add(h);
     return [...list].map((h) => h.toLowerCase());
   };

@@ -397,6 +397,19 @@ test('review H-3 (fixed): the HTTP MCP server refuses a key without OVERCLOCK_HT
   }
 });
 
+test('hosted on Render: the service answers its own public name (RENDER_EXTERNAL_HOSTNAME) and still refuses others', { timeout: 60000 }, async () => {
+  // The H-3 host check refused every request on Render (29 Nov): the public name reaches us only as Host.
+  const s = startMcp(['--read-only'], { OVERCLOCK: await oc.getAddress(), RENDER_EXTERNAL_HOSTNAME: 'overclock-mcp-testnet.onrender.com' });
+  try {
+    await s.ready;
+    const ours = await rawPost(s.port, '/mcp', INIT, { host: 'overclock-mcp-testnet.onrender.com' });
+    assert.equal(ours.status, 200, ours.body);
+    assert.equal((await rawPost(s.port, '/mcp', INIT, { host: 'rebind.evil.example' })).status, 403, 'foreign Host refused');
+  } finally {
+    s.child.kill('SIGKILL');
+  }
+});
+
 test('review L-6 (fixed): HTTP sessions are capped per IP; the least recently used idle one makes room', { timeout: 60000 }, async () => {
   const s = startMcp([], { OVERCLOCK_MAX_SESSIONS_PER_IP: '2' });
   try {
