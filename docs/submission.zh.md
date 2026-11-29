@@ -103,7 +103,7 @@ Overclock 在同一套协议上做两件事。
 | AlephTape 的 processor | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54)：#11，他们的手写数字识别网络（161,080 个门） |
 | FAB-Genisis processor（FabX 矿机） | [`0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6`](https://www.oklink.com/x-layer/address/0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6)：#54、#1648、#325、#2346、#4890、#4897、#310、#4832 已有证书 |
 | FabX 参考 processor（官方 Gate Challenge 参考电路，`id == taskId`） | [`0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C`](https://www.oklink.com/x-layer/address/0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C) |
-| X Layer 测试网（链 ID 1952）：Overclock v2 | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742)，使用 `TapeOutLocal` 替身合约（processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`：生命游戏 #2、4 位 CPU #3），挑战期 120 秒，没有强制错误运营者（[deployments/1952.json](../deployments/1952.json)，[docs/testnet-run.md](testnet-run.md)） |
+| X Layer 测试网（链 ID 1952）：Overclock v2 | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742)，使用 `TapeOutLocal` 替身合约（processor `0x08348aec35f3a7a94fd11814f376b955e335d4e5`：生命游戏 #2、4 位 CPU #3），挑战期 120 秒，没有强制错误运营者（[deployments/1952.json](../deployments/1952.json)，[docs/testnet-run.md](testnet-run.md)） |
 | 全部主网交易 | [docs/mainnet-run.md](mainnet-run.md)（生命游戏），[docs/headline-demos.md](headline-demos.md)（CPU 与数字识别网络） |
 
 ## 访问链接
