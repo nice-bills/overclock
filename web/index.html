@@ -484,6 +484,26 @@ footer a:hover { color: var(--ink); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }
 @media (max-width: 640px) { nav { position: static; } .tabs { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: center; border-radius: 18px; } .tabs a { padding: 6px 11px; font-size: 13px; white-space: nowrap; } }
 
+/* in plain words */
+.plain { display: grid; gap: 18px; }
+.plain ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0; counter-reset: p; }
+.plain li { counter-increment: p; display: grid; gap: 10px; align-content: start; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--muted); font-size: 15px; line-height: 1.55; }
+.plain li::before { content: counter(p); font: 500 11px/1 var(--mono); color: var(--accent); }
+.plain li b { color: var(--ink); font-weight: 500; }
+@media (max-width: 800px) { .plain ol { grid-template-columns: 1fr; } }
+
+/* certificates */
+.finding { border-color: color-mix(in srgb, var(--lie) 45%, var(--line)); background: linear-gradient(180deg, var(--lie-soft), var(--sheet) 70%); }
+.finding h2 { font-size: clamp(22px, 2.2vw, 32px); }
+.fails { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.fails .card { background: var(--bg); border-color: color-mix(in srgb, var(--lie) 35%, var(--line)); }
+.fails .what { font-size: 15px; }
+.fails .what code, .certtable code { font: 500 12px/1.4 var(--mono); }
+.certtable td, .certtable th { vertical-align: top; }
+.certtable .tag { margin-bottom: 4px; }
+.certtable small { display: block; color: var(--muted); font-size: 12px; }
+.examples button { white-space: normal; text-align: left; line-height: 1.3; }
+
 /* the Floor, circuit pages, owner lookup */
 .tag.info { background: var(--blue-soft); color: var(--blue); }
 .back { font-size: 13px; color: var(--muted); text-decoration: none; justify-self: start; }
@@ -498,6 +518,8 @@ footer a:hover { color: var(--ink); }
 .cell.s-running { background: var(--warn); box-shadow: none; }
 .cell.s-final { background: var(--blue); box-shadow: none; }
 .cell.s-certified { background: var(--accent); box-shadow: 0 0 8px var(--glow); }
+.cell.s-failed { background: var(--lie); box-shadow: 0 0 8px var(--lie-soft); }
+.cell.s-unsound { background: transparent; box-shadow: inset 0 0 0 2px var(--warn); }
 .cell:hover { outline: 2px solid var(--ink); outline-offset: 1px; position: relative; }
 .shape { display: grid; gap: 10px; }
 .shapehead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 14px; }
@@ -518,6 +540,7 @@ footer a:hover { color: var(--ink); }
     <a class="mark" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v2.5M12 1.5v2.5M16 1.5v2.5M8 20v2.5M12 20v2.5M16 20v2.5M1.5 8h2.5M1.5 12h2.5M1.5 16h2.5M20 8h2.5M20 12h2.5M20 16h2.5" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="6" height="6" rx="1" fill="#c8ff3a"/></svg>Overclock</a>
     <div class="tabs">
       <a href="#floor" id="tab-floor">The Floor</a>
+      <a href="#certs" id="tab-certs">Certificates</a>
       <a href="#owner" id="tab-owner">Owner lookup</a>
       <a href="#board" id="tab-board">Job board</a>
       <a href="#replay" id="tab-replay">Replay</a>
@@ -534,10 +557,10 @@ footer a:hover { color: var(--ink); }
     <header class="hero">
       <div class="field" aria-hidden="true"><canvas id="field"></canvas></div>
       <div>
-        <span class="eyebrow rise" id="heroTag"><i></i>Live on X Layer mainnet · built on TapeOut</span>
+        <span class="eyebrow rise" id="heroTag"><i></i>v1 live on X Layer mainnet · v2 on testnet · built on TapeOut</span>
         <a class="herolive rise" id="heroLive" href="#board" hidden style="--d:.36s"></a>
         <h1 class="rise" style="--d:.08s"><span class="l">Every machine on X Layer, running.</span><span class="hl">Every design, proven.</span></h1>
-        <p class="lede rise" style="--d:.16s">Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond.</p>
+        <p class="lede rise" style="--d:.16s">Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
         <div class="cta rise" style="--d:.24s">
           <a class="btn primary" href="#floor">See the Floor <span class="arr">→</span></a>
           <a class="btn" href="#owner">Find your circuits</a>
@@ -549,10 +572,10 @@ footer a:hover { color: var(--ink); }
         <figcaption class="chipcap"><span>TapeOut circuit #5 · <b>tap a gate to cheat</b></span><span id="chipState">&nbsp;</span></figcaption>
       </figure>
       <div class="proof rise" style="--d:.45s">
-        <a href="#floor"><b class="hot" id="cMachines">—</b><span>machines run, of <span id="cTotal">—</span> on the Floor</span></a>
-        <a href="#floor"><b id="cCerts">—</b><span>certificates issued</span></a>
-        <a href="#floor"><b id="cSteps">—</b><span>steps settled on X Layer</span></a>
-        <a href="https://www.oklink.com/x-layer/tx/0xf9e3738e5cc9ce905197526b755579d2da0d416b6ba07d5cdbe0a717bfd2ea6d"><b>42,003×</b><span>less gas: a 4-bit CPU, 10,000 beats</span></a>
+        <a href="#certs"><b class="lie" id="cFail">—</b><span>“verified” FabX miners fail FabX's own tests, of <span id="cCerts">—</span> certificates issued</span></a>
+        <a href="https://www.oklink.com/x-layer/tx/0xf9e3738e5cc9ce905197526b755579d2da0d416b6ba07d5cdbe0a717bfd2ea6d"><b class="hot">42,003×</b><span>less gas: a 4-bit CPU, 10,000 beats</span></a>
+        <a href="https://www.oklink.com/x-layer-testnet/tx/0xf6ae8766fb1e2de06216944a6489ff5be9f11777337d4e009fa79e0699ddf14c"><b>1 in 1.6M</b><span>steps was wrong. A liar was caught on X Layer testnet and lost its bond</span></a>
+        <a href="https://www.oklink.com/x-layer/tx/0xa4fbe532791e6220310618304ce7f4f908a80411a887986984e0c7819a2a0bff"><b>1 gate</b><span>is all a proof needs: 347,509 gas on mainnet</span></a>
       </div>
     </header>
 
@@ -560,6 +583,15 @@ footer a:hover { color: var(--ink); }
       <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>resolveLeaf · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
       <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>resolveLeaf · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
     </div></div>
+
+    <section class="plain reveal">
+      <span class="sec-label"><b>00</b>In plain words</span>
+      <ol>
+        <li><b>Someone runs the job off-chain</b> and puts down a deposit, called a bond, on their answer.</li>
+        <li><b>Anyone can re-run it for free.</b> If the answer is wrong they challenge it: both sides narrow the job down to the one gate that differs.</li>
+        <li><b>The contract checks that one gate.</b> The liar loses the bond. Nobody pays to check unless someone disagrees: results are assumed right until someone proves otherwise (“optimistic”).</li>
+      </ol>
+    </section>
 
     <section class="versus reveal">
       <span class="sec-label"><b>01</b>Measured on X Layer mainnet</span>
@@ -617,8 +649,8 @@ footer a:hover { color: var(--ink); }
       </div>
       <div class="pinout" id="pinout">
         <div class="pr" data-step="0"><span>1</span><b>POST</b><p>Name any taped-out circuit, a starting state and a number of beats. Attach a fee.</p></div>
-        <div class="pr" data-step="1"><span>2</span><b>CLAIM</b><p>An operator runs it off-chain and posts the result with a Merkle root over every wire value, plus a bond.</p></div>
-        <div class="pr lie" data-step="2"><span>3</span><b>CHALLENGE</b><p>A watcher re-runs it for free. If the roots differ, both sides narrow the trace, sixteen ways a move, until one step is left.</p></div>
+        <div class="pr" data-step="1"><span>2</span><b>CLAIM</b><p>An operator runs it off-chain and posts the result with a Merkle root (a short fingerprint of every wire value), plus a bond: a deposit they lose if the result is wrong.</p></div>
+        <div class="pr lie" data-step="2"><span>3</span><b>CHALLENGE</b><p>A watcher, anyone who re-runs the job for free, disagrees with the result. If the roots differ, both sides narrow the trace, sixteen ways a move, until one step is left.</p></div>
         <div class="pr lie" data-step="4"><span>4</span><b>RESOLVE</b><p>The contract recomputes that NAND, LATCH or REF wire from the circuit's on-chain netlist. The liar loses the bond.</p></div>
         <div class="pr" data-step="5"><span>5</span><b>FINALIZE</b><p>Nobody challenged in the window: the result is final and the operator is paid.</p></div>
       </div>
@@ -853,7 +885,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued, running, final or certified. Open a cell for its page.</p>
+      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer) or certified (checked on every input). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
     </div>
     <div class="specs" id="floorSpecs"></div>
     <section>
@@ -866,6 +898,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     <div id="floorGrid"></div>
   </main>
 
+  <main class="view" id="certs" hidden>
+    <div class="intro">
+      <h1>Certificates</h1>
+      <p>A certificate checks a FabX miner against FabX's own official reference on every possible input, not a sample, and says what it found. Each one is a file anyone can re-check.</p>
+    </div>
+    <div id="certsBody"></div>
+  </main>
+
   <main class="view" id="owner" hidden>
     <div class="intro">
       <h1>Find your circuits</h1>
@@ -876,6 +916,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <label class="wide">Address<input id="ownerInput" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
         <div class="wide row"><button type="submit" class="btn primary">Look up</button><span class="label" id="ownerNote" role="status"></span></div>
       </form>
+      <div class="card"><h3>Try an example</h3><div class="row" id="ownerExamples"></div><p class="label">Real owners from the certificates and the census. Nothing is sent.</p></div>
       <div class="card"><h3>Or connect a wallet</h3><div id="ownerWallet"><p class="label">Looking for a wallet…</p></div><p class="label">Connecting only reads your address. It sends nothing.</p></div>
     </section>
     <div id="ownerOut"></div>
@@ -886,7 +927,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   </main>
 
   <footer>
-    <span>Overclock · optimistic execution for TapeOut circuits</span>
+    <span>Overclock · optimistic execution (assumed right until proven wrong) for TapeOut circuits</span>
     <a href="https://github.com/nice-bills/overclock">github.com/nice-bills/overclock</a>
   </footer>
 </div>
@@ -896,8 +937,8 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 <script>
 // The views on one page: the landing (no hash), #floor, #owner, #c/<processor>/<id>, #board, #replay, #try and #run.
 (function () {
-  const VIEWS = ['floor', 'owner', 'board', 'replay', 'try', 'run'];
-  const TITLES = { home: 'Overclock', floor: 'Overclock · The Floor', owner: 'Overclock · Find your circuits', circuit: 'Overclock · Circuit', board: 'Overclock · Job board', replay: 'Overclock · Replay', try: 'Overclock · Your circuit', run: 'Overclock · Run a job' };
+  const VIEWS = ['floor', 'certs', 'owner', 'board', 'replay', 'try', 'run'];
+  const TITLES = { home: 'Overclock', floor: 'Overclock · The Floor', certs: 'Overclock · Certificates', owner: 'Overclock · Find your circuits', circuit: 'Overclock · Circuit', board: 'Overclock · Job board', replay: 'Overclock · Replay', try: 'Overclock · Your circuit', run: 'Overclock · Run a job' };
   const show = () => {
     const h = location.hash.split('?')[0];
     const view = h.startsWith('#c/') ? 'circuit' : VIEWS.includes(h.slice(1)) ? h.slice(1) : 'home';
@@ -1213,6 +1254,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 <script src="try.js"></script>
 <script id="run-config" type="application/json">null</script>
 <script src="run.js"></script>
+<script id="certs-data" type="application/json">null</script>
 <script id="runs-data" type="application/json">null</script>
 <script src="floor.js"></script>
 <script>

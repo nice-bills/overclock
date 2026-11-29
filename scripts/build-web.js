@@ -1,10 +1,10 @@
 // Inline web/demo-run.json, the mainnet run web/live-run.json (which the replay prefers), the job board script and its event snapshot,
-// the circuit census (docs/census.json), the runner's index (web/runs.json), the evaluator (src/tap02.js), web/try.js,
+// the circuit census (docs/census.json), the certificates (docs/certificates/*.json), the runner's index (web/runs.json), the evaluator (src/tap02.js), web/try.js,
 // web/run.js and web/floor.js with their network configs, and the language switch (web/i18n.js with the Chinese dictionary web/i18n-zh.js) into web/index.html, producing one
 // self-contained page (web/overclock.html) that can be uploaded as a DeWEB site or opened from disk.
 //
 //   node scripts/build-web.js [run.json] [out.html]
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 
 const json = (path) => readFileSync(path, 'utf8').trim().replace(/</g, '\\u003c');
 const page = readFileSync('web/index.html', 'utf8');
@@ -34,6 +34,32 @@ const compactCensus = ({ summary, featured, tooBig, heldBack }) => {
 const census = existsSync('docs/census.json')
   ? JSON.stringify(compactCensus(JSON.parse(readFileSync('docs/census.json', 'utf8')))).replace(/</g, '\\u003c')
   : 'null';
+// The certificates (docs/certificates/*.json, made by scripts/certify.js), compact: one row each with the verdict, what was
+// checked, the first failing input, the owner wallet (docs/certificate-meta.json) and the ids of the circuits with the same
+// netlist, which the certificate covers. The page lists them (#certs) and shows the verdict on each circuit's page.
+const certBundle = (() => {
+  if (!existsSync('docs/certificates')) return 'null';
+  const meta = existsSync('docs/certificate-meta.json') ? JSON.parse(readFileSync('docs/certificate-meta.json', 'utf8')).circuits : {};
+  const rows = readdirSync('docs/certificates').filter((f) => f.endsWith('.json')).sort().map((file) => {
+    const c = JSON.parse(readFileSync(`docs/certificates/${file}`, 'utf8'));
+    const d = c.design, ch = c.challenge, ov = c.officialVectors || {};
+    const m = meta[`${d.processor.toLowerCase()}:${d.id}`] || {};
+    const cover = String(c.coverage || c.inputsCovered || '');
+    const all = cover.match(/^all (\d+) inputs/), sweep = cover.match(/\+ (\d+) LFSR inputs/);
+    const f = ov.firstFailure || null;
+    const div = (c.findings || []).find((x) => x.code === 'divergence');
+    return {
+      file, proc: d.processor, id: d.id, task: (ch.name.match(/^GC-\d+/) || [''])[0], title: m.title || '', zh: ch.name.replace(/^GC-\d+\s*/, ''),
+      owner: m.owner || '', verdict: c.verdict, fabx: d.status === 1, gates: d.gates, nIn: d.nIn, nOut: d.nOut, nState: d.nState, kind: ch.kind,
+      allInputs: all ? Number(all[1]) : 0, sweep: sweep ? Number(sweep[1]) : 0, mismatches: c.mismatches, first: c.firstFailingInput || '',
+      official: { passed: ov.passed ?? 0, failed: ov.failed ?? 0, total: ov.total ?? 0, constant: !!ov.referenceConstant },
+      fail: f && { index: f.index, cycle: f.cycle, input: f.input, expected: f.expected, got: f.got },
+      diverge: div ? { n: div.mismatches, input: div.firstInput } : null,
+      issuedAt: c.issuedAt, chain: c.chain.settlement, covers: (c.shape.covers || []).map((x) => x.id), sameNetlist: c.shape.count,
+    };
+  });
+  return JSON.stringify({ certs: rows }).replace(/</g, '\\u003c');
+})();
 const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const i18nZh = readFileSync('web/i18n-zh.js', 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -95,6 +121,7 @@ html = swap(html, '<script src="tap02.js"></script>', `<script>\n${tap02}</scrip
 html = swap(html, '<script src="try.js"></script>', `<script>\n${tryJs}</script>`);
 html = swap(html, '<script id="run-config" type="application/json">null</script>', `<script id="run-config" type="application/json">${runConfig}</script>`);
 html = swap(html, '<script src="run.js"></script>', `<script>\n${runJs}</script>`);
+html = swap(html, '<script id="certs-data" type="application/json">null</script>', `<script id="certs-data" type="application/json">${certBundle}</script>`);
 html = swap(html, '<script id="runs-data" type="application/json">null</script>', `<script id="runs-data" type="application/json">${runs}</script>`);
 html = swap(html, '<script src="floor.js"></script>', `<script>\n${floorJs}</script>`);
 writeFileSync(out, html);

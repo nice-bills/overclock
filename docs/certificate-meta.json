@@ -1,0 +1,37 @@
+{
+ "source": "The owner wallet of each certified miner as listed in docs/outreach/READY-TO-SEND.md section 3 (a test keeps the two in step), and the English name of its FabX challenge. Read by scripts/build-web.js.",
+ "circuits": {
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:54": {
+   "owner": "0x99bfE0dD4DFA1bde22b2D2b918F974834CAA729E",
+   "title": "single-bit inverter"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:1648": {
+   "owner": "0x7b653Fe7Bc46E8a199a25F2227dBcAB1954B4150",
+   "title": "4-bit binary to Gray code converter"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:325": {
+   "owner": "0xFF5c331039b57700ee089091b726dC42C24e6dBA",
+   "title": "4-bit adder with carry-in"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:2346": {
+   "owner": "0xF28f28FbAC9f00E2fB1c99ae879FbA40DF183F26",
+   "title": "8-bit synchronous UART receiver"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:4890": {
+   "owner": "0x72404Fd83e6CAD26d3a4c56B93a34679E5273Ecd",
+   "title": "4-bit equality comparator"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:4897": {
+   "owner": "0xE934F23aF3B9beBB599f8e165bcF8C20198E0Ed2",
+   "title": "4-bit all-zero detector"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:310": {
+   "owner": "0x3FaEa08c18Dc8A922AB748eC20cf294391557bAc",
+   "title": "4-way 4-bit 3-stage pipelined sorting network"
+  },
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:4832": {
+   "owner": "0x0de086898e61E84194ca5d363157DF88E1ae1776",
+   "title": "4-way 4-bit 3-stage pipelined sorting network"
+  }
+ }
+}
