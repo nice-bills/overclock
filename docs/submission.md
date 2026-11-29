@@ -91,9 +91,9 @@ finalized ([docs/mainnet-run.md](mainnet-run.md), [docs/headline-demos.md](headl
 **How the protocol works (v2).**
 
 1. Anyone **posts a job**: a taped-out circuit, inputs, starting state, beats, a fee. `postJob` is designed to refuse a circuit whose worst-case one-step check could exceed a bound; see
-   [the audit](security-audit.md) (I-1) and [the pre-mainnet review](review-opus.md) (R-1): the bound does not yet cover every circuit.
+   [the audit](security-audit.md) (I-1). R-1 and N-1 are fixed: adversarial shapes measure at most 74% of the bound ([review-2](review-2.md)).
 2. An operator **claims** the result with a bond that scales with the fee,
-   `bondFor(job) = minBond + fee × bondBps / 10,000`.
+   `bondFor(job) = (minBond + fee × bondBps / 10,000) << min(strikes, 32)`: each claim proven wrong doubles the next one's bond (R-3).
 3. A watcher who disagrees **challenges**. The claimant reveals 16 nodes four levels down, the contract
    hashes them up to check the parent, and the challenger picks one of 16: 181,840 steps settle in 5
    rounds instead of 18, and 10 billion in 9 instead of 34. Any number of watchers can dispute the same
@@ -102,7 +102,7 @@ finalized ([docs/mainnet-run.md](mainnet-run.md), [docs/headline-demos.md](headl
    the treasury, so a cheat who settles its own claim through an accomplice still loses half a bond.
 5. **Forced errors** (Truebit's answer to the verifier's dilemma): the runner posts a deliberate wrong
    claim now and then, committed in advance. The first watcher to catch it earns a jackpot from the
-   treasury's share. That is the design: **no runner is live on any deployment**, so today watchers earn only a liar's bond.
+   watchers' pool (half of each slashed amount, never swept), capped at the minimum bond (R-4, R-8). That is the design: **no runner is live on any deployment**, so today watchers earn only a liar's bond.
 6. Unchallenged results **finalize**, and any contract can read them or take a callback.
 
 **Why it needs TapeOut.** A fraud proof needs a single step a contract can re-execute. For the EVM that
@@ -126,8 +126,8 @@ public and challengeable.
    two transactions, using the circuit they've already taped out.
 3. **Contracts and apps that use circuit results** read `result(jobId)` or take an `onOverclockResult`
    callback (`contracts/Machine.sol` is a working example).
-4. **Operators and watchers**: miners and node runners with idle machines earn job fees, a liar's bond and
-   a liar's bond when they catch one (forced-error jackpots are designed but not running). Both bots ship in the CLI.
+4. **Operators and watchers**: miners and node runners with idle machines earn job fees, and half a
+   liar's bond when they catch one (forced-error jackpots are designed but not running). Both bots ship in the CLI.
 5. **AI agents**, through the MCP server and Claude Code plugin: verify a result before relying on it,
    buy computation, or run as a bonded operator or watcher.
 
@@ -237,7 +237,7 @@ All of it. The first commit is from Oct 17, 2026.
 
 - **v2 is on testnet, not mainnet.** The testnet deployment uses the `TapeOutLocal` stand-in and a 120 s window ([docs/testnet-run.md](testnet-run.md)). The mainnet contract is v1: it predates the fixes from our own audit, has
   no owner or upgrade path, and held 0 OKB when checked. Its bond (0.001 OKB) and window (10 minutes) are
-  demo parameters, as are the testnet's 120 s and `deploy.js`'s 600 s default. The window for the v2 mainnet
+  demo parameters, as is the testnet's 120 s. `deploy.js` defaults to 3,600 s, and on mainnet it refuses less. The window for the v2 mainnet
   deployment is not fixed yet; the audit says hours ([L-2](security-audit.md)).
 - **Certificates are issued on a local chain so far,** not on X Layer. The mainnet deployer wallet is
   small, so volume runs go to the testnet against mirrors of mainnet circuits until it is funded.
@@ -246,11 +246,13 @@ All of it. The first commit is from Oct 17, 2026.
 - **Audited in-house, not independently.**
 - **Forced errors are designed, not running.** No deployment has a runner (testnet `runner` is zero), so
   forced errors have only run on a local chain. The role would be trusted: one address, and a committed claim
-  is never slashed. The audit bounds its worst case by one bond, but the runner picks the bond's size and can
-  empty the pool, and anyone can `sweep()` it ([docs/review-opus.md](review-opus.md), R-4, R-8).
-- **The one-step gas bound has a known gap.** A wide-REF circuit can pass `postJob` with a check that costs
-  far more than the bound ([docs/review-opus.md](review-opus.md), R-1). A liar who loses can also re-claim
-  the same job, so bonds are paid per round (R-3).
+  is never slashed. Its worst case is one jackpot per job, at most the minimum bond, from the watchers' pool,
+  which `sweep()` can't touch (R-4, R-8 fixed in [docs/review-opus.md](review-opus.md)).
+- **The one-step gas bound** covers wide-REF and memory-heavy circuits since R-1 and N-1 were fixed
+  ([docs/review-2.md](review-2.md)), and each wrong claim on a job doubles the next claim's bond (R-3).
+- **Overclock trusts TapeOut's factory owner.** The factory is a UUPS proxy; its owner could upgrade `isCPU`
+  to accept a contract whose netlist changes, and jobs on such a contract could not be disputed correctly
+  ([docs/review-3.md](review-3.md), I-1).
 - **Results wait for the challenge window,** which suits batch jobs, verdicts and certificates, not
   instant trades.
 - **Revenue is a hypothesis.** The 2% fee is in the contract; certificate pricing and hosted watching
