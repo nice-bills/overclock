@@ -241,15 +241,17 @@
       <p class="muted">${x.mismatches === 0 ? T('This design matched its reference on all {n} inputs, settled as an Overclock job.', { n: fmt(x.inputs) }) : T('{m} mismatch{es} in {n} inputs', { m: fmt(x.mismatches), es: x.mismatches > 1 ? 'es' : '', n: fmt(x.inputs) }) + (x.firstFailingInput ? T('; first failing input {input}', { input: esc(x.firstFailingInput) }) : '') + T('.')}</p>
       <dl class="kv">${x.reference ? `<dt>${T('Reference')}</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>${T('Inputs checked')}</dt><dd>${fmt(x.inputs)}</dd><dt>${T('Mismatches')}</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>${T('Job')}</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
       : bundleOf(c).length ? '' : `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag same">${T('None yet')}</span></div><p class="muted">${T('A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit')}${c.kind === 'miner' ? T('; miner certificates are issued per shape, and this shape has {n} circuit{s}', { n: fmt(peers), s: plural(peers) }) : ''}${T('.')}</p></div>`);
+    const verdictFirst = bundleOf(c).length > 0, certSection = `<section><div class="sec-head"><h2>${T('Certificate')}</h2></div>${certCard}</section>`;
     el.innerHTML = `
       <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
         <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</p></div>
       <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
       <section><div class="sec-head"><h2>${T('What it is')}</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><code>${c.cpu}</code></dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd></dl>
         <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a></div></div></section>
-      <section><div class="sec-head"><h2>${T('Current state')}</h2></div>${runCards}</section>
-      <section><div class="sec-head"><h2>${T('Certificate')}</h2></div>${certCard}</section>
-      <section><div class="sec-head"><h2>${T('Direct cost vs Overclock')}</h2></div><div class="card">${costs(c, run)}</div></section>
+      ${verdictFirst ? certSection : ''}
+      ${c.viaCert ? '' : `<section><div class="sec-head"><h2>${T('Current state')}</h2></div>${runCards}</section>`}
+      ${verdictFirst ? '' : certSection}
+      ${c.viaCert ? '' : `<section><div class="sec-head"><h2>${T('Direct cost vs Overclock')}</h2></div><div class="card">${costs(c, run)}</div></section>`}
       <section><div class="sec-head"><h2>${T('Share')}</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
         <div class="row"><button type="button" class="btn" id="shareCopy">${T('Copy link')}</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">${T('Post on X')}</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
   }
@@ -294,7 +296,7 @@
   // "Try an example": real owners, from the bundled certificates and the census (the first two processors it features).
   function drawExamples() {
     const el = $('ownerExamples'), ex = [];
-    const f = bundle.find((x) => x.verdict === 'failed' && x.owner), g = bundle.find((x) => x.verdict === 'certified' && x.owner);
+    const f = [...bundle].filter((x) => x.verdict === 'failed' && x.owner).sort((a, b) => b.covers.length - a.covers.length)[0], g = bundle.find((x) => x.verdict === 'certified' && x.owner);
     if (f) ex.push([f.owner, T('Owner of miner #{id}, which fails FabX\'s tests', { id: f.id })]);
     if (g) ex.push([g.owner, T('Owner of miner #{id}, certified', { id: g.id })]);
     const seen = new Set();
