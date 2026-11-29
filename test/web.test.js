@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { readFileSync, mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import vm from 'node:vm';
 import ganache from 'ganache';
 import { BrowserProvider, ContractFactory, parseEther, AbiCoder } from 'ethers';
@@ -100,7 +100,7 @@ test('web: runs.json follows docs/runs-schema.md and is inlined', () => {
     const raw = JSON.stringify(['web/live-run.json', 'web/digits-live-run.json', 'web/cpu-live-run.json'].map(read));
     for (const t of r.txs) assert.ok(raw.includes(t.tx), `${t.tx} is in a recorded run`);
   }
-  assert.deepEqual(doc.certificates, [], 'no certificate is claimed before one has run');
+  assert.deepEqual(doc.certificates, [], 'the runner has issued no certificate yet; the bundled ones come from docs/certificates');
 });
 
 test('web: World is cut from the site', () => {
@@ -140,6 +140,17 @@ let browser = null;
 try { browser = await launch(); } catch (e) { /* no browser here */ }
 const e2e = { skip: browser ? false : 'no Playwright and Chromium here' };
 const ADDR = '0x65E9483960015EBDDC9EE37b184211E2802d9bcd';
+const FAB = '0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6';
+const certFiles = readdirSync(new URL('../docs/certificates/', import.meta.url)).filter((f) => f.endsWith('.json'));
+const CERTS = certFiles.map((f) => read(`docs/certificates/${f}`));
+const META = read('docs/certificate-meta.json').circuits;
+// census circuits a bundled certificate covers: the Floor draws them by verdict, not as queued
+const UNSOUND_ON_FLOOR = (() => {
+  const cen = read('docs/census.json'), keys = new Set([...cen.tooBig, ...cen.heldBack].map((x) => `${x.processor.toLowerCase()}:${x.id}`));
+  const covered = new Set();
+  for (const c of CERTS) for (const x of c.shape.covers) if (keys.has(`${x.processor.toLowerCase()}:${x.id}`) && c.verdict === 'unsound-reference') covered.add(`${x.processor.toLowerCase()}:${x.id}`);
+  return covered.size;
+})();
 const RUN_CIRCUIT = '#c/0xb00E17789f905234F1890C22E6C01015c10d2f54/11';
 
 async function open(hash, { width = 1280, height = 900, wallet = false, url = null, rpc = null, before = null } = {}) {
@@ -158,9 +169,10 @@ async function open(hash, { width = 1280, height = 900, wallet = false, url = nu
 test('e2e: landing says the new thing and shows live counters', e2e, async () => {
   const page = await open('');
   assert.match(await page.textContent('#home h1'), /Every machine on X Layer, running\.\s*Every design, proven\./);
-  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '0', '16.8M', '42,003×']);
-  assert.equal(await page.textContent('#cTotal'), '1,022');
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
+  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '42,003×', '1 in 1.6M', '1 gate']);
+  assert.equal(await page.textContent('#cCerts'), '8');
+  assert.doesNotMatch(await page.textContent('.proof'), /0 certificates|of 1,022/);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Certificates', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
   assert.deepEqual(page.errors, []);
   await page.close();
 });
@@ -169,7 +181,8 @@ test('e2e: the Floor draws every circuit by status and links to its page', e2e, 
   const page = await open('#floor');
   assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
   assert.equal(await page.locator('.cell.s-final').count(), 3);
-  assert.equal(await page.locator('.cell.s-queued').count(), 1019);
+  assert.equal(await page.locator('.cell.s-queued').count(), 1019 - UNSOUND_ON_FLOOR);
+  assert.equal(await page.locator('.cell.s-unsound').count(), UNSOUND_ON_FLOOR);
   assert.equal(await page.locator('.cell.s-certified').count(), 0);
   await page.click('#floorFilters [data-f=miner]');
   assert.equal(await page.locator('#floorGrid .cell').count(), 996);
@@ -226,10 +239,10 @@ test('e2e: owner lookup by address, by link and with a wallet', e2e, async () =>
 });
 
 test('e2e: at 390px every tab fits and nothing scrolls sideways', e2e, async () => {
-  for (const hash of ['', '#floor', '#owner', '#board', '#replay', '#try', '#run', RUN_CIRCUIT]) {
+  for (const hash of ['', '#floor', '#certs', '#owner', '#board', '#replay', '#try', '#run', RUN_CIRCUIT]) {
     const page = await open(hash, { width: 390, height: 844 });
     const m = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.tabs a')].map((a) => Math.round(a.getBoundingClientRect().right)), left: [...document.querySelectorAll('.tabs a')].map((a) => Math.round(a.getBoundingClientRect().left)), doc: document.documentElement.scrollWidth, box: document.querySelector('.tabs').scrollWidth - document.querySelector('.tabs').clientWidth }));
-    assert.equal(m.tabs.length, 6, hash);
+    assert.equal(m.tabs.length, 7, hash);
     assert.ok(m.tabs.every((r) => r <= 390) && m.left.every((l) => l >= 0), `${hash || 'home'}: a tab is clipped ${m.tabs}`);
     assert.ok(m.box <= 0, `${hash}: the tab bar scrolls`);
     assert.ok(m.doc <= 390, `${hash}: page is ${m.doc}px wide`);
@@ -252,7 +265,7 @@ test('e2e: a fresh runs.json served next to the page updates the counters and th
     assert.equal(await page.locator('.cell.s-certified').count(), 2, 'the certificate covers a second circuit');
     assert.equal(await page.locator('.cell.s-running').count(), 1);
     assert.equal(await page.locator('#floorGrid .cell').count(), 1023, 'a run on a circuit outside the census adds a cell');
-    assert.equal(await page.textContent('#cCerts'), '1');
+    assert.equal(await page.textContent('#cCerts'), '9', '8 bundled certificates and the runner\'s one');
     await page.goto(`http://127.0.0.1:${server.address().port}/#c/0x00586A4C37039aCbFC6aC135cAdd49367ABf390A/1`);
     await page.waitForFunction(() => document.querySelector('#circuitBody .titlerow .tag')?.textContent === 'Certified');
     assert.match(await page.textContent('#circuitBody'), /all 262,144 inputs/);
@@ -276,13 +289,13 @@ test('web: the Chinese dictionary covers every T() call and every static string'
     }
   }
   // strings chosen at run time: status labels, the nav titles, event labels
-  for (const k of ['Queued', 'Running', 'Final', 'Certified', 'Overclock · The Floor', 'Overclock · Run a job', 'pick L{l}', 'reveal L{l}', 'job posted', 'forced error revealed', 'in dispute', 'open']) if (zh.OC_ZH[k] == null) missing.push(k);
+  for (const k of ['Queued', 'Running', 'Final', 'Certified', 'Fails its tests', 'Unsound reference', 'Overclock · Certificates', 'Overclock · The Floor', 'Overclock · Run a job', 'pick L{l}', 'reveal L{l}', 'job posted', 'forced error revealed', 'in dispute', 'open']) if (zh.OC_ZH[k] == null) missing.push(k);
   assert.deepEqual(missing, []);
 });
 
 // ---------------------------------------------------------------- Simplified Chinese
 // Latin terms of art that stay as written in the Chinese UI.
-const LATIN_OK = /\b(NAND|LATCH|REF|REFs|OKB|OKX|Wallet|X Layer|TapeOut|Overclock|FabX|MetaMask|gas|Gas|gwei|Merkle|MCP|GitHub|Telegram|CPU|RAM|EN|EVM|ERC-6551|TAP-02|ID|OKLink|Claude|Code|Fibonacci|Life|AlephTape|step|eval|RPC_URL|PRIVATE_KEY|L\d+|OVC|resolveLeaf|continueJob|result|RAM)\b/g;
+const LATIN_OK = /\b(JSON|UART|LoteGate|NAND|LATCH|REF|REFs|OKB|OKX|Wallet|X Layer|TapeOut|Overclock|FabX|MetaMask|gas|Gas|gwei|Merkle|MCP|GitHub|Telegram|CPU|RAM|EN|EVM|ERC-6551|TAP-02|ID|OKLink|Claude|Code|Fibonacci|Life|AlephTape|step|eval|RPC_URL|PRIVATE_KEY|L\d+|OVC|resolveLeaf|continueJob|result|RAM)\b/g;
 // English words left in the visible text under `sel`: text nodes and label attributes, minus the Latin terms above,
 // addresses, numbers and the names of circuits and processors (data, not UI).
 const englishLeft = (page, sel) => page.evaluate(([sel, ok]) => {
@@ -291,7 +304,7 @@ const englishLeft = (page, sel) => page.evaluate(([sel, ok]) => {
   const root = document.querySelector(sel), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const p = n.parentElement;
-    if (p.closest('script,style,pre,code,noscript') || p.closest('.cells,.dim,.rung .where,#tryList b,#ownerRows b,.trylist a.ev,.titlerow h1,.txs span')) continue;
+    if (p.closest('script,style,pre,code,noscript') || p.closest('.cells,.dim,.rung .where,#tryList b,#ownerRows b,.trylist a.ev,.certtable a.ev,.titlerow h1,.txs span')) continue;
     const t = strip(n.nodeValue);
     if (/[A-Za-z]{3,}/.test(t)) out.push(n.nodeValue.trim());
   }
@@ -310,10 +323,10 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.getAttribute('html', 'lang'), 'zh-Hans');
   assert.equal(await page.getAttribute('.lang [data-lang=zh]', 'aria-pressed'), 'true');
   // nav and hero
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
   assert.match(await page.textContent('#home h1'), /X Layer 上的每台机器，都在运行。\s*每个设计，都经过证明。/);
-  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '0', '16.8M', '42,003×']);
-  assert.match(await page.textContent('.proof'), /台机器已运行，共 1,022 台在车间/);
+  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '42,003×', '160 万分之 1', '1 个逻辑门']);
+  assert.match(await page.textContent('.proof'), /已签发的证书共\s*8/);
   assert.match(await page.title(), /^Overclock$/);
   assert.deepEqual(await englishLeft(page, 'nav'), []);
   assert.deepEqual(await englishLeft(page, '#home'), []);
@@ -322,7 +335,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   await page.reload();
   await page.waitForSelector('main:not([hidden])');
   assert.equal(await page.getAttribute('html', 'lang'), 'zh-Hans');
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
   assert.equal(await page.evaluate(() => localStorage.getItem('oc:lang')), 'zh');
   // the Floor: legend, counters, the grid's labels and the filters
   await page.click('.tabs a[href="#floor"]');
@@ -330,7 +343,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
   assert.match(await page.title(), /车间/);
   assert.deepEqual(await page.locator('#floorFilters button').allTextContents(), ['全部', '机器', '矿机']);
-  assert.match(await page.textContent('#floorLegend'), /排队中 1,?019[\s\S]*已最终确认 3/);
+  assert.match(await page.textContent('#floorLegend'), new RegExp(`排队中 ${1019 - UNSOUND_ON_FLOOR}[\\s\\S]*已最终确认 3`));
   assert.match(await page.textContent('#floorSpecs'), /台机器已运行，共 1,022 台[\s\S]*已签发的证书[\s\S]*排队中：还没有运行过它们/);
   assert.match(await page.getAttribute('.cell.s-final >> nth=0', 'title'), /个逻辑门 · 已最终确认$/);
   assert.match(await page.textContent('#floorGrid'), /矿机，按形状分组/);
@@ -359,7 +372,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   await page.fill('#ownerInput', ADDR.toLowerCase());
   await page.click('#ownerForm button[type=submit]');
   assert.equal(await page.locator('#ownerRows tr').count(), 7);
-  assert.deepEqual(await page.locator('#ownerOut .spec .label').allTextContents(), ['车间里的电路', '运行次数', '证书', '排队中']);
+  assert.deepEqual(await page.locator('#ownerOut .spec .label').allTextContents(), ['找到的电路', '运行次数', '证书', '排队中']);
   assert.match(await page.textContent('#ownerOut'), /你的电路[\s\S]*电路[\s\S]*逻辑门[\s\S]*状态位[\s\S]*状态[\s\S]*运行记录/);
   assert.deepEqual(await englishLeft(page, '#owner'), []);
   await page.fill('#ownerInput', '0x0000000000000000000000000000000000000002');
@@ -370,12 +383,12 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   await page.fill('#ownerInput', ADDR.toLowerCase());
   await page.click('#ownerForm button[type=submit]');
   await page.click('.lang [data-lang=en]');
-  assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), 'circuits on the Floor');
+  assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), 'circuits found');
   assert.equal(await page.locator('#ownerRows tr').count(), 7);
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Certificates', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
   assert.equal(await page.evaluate(() => localStorage.getItem('oc:lang')), 'en');
   await page.click('.lang [data-lang=zh]');
-  assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), '车间里的电路');
+  assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), '找到的电路');
   assert.deepEqual(page.errors, []);
   await page.close();
 });
@@ -724,3 +737,149 @@ test('e2e: Run a job finds MetaMask without EIP-6963, and says so when the v2 ad
 });
 
 test.after(async () => { if (browser) await browser.close(); });
+
+// ---------------------------------------------------------------- certificates, hero numbers, owner examples
+const FAILING = CERTS.filter((c) => c.verdict === 'failed');
+const circuitUrl = (hash) => new URL(`file://${out}`).href + hash;
+
+test('web: the certificate bundle is every file in docs/certificates, owners match the outreach file, hero numbers come from files', () => {
+  const bundle = inlined('certs-data').certs;
+  assert.equal(bundle.length, certFiles.length);
+  assert.ok(bundle.length >= 8);
+  for (const row of bundle) {
+    const c = read(`docs/certificates/${row.file}`);
+    assert.equal(row.id, c.design.id);
+    assert.equal(row.verdict, c.verdict);
+    assert.equal(row.mismatches, c.mismatches);
+    assert.deepEqual(row.covers, c.shape.covers.map((x) => x.id));
+    const meta = META[`${c.design.processor.toLowerCase()}:${c.design.id}`];
+    assert.ok(meta && meta.title && /^0x[0-9a-fA-F]{40}$/.test(meta.owner), `${row.id} has an owner and an English title`);
+    assert.equal(row.owner, meta.owner);
+    // the outreach file lists the same wallet for the same miner
+    const outreach = readFileSync(new URL('../docs/outreach/READY-TO-SEND.md', import.meta.url), 'utf8');
+    const sec = outreach.split(/\n### 3\.\d+ Miner #/).slice(1).find((t) => t.startsWith(`${row.id}:`));
+    assert.ok(sec && sec.includes(meta.owner), `READY-TO-SEND.md lists ${meta.owner} for #${row.id}`);
+  }
+  assert.ok(FAILING.length >= 3 && FAILING.every((c) => c.design.status === 1 && c.firstFailingInput), 'the failing miners are marked verified on-chain and have a failing input');
+  // the numbers the landing page leads with
+  const cpu = read('web/cpu-live-run.json'), live = read('web/live-run.json');
+  assert.equal(Math.round(34277810000 / 816083), 42003);
+  assert.ok(JSON.stringify(cpu).includes('816083') || readFileSync(new URL('../docs/headline-demos.md', import.meta.url), 'utf8').includes('816,083'));
+  const testnet = readFileSync(new URL('../docs/testnet-run.md', import.meta.url), 'utf8');
+  assert.match(testnet, /1,644,000 leaves/);
+  for (const m of html.match(/<div class="proof[\s\S]*?<\/div>/)[0].matchAll(/x-layer(-testnet)?\/tx\/(0x[0-9a-f]{64})/g)) {
+    assert.ok(m[1] ? testnet.includes(m[2]) : JSON.stringify([live, cpu]).includes(m[2]) || readFileSync(new URL('../docs/film-script.md', import.meta.url), 'utf8').includes(m[2]), `${m[2]} is in a repo file`);
+  }
+  assert.equal(live.log.find((x) => x.fn === 'resolveLeaf').gas, 347509);
+});
+
+test('e2e: the Certificates page lists every certificate, failing miners first with the input they fail on', e2e, async () => {
+  const page = await open('#certs');
+  assert.equal(await page.locator('#certsBody tbody tr').count(), CERTS.length);
+  assert.match(await page.textContent('#certsBody .finding h2'), /^3 miners that FabX marks “verified” fail FabX's own test vectors/);
+  assert.equal(await page.locator('#certsBody .finding .fails .card').count(), FAILING.length);
+  const first = await page.textContent('#certsBody tbody tr:first-child');
+  assert.match(first, /Fails its tests/);
+  for (const c of FAILING) {
+    const row = page.locator('#certsBody tbody tr', { hasText: `#${c.design.id}` });
+    assert.match(await row.textContent(), new RegExp(`Fails on input ${c.firstFailingInput}`));
+    assert.equal(await row.locator('a[href$="JSON"], a:has-text("JSON")').getAttribute('href'), `https://github.com/nice-bills/overclock/blob/main/docs/certificates/${basename(certFiles.find((f) => f.endsWith(`-${c.design.id}.json`)))}`);
+    assert.equal(await row.locator('a[href^="#owner?addr="]').getAttribute('href'), `#owner?addr=${META[`${c.design.processor.toLowerCase()}:${c.design.id}`].owner}`);
+  }
+  assert.match(await page.textContent('#certsBody .finding .fails'), /Fails on input 0x0302000200 at clock cycle 4/);
+  assert.equal(await page.locator('#certsBody tbody .tag.ok').count(), CERTS.filter((c) => c.verdict === 'certified').length);
+  assert.equal(await page.locator('#certsBody tbody .tag.warn').count(), CERTS.filter((c) => c.verdict === 'unsound-reference').length);
+  assert.match(await page.textContent('#certsBody'), /Issued on a local test chain/);
+  assert.equal(await page.getAttribute('#tab-certs', 'aria-current'), 'page');
+  assert.deepEqual(page.errors, []);
+  await page.click('#certsBody .fails .card:has-text("#4890") a:has-text("Miner page")');
+  assert.match(page.url(), /#c\/0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6\/4890$/i);
+  await page.close();
+});
+
+test('e2e: a certified miner like #4890 has a page with its verdict, and a circuit with the same netlist shares it', e2e, async () => {
+  const page = await open(`#c/${FAB}/4890`);
+  assert.match(await page.textContent('#circuitBody h1'), /FAB-Genisis\s*#4890/);
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), 'Fails its tests');
+  assert.doesNotMatch(await page.textContent('#circuitBody'), /not on the Floor/);
+  const card = await page.textContent('#circuitBody .card:has(h3:text("Certificate"))');
+  assert.match(card, /Fails on input 0x00\./);
+  assert.match(card, /16 of 256 official test vectors fail/);
+  assert.match(card, /FabX marks this miner verified/);
+  assert.match(card, /GC-013 4-bit equality comparator/);
+  assert.match(card, /local test chain/);
+  assert.match(await page.getAttribute('#circuitBody a:has-text("Certificate (JSON)")', 'href'), /docs\/certificates\/0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-4890\.json$/);
+  assert.match(await page.textContent('#circuitBody'), /0x7240…3Ecd/);
+  // a certified one and an unsound one
+  await page.goto(circuitUrl(`#c/${FAB}/54`));
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), 'Certified');
+  assert.match(await page.textContent('#circuitBody'), /every possible input \(2\)/);
+  await page.goto(circuitUrl(`#c/${FAB}/310`));
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), 'Unsound reference');
+  assert.match(await page.textContent('#circuitBody'), /gives 0 on every test/);
+  // another miner with the same netlist as #4890: not in the census, still has a page and the verdict
+  const other = CERTS.find((c) => c.design.id === 4890).shape.covers.find((x) => x.id !== 4890);
+  await page.goto(circuitUrl(`#c/${FAB}/${other.id}`));
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), 'Fails its tests');
+  assert.match(await page.textContent('#circuitBody'), /same netlist as miner #4890/);
+  // a circuit nobody certified is still "not on the Floor"
+  await page.goto(circuitUrl('#c/0x0000000000000000000000000000000000000001/7'));
+  assert.match(await page.textContent('#circuitBody h1'), /not on the Floor/);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('e2e: the owner lookup has real example owners, and a click fills and runs the lookup', e2e, async () => {
+  const page = await open('#owner');
+  const buttons = page.locator('#ownerExamples button');
+  assert.ok(await buttons.count() >= 3);
+  const census = read('docs/census.json');
+  const owners = new Set([...Object.values(META).map((m) => m.owner), ...census.featured.map((c) => c.owner)]);
+  for (const a of await buttons.evaluateAll((bs) => bs.map((b) => b.dataset.addr))) assert.ok(owners.has(a), `${a} is a real owner`);
+  const failed = page.locator('#ownerExamples button:has-text("fails")');
+  await failed.click();
+  assert.equal((await page.inputValue('#ownerInput')).toLowerCase(), META[`0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:4890`].owner.toLowerCase());
+  assert.match(await page.textContent('#ownerOut'), /FAB-Genisis[\s\S]*#4890[\s\S]*Fails its tests/);
+  assert.match(await page.textContent('#ownerOut'), /Certificates[\s\S]*#4890[\s\S]*Fails its tests/);
+  const lote = page.locator('#ownerExamples button:has-text("LoteGate")');
+  await lote.click();
+  assert.match(await page.textContent('#ownerRows'), /LoteGate/);
+  assert.match(page.url(), /#owner\?addr=0x9280/i);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('e2e: 中文 translates the Certificates page, a verdict page and the owner examples', e2e, async () => {
+  const page = await open('#certs');
+  await page.click('.lang [data-lang=zh]');
+  assert.match(await page.textContent('#certsBody .finding h2'), /3 个被 FabX 标记为“已验证”的矿机没通过 FabX 自己的测试向量/);
+  assert.match(await page.textContent('#certsBody .finding .fails'), /在输入 0x0302000200、第 4 个时钟周期出错/);
+  assert.match(await page.textContent('#certsBody'), /官方测试向量[\s\S]*未通过测试[\s\S]*参考电路不可靠/);
+  assert.deepEqual(await englishLeft(page, '#certs'), []);
+  assert.match(await page.textContent('#certs .intro'), /证书会把一个 FabX 矿机/);
+  await page.goto(circuitUrl(`#c/${FAB}/4890`));
+  assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), '未通过测试');
+  assert.match(await page.textContent('#circuitBody'), /在输入 0x00 上出错。官方答案是 1；这个矿机给出 0。/);
+  assert.deepEqual(await englishLeft(page, '#circuit'), []);
+  await page.goto(circuitUrl('#owner'));
+  assert.deepEqual(await page.locator('#ownerExamples button').evaluateAll((bs) => bs.map((b) => b.firstChild.textContent.trim())).then((l) => l.map((t) => /持有者/.test(t))), [true, true, true, true]);
+  assert.deepEqual(await englishLeft(page, '#owner'), []);
+  await page.goto(circuitUrl(''));
+  assert.deepEqual(await englishLeft(page, '#home'), []);
+  await page.click('.lang [data-lang=en]');
+  await page.goto(circuitUrl('#certs'));
+  assert.match(await page.textContent('#certsBody .finding h2'), /^3 miners/);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('e2e: the landing page explains bond, challenge and optimistic in plain words', e2e, async () => {
+  const page = await open('');
+  const text = await page.textContent('#home');
+  assert.match(text, /the liar's bond, the deposit they put down/);
+  assert.match(text, /puts down a deposit, called a bond/);
+  assert.match(text, /they challenge it: both sides narrow the job down to the one gate that differs/);
+  assert.match(text, /assumed right until someone proves otherwise \(“optimistic”\)/);
+  assert.match(await page.textContent('#heroTag'), /v1 live on X Layer mainnet · v2 on testnet/);
+  await page.close();
+});
