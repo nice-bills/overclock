@@ -44,7 +44,7 @@ All three failing miners are marked *verified* by FabX's own on-chain check. See
 
 ## The protocol
 
-1. **Post a job.** `postJob(cpu, id, inputs, state, beats, perBeat)` names a taped-out circuit, its starting state and inputs, how many beats to run, and a fee. `postJob` is designed to refuse a circuit whose worst-case one-step check would cost more than a block can hold (`leafGasBound`); see [the audit](docs/security-audit.md), I-1, and [the pre-mainnet review](docs/review-opus.md), R-1: the bound does not yet cover every circuit.
+1. **Post a job.** `postJob(cpu, id, inputs, state, beats, perBeat)` names a taped-out circuit, its starting state and inputs, how many beats to run, and a fee. `postJob` is designed to refuse a circuit whose worst-case one-step check would cost more than a block can hold (`leafGasBound`); see [the audit](docs/security-audit.md), I-1. The bound covers memory cost and REF-heavy shapes since R-1 and N-1 were fixed: adversarial shapes measure at most 74% of it ([docs/review-2.md](docs/review-2.md)).
 2. **Claim.** An operator runs the job with a bit-exact TAP-02 evaluator and calls `claim(jobId, traceRoot, outputs, newState)` with a bond.
    - `traceRoot` is a Merkle root over every wire value in execution order: one leaf per signal, REF sub-calls inlined, the new state after each beat.
    - In this order every leaf depends only on earlier leaves, so the first leaf where two traces differ is a single checkable step.
@@ -195,9 +195,12 @@ node scripts/bigjob.js      # the billion-step job (minutes, about 800 MB)
 To use the CLI against a chain (local ganache or X Layer):
 
 ```sh
-export RPC_URL=https://rpc.xlayer.tech PRIVATE_KEY=0x...
-# OVERCLOCK defaults to the v1 mainnet deployment; to deploy your own:
-node scripts/deploy.js --bond 0.001 --window 600     # prints OVERCLOCK=0x..., writes deployments/<chainId>.json
+export RPC_URL=https://testrpc.xlayer.tech PRIVATE_KEY=0x...   # X Layer testnet: free OKB from the faucet
+# the CLI uses deployments/<chainId>.json for the RPC's chain (testnet: the v2 playground); OVERCLOCK overrides it.
+# To deploy your own playground (TapeOut stand-in, the ready-made machines, Overclock):
+node scripts/deploy-stack.js --bond 0.001 --window 120  # writes deployments/<chainId>.json
+# A mainnet deploy (chain 196) refuses demo values and asks you to confirm the printed parameters:
+#   RPC_URL=https://rpc.xlayer.tech node scripts/deploy.js --bond 0.01 --window 3600 --no-runner   (or --runner 0x...)
 node bin/overclock.js post --cpu <processor> --id <circuit> --beats 1000 --state 0x... --fee 0.01
 node bin/overclock.js operator           # claims jobs and defends claims
 node bin/overclock.js watch              # re-runs every claim and challenges wrong ones
@@ -286,9 +289,10 @@ What the server offers depends on its configuration:
 
 - **v2 is on testnet, not mainnet.** It is live on X Layer testnet at `0x52bD3f18263c4b05cE7550B5c601780F9A495742` (the `TapeOutLocal` stand-in, 120 s window; [docs/testnet-run.md](docs/testnet-run.md)). The mainnet contract at `0xe29F…E710` is v1: pre-audit, binary disputes, one flat bond, no owner or upgrade path. It held 0 OKB when checked, so nothing is at risk, and v2 will replace it. Certificates have been issued on a local chain, not on X Layer.
 - **Mainnet parameters will be small at first.** The v1 deployment's 0.001 OKB bond and 10-minute window suit a demo, and so does the testnet's 120 s window; `deploy.js` now defaults to 3,600 s and refuses less on mainnet. A deployment for real value needs a bigger minimum bond and a longer window: the audit says hours ([L-2](docs/security-audit.md)), and the window for the v2 mainnet deployment is not fixed yet. The only value in the docs is a 3,600 s example command in [HANDOFF.md](HANDOFF.md).
-- **Gas of the one-step check** grows with the number of records in the netlist before the disputed step. Big designs are built from REFs, which keeps each netlist small. v2 is designed to refuse, at `postJob`, a circuit whose worst-case check could exceed a bound (30M gas by default); in the demo above the real check cost 676,952 gas against a bound of 2,125,429. The bound now counts memory cost too ([docs/review-opus.md](docs/review-opus.md), R-1).
+- **Gas of the one-step check** grows with the number of records in the netlist before the disputed step. Big designs are built from REFs, which keeps each netlist small. v2 is designed to refuse, at `postJob`, a circuit whose worst-case check could exceed a bound (`maxLeafGas`: the contract's default is 30M, but `deploy.js` deploys 16,000,000 and mainnet refuses more than 2^24, review-2 N-5); in the demo above the real check cost 676,952 gas against a bound of 2,125,429. The bound counts memory cost too ([docs/review-opus.md](docs/review-opus.md), R-1; review-2 N-1).
 - **Challenges run in parallel.** Any number of watchers can open games against the same claim, each decided on its own; the first to prove a wrong step overturns the claim and the rest get their bonds back. A false challenge restarts the window, so a griefer can delay finalization but loses half a bond each time.
 - **Forced errors are designed, not running.** No deployment has a runner yet (testnet `runner` is zero). The role is trusted: one address, and a committed claim is never slashed. Its worst case is one minimum bond per job out of the watchers' jackpot pool ([docs/security-audit.md](docs/security-audit.md), I-4; [docs/review-opus.md](docs/review-opus.md), R-4 and R-5).
+- **Overclock trusts TapeOut's factory owner.** A job's processor must pass the factory's `isCPU`, and the dispute game assumes a processor's netlists never change. TapeOut's processors are beacon proxies whose beacon has no owner, so their code is fixed; but the factory itself is a UUPS proxy, and its owner (a contract, probably a Safe) could upgrade `isCPU` to accept a contract whose netlist changes. Jobs on such a contract could not be disputed correctly ([docs/review-3.md](docs/review-3.md), I-1).
 - **Audited in-house, not independently.** [docs/security-audit.md](docs/security-audit.md) lists every finding with a proof-of-concept test and a Slither re-run.
 - **Results wait for the challenge window,** which suits batch jobs, verdicts and certificates, not instant trades.
 

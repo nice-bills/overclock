@@ -21,7 +21,7 @@ Headline results, all on mainnet with a cheat caught on-chain in each run:
 - 8×8 Game of Life, 40 generations: 441M gas directly vs 182K gas through Overclock ([docs/mainnet-run.md](docs/mainnet-run.md)).
 - 4-bit CPU for 10,000 beats: 34.3B gas directly vs 816K, **42,003× less** ([docs/headline-demos.md](docs/headline-demos.md)).
 - AlephTape's 161K-gate digit net: 388M gas vs 2.24M, 173× less.
-- Our TAP-02 evaluator matches TapeOut's live `eval`/`step` on 86 mainnet circuits, 688/688 samples ([docs/live-check.json](docs/live-check.json)).
+- Our TAP-02 evaluator matches TapeOut's live `eval`/`step` on all 11,552 of 11,552 mainnet circuits ([docs/conformance.json](docs/conformance.json), as the README says).
 
 ## Architecture and key files
 
@@ -68,7 +68,7 @@ Overclock v2 `0x52bD3f18263c4b05cE7550B5c601780F9A495742` (bond 0.001 OKB + 100%
 | Service | URL | Notes |
 |---|---|---|
 | overclock-board (static) | https://overclock-board.onrender.com | Serves `web/overclock.html`. Live copy matched the repo byte for byte on 14 Nov |
-| overclock-mcp-mainnet | https://overclock-mcp-mainnet.onrender.com/mcp | 17 tools |
+| overclock-mcp-mainnet | https://overclock-mcp-mainnet.onrender.com/mcp | 23 tools in `src/mcp.js` (21 before `cancel_job` and `withdraw`, review-3 F-5); the live service has them after its next deploy |
 | overclock-mcp-testnet | https://overclock-mcp-testnet.onrender.com/mcp | Same, plus a built-in operator that settles jobs in about 2.5 min (120 s window) |
 | overclock-mcp | (old) | Stale first server, only returns 308 redirects, paid plan. Safe to delete from its [dashboard page](https://dashboard.render.com/web/srv-dbb36ojbc2fs73dc42b0) |
 
@@ -88,7 +88,8 @@ npm run fork           # hardhat fork of chain 196, then: npm run demo:fork
 Deploy commands (each needs `RPC_URL` and `PRIVATE_KEY` in the shell):
 
 ```sh
-node scripts/deploy.js --bond 0.01 --window 3600        # Overclock; writes deployments/<chainId>.json
+node scripts/deploy.js --bond 0.01 --window 3600 --runner 0x...   # or --no-runner; writes deployments/<chainId>.json
+                                                         # on chain 196 it prints the parameters, then needs a typed "deploy" (or --yes)
 node scripts/deploy-stack.js --bond 0.001 --window 120  # testnet playground (RPC_URL=https://testrpc.xlayer.tech)
 node scripts/publish-deweb.js --dry-run                  # then --open to pay the 0.08 OKB container fee
 ```
@@ -99,7 +100,7 @@ node scripts/publish-deweb.js --dry-run                  # then --open to pay th
 |---|---|---|
 | `RPC_URL` | everything | Chain RPC (mainnet `https://rpc.xlayer.tech`, testnet `https://testrpc.xlayer.tech`) |
 | `PRIVATE_KEY` | `scripts/*`, `bin/overclock.js` | Deployer / CLI signer. The MCP server deliberately ignores it |
-| `OVERCLOCK` | CLI, MCP | Overclock address; defaults to the mainnet one |
+| `OVERCLOCK` | CLI, MCP | Overclock address; defaults to `deployments/<chainId>.json` for the RPC's chain, then (mainnet) `src/tapeout.js` |
 | `OVERCLOCK_PRIVATE_KEY` | MCP | Opt-in unattended signing (dedicated wallet only) |
 | `OVERCLOCK_OPERATOR_KEY` | MCP (testnet Render service) | Runs the built-in operator |
 | `FACTORY` | MCP | Non-default TapeOut factory |
@@ -125,8 +126,8 @@ run-a-job page with OKX Wallet (testnet), MCP server and
 Claude Code plugin with wallet approval, hosted connectors, submission write-up in English and
 Chinese, film script and launch thread, landing redesign.
 
-Known gaps (details in [docs/review-opus.md](docs/review-opus.md)): `postJob` is designed to refuse circuits whose check costs too much
-gas, but the bound misses memory cost (R-1). Forced errors are in the contract but no runner is deployed anywhere, so "watchers earn
+Known gaps: the one-step gas bound gap (R-1, then N-1) is fixed: adversarial shapes measure at most 74% of the bound
+([docs/review-2.md](docs/review-2.md)). Forced errors are in the contract but no runner is deployed anywhere, so "watchers earn
 even when nobody cheats" is a design, not a running feature.
 
 Fixed in this handoff pass: `npm ci` failed on Linux because of an extraneous `fsevents` entry in
@@ -138,14 +139,17 @@ count updated then. (Now 291 tests; see "Run it" in the README.)
 In rough priority order. Steps 1, 2 and 4 spend real OKB from Will's wallet.
 [PLAN.md](PLAN.md) (16 Nov) supersedes this list.
 
-1. **Redeploy the fixed Overclock on mainnet** (needs Will's funded key). `node scripts/deploy.js --bond <bigger> --window <longer>`
-   (audit L-2). The window is not decided yet: testnet uses 120 s, `deploy.js` defaults to 600 s, and the audit says hours;
-   the 3,600 s example above is only an example. Decide it before running the command. Deploying with the defaults gives demo
-   parameters and no forced-error runner (review R-12). Read [docs/review-opus.md](docs/review-opus.md) first: its High and Medium
-   findings (R-1 to R-5) are open. Then point at the new address: `deployments/196.json` (keep the old address noted as retired),
-   `src/tapeout.js:13`, `web/board.js:9`, `skills/overclock/SKILL.md`, README and both submission docs; mark
-   `0xe29F…E710` retired; `node scripts/build-web.js`; push. The board and replay keep showing the old run
-   from `docs/mainnet-run.md`, so decide whether the board lists both contracts.
+1. **Redeploy the fixed Overclock on mainnet** (needs Will's funded key).
+   `node scripts/deploy.js --bond <≥ 0.01> --window <≥ 3600> --runner 0x...` (or `--no-runner`). `deploy.js` defaults to
+   3,600 s, and on chain 196 it refuses demo parameters: a window under an hour, a bond under 0.01 OKB or none, no
+   `--runner`/`--no-runner`, `--max-leaf-gas` over 2^24, factory 0 or not TapeOut's, treasury 0. It prints the parameters
+   and waits for a typed "deploy" (or `--yes`). R-1 to R-12 ([docs/review-opus.md](docs/review-opus.md)), N-1 to N-6
+   ([docs/review-2.md](docs/review-2.md)) and F-1 to F-6 ([docs/review-3.md](docs/review-3.md)) are fixed; read review-2 and
+   review-3 first. The script rewrites `deployments/196.json` with the mainnet machines (processor `0xb00f…5971`, Life #5,
+   CPU #6) and keeps the v1 contract under `retired`. Then point at the new address: `src/tapeout.js:13`, `web/board.js:9`,
+   `skills/overclock/SKILL.md`, README and both submission docs; `node scripts/build-web.js`; push. "Run a job" stays on
+   testnet until `deployments/196.json` has an `operatorUrl` (a hosted mainnet operator). The board and replay keep showing the
+   old run from `docs/mainnet-run.md`, so decide whether the board lists both contracts.
 2. **Re-run at least one mainnet job on the new contract** so the README's live claims point at the fixed
    build, and switch `#run` (web/run.js) from testnet to mainnet.
 3. **Testnet playground: v2 is deployed** (`deploy-stack.js`, [docs/testnet-run.md](docs/testnet-run.md)); `deployments/1952.json` holds it
