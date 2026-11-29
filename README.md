@@ -104,7 +104,7 @@ For the digit net, AlephTape's own ZK check is cheaper still (297K gas), because
 | TapeOut features used | Processor factory, NAND and LATCH transistors, tapeout, `REF`, `step`, netlist reads, ERC-6551 circuit accounts |
 | Overclock v2 (X Layer testnet, chain 1952; `TapeOutLocal` stand-in, 120 s window) | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742): runs in [docs/testnet-run.md](docs/testnet-run.md) |
 | Live site | [overclock-board.onrender.com](https://overclock-board.onrender.com): landing, [job board](https://overclock-board.onrender.com/#board), [replay](https://overclock-board.onrender.com/#replay), [your circuit](https://overclock-board.onrender.com/#try), [run a job](https://overclock-board.onrender.com/#run) |
-| Write-up (English, 中文), film script | [docs/submission.md](docs/submission.md), [docs/submission.zh.md](docs/submission.zh.md), [docs/film-script.md](docs/film-script.md) |
+| Write-up (English, 中文), film script and plan | [docs/submission.md](docs/submission.md), [docs/submission.zh.md](docs/submission.zh.md), [docs/film-script.md](docs/film-script.md), [docs/film-plan.md](docs/film-plan.md) |
 
 ## Who it's for
 
