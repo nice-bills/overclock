@@ -29,7 +29,7 @@ see the end of this file.
 | L-1 | Low | `flatSize` is truncated to `uint64` when a job is posted | Fixed |
 | L-2 | Low | A 10-minute move window and a 0.001 OKB bond are thin for real value | Fixed for the bond (`bondFor`, 17 Nov); the window stays a deploy parameter |
 | L-3 | Low | Moves after their deadline are accepted until someone calls `timeout` | Fixed |
-| I-1 | Info | Gas of the one-step check is not bounded by the contract | Fixed (`leafGasBound`, 17 Nov) |
+| I-1 | Info | Gas of the one-step check is not bounded by the contract | Fixed (`leafGasBound`, 17 Nov; memory and REF shapes by R-1, N-1). Trust in TapeOut's factory owner noted (review-3 I-1) |
 | M-5 | Medium | A forced-error runner that rejects its refund could keep its own caught claim from settling | Found and fixed during the v2 work (17 Nov) |
 | I-2 | Info | Slither results | Triaged, re-run 17 Nov |
 | I-3 | Info | 16-way dissection: soundness and cost | Reviewed (17 Nov) |
@@ -190,9 +190,9 @@ side that was due loses on `timeout` however late anyone calls it. PoC: *a move 
 refused, and the side that was due loses on timeout*. Watchers should still move well before the
 deadline.
 
-## I-1. One-step check gas is unbounded (Info, fixed 17 Nov; incomplete, see R-1)
+## I-1. One-step check gas is unbounded (Info, fixed 17 Nov; completed by R-1 and N-1)
 
-> **Update 22 Nov.** The bound does not count memory cost, so a wide-REF circuit passes it with a check about 39 times the bound. See R-1 in [review-opus.md](review-opus.md). The calibration below is still right for the circuits it measures.
+> **Update 28 Nov.** The 22 Nov gap (a wide-REF circuit passed the bound with a check about 39 times it, because memory cost was not counted) is fixed by R-1 ([review-opus.md](review-opus.md)) and N-1 ([review-2.md](review-2.md)): adversarial shapes now measure 28% to 74% of the bound. The formula and figures below are the current ones.
 
 `resolveLeaf` re-reads the netlist of every circuit on the path to the disputed leaf, and walks it.
 Its cost grows with netlist size and REF nesting depth. If some leaf of a crafted circuit cost more
@@ -200,18 +200,20 @@ than a block to check, a wrong claim at that leaf could not be proven, and the c
 be slashed however wrong it was.
 
 **Fix (A5).** `flatSize` already walks each circuit once and memoizes. It now also memoizes a
-worst-case gas bound for the check inside that circuit: 40,000 gas per level, 1,500 per netlist
-record, 30 per netlist byte, plus the costliest child REF (a check goes through one REF per level).
-`leafGasBound(cpu, id)` adds a fixed 300,000 for the dependency proofs. `postJob` and `continueJob`
-refuse a circuit whose bound is above `maxLeafGas` (constructor argument, 0 = 30M, under any block
-limit we know of), with "check too costly". The bound is a model, not a proof, so it is
+worst-case gas bound for the check inside that circuit, `40,000 + 1,500 × records (a REF counted
+twice) + 30 × bytes + 7,000 × REF target changes + memGas(2 × bytes + 1,024) + the costliest child's
+gas` (a check goes through one REF per level). `leafGasBound(cpu, id)` is then `300,000 + that +
+memGas(Σ memory on the costliest path + 8,192)`, with `memGas(b) = 3w + w²/512`, `w = ⌈b/32⌉`.
+`postJob` and `continueJob` refuse a circuit whose bound is above `maxLeafGas` (constructor argument,
+0 = 30M), with "check too costly". `scripts/deploy.js` and `deploy-stack.js` deploy with 16,000,000,
+and on mainnet they refuse more than 2^24 (review-2 N-5). The bound is a model, not a proof, so it is
 calibrated with margin against measured checks and the tests fail if a real check ever exceeds it:
 
 | Circuit | Measured `resolveLeaf` | `leafGasBound` |
 |---|---|---|
 | Life 16x16 board (demo) | 676,952 | 2,125,429 |
-| 4-bit CPU (`npm run cpu`) | 921,886 | 2,778,820 |
-| Crafted chain, 40 nested REFs | 1,099,895 | 2,038,910 |
+| 4-bit CPU (`npm run cpu`, mainnet fork) | 1,187,743 | 2,785,593 |
+| Crafted chain, 40 nested REFs (`test/audit.test.js`) | 1,008,401 | 2,393,400 |
 
 PoCs: *postJob refuses a circuit whose worst-case check would cost too much gas, and the bound
 covers the real check* (a 1.5M cap refuses the 40-deep chain and accepts a 20-deep one, and the
@@ -220,17 +222,25 @@ every leaf...*; `npm run demo` and `npm run cpu` throw if a measured check reach
 Limit: a circuit with an enormous but shallow netlist is bounded by the record term, so one
 `maxLeafGas` covers both shapes; set it lower for chains with a smaller block limit.
 
+**Trust in TapeOut's factory owner (review-3 I-1).** The check re-reads netlists and assumes they never
+change. That holds for TapeOut's processors (beacon proxies whose beacon has owner 0, so their code is
+fixed). But `postJob` accepts any processor the factory's `isCPU` accepts, and the factory
+`0x1f09…0761` is a UUPS proxy whose owner (`0xB3D8…3138`, a contract, probably a Safe) could upgrade
+`isCPU` to accept a contract whose netlist changes. A job on such a contract could not be disputed
+correctly. Overclock trusts the factory owner for this; it is outside Overclock's control.
+
 ## I-2. Slither
 
 `slither contracts/Overclock.sol --solc-args "--via-ir --optimize" --exclude-informational`
 (Slither 0.11.6, solc 0.8.28), re-run 17 Nov on the v2 contract:
 
-- `arbitrary-send-eth` on `_pay`: expected; it pays winners and claimants.
+- `arbitrary-send-eth` on `_pay`: expected; it pays winners and claimants. (Since R-2 payouts go
+  through `_send`: `PAY_GAS`, no return data, and a failed payout is credited to `owed`.)
 - `reentrancy-events` in `_settle` and `finalize`: benign. State is written before every external
   call, and with `Turn.Done` a re-entered `resolveLeaf` is refused.
 - `reentrancy-eth` in `_settle` (new): `slashed += refund` after the forced-error refund call. It
   only runs when that call failed, and a failed call's reentrant effects are reverted with it.
-  Benign. The first version of the forced-error payout wrote `g.level` after the call; Slither
+  Benign. (Since R-2 a failed refund is credited to `owed[runner]` by `_send` instead.) The first version of the forced-error payout wrote `g.level` after the call; Slither
   caught that, and the refund now happens after the game is closed.
 - `incorrect-equality` on `msg.value == bondFor(jobId)` (new): intended. A bond is an exact amount.
 - `uninitialized-state` on `_pending`: a mapping of fixed arrays written in `reveal16`. False positive.
@@ -249,8 +259,8 @@ refunded. A first version paid it with `_pay`, which reverts if the receiver doe
 that reverts on receive would make `_settle` revert, so the claim could never be proven wrong: its
 game would stay open, the job could never finalize, and `timeout` would revert the same way.
 
-Fix: the refund is a plain `call` after the game is closed; if it fails the amount goes to
-`slashed`. PoC: *a runner contract that refuses its refund cannot keep its caught claim from
+Fix: the refund is paid after the game is closed, and a refund that fails is credited to `owed`,
+where the runner collects it with `withdraw` (R-2; the 17 Nov version sent it to `slashed`). PoC: *a runner contract that refuses its refund cannot keep its caught claim from
 settling*.
 
 ## I-3. 16-way dissection (Info, reviewed 17 Nov)
@@ -267,7 +277,7 @@ trace takes 6 rounds.
 
 Cost: the first `reveal16` of a game stores 16 nodes (about 431K gas, fresh storage); later ones
 about 157K, the last about 77K. A pick is 56-73K. A whole dispute on the CPU job (`npm run cpu`)
-is 2.65M gas over 14 transactions, of which the one-step check is 0.92M. Handled by tests: wrong node counts, a node set that
+is 2,949,625 gas over 14 transactions, of which the one-step check is 1,187,743 (mainnet fork, v2 at the review-3 commit). Handled by tests: wrong node counts, a node set that
 does not hash to the parent, a pick out of range, picks before a reveal, a reveal by the wrong
 account, and every-leaf dispute sweeps at a depth that is not a multiple of four (*a dispute whose
 depth is not a multiple of four ends with a partial step, at every leaf*) as well as the existing
