@@ -1,5 +1,5 @@
-// Final pre-mainnet review (28 Nov 2026). Each finding's proof of concept states what should hold, so it
-// FAILS while the finding is open (the style of test/review-2.test.js before its fixes). See docs/review-3.md.
+// Final pre-mainnet review (28 Nov 2026). Each finding's proof of concept states what should hold. They
+// failed while the findings were open; now they are regression tests for the fixes. See docs/review-3.md.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,7 +54,7 @@ const honestClaim = () => {
   return { root: new Tree(t.leaves).root, outputs: bytesToHex(pack(t.outputs)), newState: bytesToHex(pack(t.newState)) };
 };
 
-// ------------------------------------------------------------------ F-2 (Low): R-10 ping-pong
+// ------------------------------------------------------------------ F-2 (Medium): R-10 ping-pong
 
 test('F-2: two honest operators that both committed to the same claim do not trade it back and forth until the window ends', async () => {
   const jobId = await post(parseEther('1'));
@@ -85,6 +85,86 @@ test('F-2: the operator that committed first keeps its claim (R-10 says earlier 
   assert.equal((await oc.jobs(jobId)).claimant, opA.address, 'an operator that committed later took the claim from the one that committed first');
 });
 
+const bal = (a) => provider.getBalance(a);
+const cost = (rc) => rc.gasUsed * rc.gasPrice;
+
+test('F-2: an earlier commitment takes over a later committer\'s claim once, and the later one cannot take it back', async () => {
+  const jobId = await post(parseEther('1'));
+  const c = honestClaim();
+  const commitOf = (who) => oc.claimCommitment(jobId, who.address, c.root, c.outputs, c.newState);
+  const args = [jobId, c.root, c.outputs, c.newState];
+  await send(oc.connect(opA).commitClaim(await commitOf(opA))); // A commits first
+  await send(oc.connect(opB).commitClaim(await commitOf(opB))); // B a block later
+  await send(oc.connect(opB).claim(...args, { value: await oc.bondFor(jobId) })); // but B claims first
+  const rc = await send(oc.connect(opA).claim(...args, { value: await oc.bondFor(jobId) }));
+  assert.equal(events(rc, 'TakenOver')[0].copier, opB.address, 'the earlier committer takes over');
+  await assert.rejects(send(oc.connect(opB).claim(...args, { value: await oc.bondFor(jobId), gasLimit: 500_000 })), 'the later committer cannot take it back');
+  // a third party that committed after the first claim cannot take it either
+  const opC = signers[4];
+  await send(oc.connect(opC).commitClaim(await oc.claimCommitment(jobId, opC.address, c.root, c.outputs, c.newState)));
+  await assert.rejects(send(oc.connect(opC).claim(...args, { value: await oc.bondFor(jobId), gasLimit: 500_000 })));
+  assert.equal((await oc.jobs(jobId)).claimant, opA.address);
+});
+
+test('F-2: a takeover during a game keeps the accounting: the taker answers for the claim and every bond balances', async () => {
+  const fee = parseEther('1');
+  const jobId = await post(fee);
+  const c = honestClaim();
+  const args = [jobId, c.root, c.outputs, c.newState];
+  const [copier, challenger] = [opB, signers[5]];
+  const B = await oc.bondFor(jobId);
+  const ocBal0 = await bal(await oc.getAddress()), slashed0 = await oc.slashed();
+  await send(oc.connect(opA).commitClaim(await oc.claimCommitment(jobId, opA.address, ...args.slice(1))));
+  const k0 = await bal(copier.address), a0 = await bal(opA.address), h0 = await bal(challenger.address);
+  let kGas = cost(await send(oc.connect(copier).claim(...args, { value: B }))); // a copy gets in first, no commitment
+  const gameId = (await oc.gameCount());
+  const hGas = cost(await send(oc.connect(challenger).challenge(jobId, { value: B })));
+  // mid-game, the committed operator takes the claim over: the copier gets its bond back
+  let aGas = cost(await send(oc.connect(opA).claim(...args, { value: B })));
+  assert.equal((await bal(copier.address)) + kGas - k0, 0n, 'the copier is refunded exactly');
+  // the claimant (now A) does not answer, so it loses: A's bond pays, not the copier's
+  await warp(WINDOW + 1);
+  const tGas = cost(await send(oc.connect(challenger).timeout(gameId)));
+  const cut = B - B / 2n;
+  assert.equal((await bal(opA.address)) + aGas - a0, -B, 'the taker\'s bond pays for the lost game');
+  assert.equal((await bal(challenger.address)) + hGas + tGas - h0, B - cut, 'the challenger gets its bond back and half the claimant\'s');
+  assert.equal((await oc.slashed()) - slashed0, cut);
+  assert.equal((await oc.jobs(jobId)).claimant, ZERO, 'the job reopens');
+  // solvency: since the post, the contract gained only the slashed share (the open fee was already in)
+  assert.equal((await bal(await oc.getAddress())) - ocBal0, cut);
+});
+
+test('F-2: a restarted operator rebuilds its commitment and takes over a copy once, then stops', async () => {
+  const jobId = await post(parseEther('1'));
+  const c = honestClaim();
+  const args = [jobId, c.root, c.outputs, c.newState];
+  await send(oc.connect(opA).commitClaim(await oc.claimCommitment(jobId, opA.address, ...args.slice(1))));
+  await send(oc.connect(opB).claim(...args, { value: await oc.bondFor(jobId) })); // a copy, no commitment
+  const log = [];
+  const a = new Operator({ oc, signer: opA, name: 'A', log: (e) => log.push(e) }); // fresh: nothing in memory
+  a.only = new Set([Number(jobId)]);
+  for (let i = 0; i < 3; i++) await a.tick();
+  const tk = log.filter((e) => e.events?.some((x) => x.name === 'TakenOver')).length;
+  assert.equal(tk, 1, `${tk} takeovers`);
+  assert.equal((await oc.jobs(jobId)).claimant, opA.address);
+});
+
+test('F-2: an operator does not take over with a commitment someone else stored for it on a claim its trace disagrees with', async () => {
+  const jobId = await post(parseEther('1'));
+  const c = honestClaim();
+  const wrongOut = c.outputs.slice(0, -1) + (c.outputs.at(-1) === '0' ? '1' : '0');
+  const args = [jobId, c.root, wrongOut, c.newState];
+  // anyone can store any commitment hash: a liar stores one under A's address for its own wrong claim
+  await send(oc.connect(opB).commitClaim(await oc.claimCommitment(jobId, opA.address, ...args.slice(1))));
+  await send(oc.connect(opB).claim(...args, { value: await oc.bondFor(jobId) }));
+  const log = [];
+  const a = new Operator({ oc, signer: opA, name: 'A', log: (e) => log.push(e) });
+  a.only = new Set([Number(jobId)]);
+  await a.tick();
+  assert.equal(log.filter((e) => e.events?.some((x) => x.name === 'TakenOver')).length, 0, 'the operator took over a wrong claim');
+  assert.equal((await oc.jobs(jobId)).claimant, opB.address);
+});
+
 // ------------------------------------------------------------------ deploy path (chain 196, simulated)
 // A local ganache that reports chain id 196, with a throwaway key made here. Nothing touches a real network.
 import { spawn } from 'node:child_process';
@@ -104,6 +184,16 @@ async function chain196() {
   const url = `http://127.0.0.1:${server.address().port}`;
   fake196 = { key, url, server };
   return fake196;
+}
+// A contract on the fake chain that answers isCPU, standing in for TapeOut's factory.
+let fakeFactory = null;
+async function standInFactory() {
+  if (fakeFactory) return fakeFactory;
+  const { key, url } = await chain196();
+  const w = new Wallet(key, new JsonRpcProvider(url));
+  const f = await new ContractFactory(art('TapeOutFactoryLocal').abi, art('TapeOutFactoryLocal').bytecode, w).deploy();
+  await f.waitForDeployment();
+  return (fakeFactory = await f.getAddress());
 }
 // A scratch checkout: the scripts write deployments/<chainId>.json relative to the working directory.
 function scratch() {
@@ -126,18 +216,61 @@ function run(script, args, { cwd, env }) {
 test('F-1: after the mainnet deploy, the rebuilt site\'s "Run a job" posts to a real mainnet TapeOut processor, not the testnet stand-in', { timeout: 120000 }, async () => {
   const { key, url } = await chain196();
   const dir = scratch();
-  const d = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  const v1 = JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8')).overclock;
+  // the fake chain has no TapeOut factory: point --factory at a stand-in that answers isCPU (--other-factory)
+  const f = await run('scripts/deploy-stack.js', ['--help'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  assert.notEqual(f.code, 0, 'deploy-stack.js refuses chain 196');
+  const factory = await standInFactory();
+  const d = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', factory, '--other-factory', '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   assert.equal(d.code, 0, d.out);
-  const b = await run('scripts/build-web.js', ['web/demo-run.json', join(dir, 'site.html')], { cwd: dir, env: {} });
-  assert.equal(b.code, 0, b.out);
-  const html = readFile(join(dir, 'site.html'), 'utf8');
-  const cfg = JSON.parse(/<script id="run-config" type="application\/json">(.*?)<\/script>/s.exec(html)[1]);
-  const net = cfg.networks[cfg.default];
-  console.log(`    F-1: default network ${cfg.default}, processor ${net.processor}, machines ${JSON.stringify(net.machines)}`);
-  assert.equal(cfg.default, 'mainnet', 'a v2 deployments/196.json switches "Run a job" to mainnet');
+  const dep = JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8'));
+  assert.equal(dep.retired.overclock, v1, 'the v1 contract is kept as retired');
+  assert.equal(dep.machines.life.processor, '0xb00f10bb4b2f32c561bf90e205e543d0a2395971');
+  assert.deepEqual([dep.machines.life.circuitId, dep.machines.cpu.circuitId], [5, 6]);
+  const build = async () => {
+    const b = await run('scripts/build-web.js', ['web/demo-run.json', join(dir, 'site.html')], { cwd: dir, env: {} });
+    assert.equal(b.code, 0, b.out);
+    return JSON.parse(/<script id="run-config" type="application\/json">(.*?)<\/script>/s.exec(readFile(join(dir, 'site.html'), 'utf8'))[1]);
+  };
+  let cfg = await build();
+  const net = cfg.networks.mainnet;
+  console.log(`    F-1: default network ${cfg.default}, mainnet processor ${net.processor}, machines ${JSON.stringify(net.machines)}`);
   // the mainnet machines are on our processor (src/mcp.js MACHINES): #5 the 8x8 Life board, #6 the 4-bit CPU.
   // 0x08348aec... is the testnet TapeOutLocal processor: on chain 196 isCPU() is false for it, so every postJob reverts.
-  assert.equal(net.processor.toLowerCase(), '0xb00f10bb4b2f32c561bf90e205e543d0a2395971', `"Run a job" on mainnet would post to ${net.processor}, the testnet stand-in processor (not a TapeOut processor on chain 196)`);
+  assert.equal(net.processor.toLowerCase(), '0xb00f10bb4b2f32c561bf90e205e543d0a2395971', `"Run a job" on mainnet would post to ${net.processor}`);
+  assert.deepEqual(net.machines, { life: 5, cpu: 6 });
+  assert.equal(net.overclock, dep.overclock);
+  assert.equal(cfg.default, 'testnet', 'with no mainnet operator, "Run a job" stays on testnet (a mainnet job would wait unclaimed)');
+  // once a hosted mainnet operator is configured, "Run a job" switches to mainnet
+  writeFile(join(dir, 'deployments', '196.json'), JSON.stringify({ ...dep, operatorUrl: 'https://example.invalid/' }));
+  cfg = await build();
+  assert.equal(cfg.default, 'mainnet');
+  assert.equal(cfg.networks.mainnet.operatorUrl, 'https://example.invalid/');
+  // a testnet processor in the mainnet file is refused at build time
+  writeFile(join(dir, 'deployments', '196.json'), JSON.stringify({ ...dep, machines: JSON.parse(readFile(join(dir, 'deployments', '1952.json'), 'utf8')).machines }));
+  const bad = await run('scripts/build-web.js', ['web/demo-run.json', join(dir, 'site.html')], { cwd: dir, env: {} });
+  assert.notEqual(bad.code, 0, 'build-web.js mixed a testnet processor into the mainnet config');
+});
+
+test('F-3: the mainnet deploy waits for a confirmation: without --yes and without a terminal it refuses', { timeout: 120000 }, async () => {
+  const { key, url } = await chain196();
+  const dir = scratch();
+  const before = readFile(join(dir, 'deployments', '196.json'), 'utf8');
+  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', await standInFactory(), '--other-factory'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /bond .*0\.01/s, 'the parameters are printed first');
+  assert.match(r.out, /--yes/);
+  assert.equal(readFile(join(dir, 'deployments', '196.json'), 'utf8'), before, 'nothing was written');
+});
+
+test('F-3: deployProblems on mainnet refuses a zero or unknown factory and a zero treasury', () => {
+  const base = { chainId: 196, window: 3600, noRunner: true, bond: '0.01' };
+  assert.deepEqual(deployProblems(base), []);
+  assert.match(deployProblems({ ...base, factory: ZERO }).join(), /factory 0/);
+  assert.match(deployProblems({ ...base, factory: '0x1111111111111111111111111111111111111111' }).join(), /other-factory/);
+  assert.deepEqual(deployProblems({ ...base, factory: '0x1111111111111111111111111111111111111111', otherFactory: true }), []);
+  assert.match(deployProblems({ ...base, treasury: ZERO }).join(), /treasury 0/);
+  assert.deepEqual(deployProblems({ chainId: 1952, window: 120, factory: ZERO, treasury: ZERO }), [], 'testnets and local chains may');
 });
 
 test('F-3: the mainnet deploy refuses a zero factory (any contract accepted as a processor) and a zero treasury', { timeout: 120000 }, async () => {
@@ -145,17 +278,19 @@ test('F-3: the mainnet deploy refuses a zero factory (any contract accepted as a
   const ZERO = '0x0000000000000000000000000000000000000000';
   const { key, url } = await chain196();
   const dir = scratch();
-  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', ZERO, '--treasury', ZERO], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', ZERO, '--treasury', ZERO, '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   const deployed = existsSync(join(dir, 'deployments', '196.json')) && JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8')).factory === ZERO;
   console.log(`    F-3: deploy.js on chain 196 with --factory 0x0 --treasury 0x0 exited ${r.code}${deployed ? ' and deployed' : ''}`);
   assert.notEqual(r.code, 0, 'deploy.js deployed an immutable mainnet Overclock with factory 0 (no processor check) and treasury 0 (fees and slashes burned)');
+  assert.match(r.out, /factory 0/);
+  assert.match(r.out, /treasury 0/);
   assert.ok(deployProblems({ ...base }).length === 0, 'sanity: the base arguments pass');
 });
 
 test('F-3: the playground deploy (TapeOut stand-in factory) refuses to run on X Layer mainnet', { timeout: 300000 }, async () => {
   const { key, url } = await chain196();
   const dir = scratch();
-  const r = await run('scripts/deploy-stack.js', ['--bond', '0.01', '--window', '3600', '--no-runner'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  const r = await run('scripts/deploy-stack.js', ['--bond', '0.01', '--window', '3600', '--no-runner', '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   const factory = existsSync(join(dir, 'deployments', '196.json')) ? JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8')).factory : null;
   console.log(`    F-3: deploy-stack.js on chain 196 exited ${r.code}; deployments/196.json factory now ${factory}`);
   assert.notEqual(r.code, 0, 'deploy-stack.js deployed TapeOutFactoryLocal and an Overclock bound to it on chain 196, and overwrote deployments/196.json');

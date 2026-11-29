@@ -11,6 +11,12 @@ export const XLAYER = {
   factory: '0x1f09daefa827f02cbb40967cc91b259763760761',
   opener: '0x536add8f30f03b69f6fbf29d425a816a0dc50106',
   overclock: '0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710', // deployments/196.json
+  // the ready-made machines on mainnet, on a real TapeOut processor: #5 the 8x8 Life board, #6 the 4-bit
+  // CPU (src/mcp.js MACHINES). scripts/deploy.js writes them to deployments/196.json (review-3 F-1).
+  machines: {
+    life: { processor: '0xb00f10bb4b2f32c561bf90e205e543d0a2395971', circuitId: 5 },
+    cpu: { processor: '0xb00f10bb4b2f32c561bf90e205e543d0a2395971', circuitId: 6 },
+  },
 };
 
 export const FACTORY_ABI = [

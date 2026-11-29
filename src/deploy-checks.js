@@ -3,8 +3,12 @@
 // time; without a forced-error runner nobody plants forced errors, so watchers earn only from real
 // cheats; a tiny minimum bond makes stalling a claim and lying on a fee-0 job almost free; and a check
 // allowed more gas than one transaction may carry could not be proven at all. All of them are immutable.
+// Review-3 F-3: on mainnet the factory must be TapeOut's (factory 0 turns the processor check off), the
+// treasury must not be 0 (fees and slashes would burn), and the deploy waits for a confirmation.
 
-import { parseEther } from 'ethers';
+import { parseEther, Contract } from 'ethers';
+import { createInterface } from 'node:readline';
+import { XLAYER } from './tapeout.js';
 
 export const MAINNET_CHAIN_ID = 196;
 export const MIN_MAINNET_WINDOW = 3600; // seconds; security-audit.md L-2 says hours
@@ -22,7 +26,7 @@ const ZERO = '0x0000000000000000000000000000000000000000';
  * Problems with a deploy's arguments, as sentences; empty when it may go ahead. `bond` is the --bond
  * value as typed (OKB), or undefined when it was not passed.
  */
-export function deployProblems({ chainId, window, runner = ZERO, noRunner = false, bond, maxLeafGas = DEFAULT_MAX_LEAF_GAS }) {
+export function deployProblems({ chainId, window, runner = ZERO, noRunner = false, bond, maxLeafGas = DEFAULT_MAX_LEAF_GAS, factory = XLAYER.factory, treasury, otherFactory = false }) {
   const out = [];
   if (!Number.isInteger(window) || window <= 0) out.push(`the window must be a positive number of seconds (got ${window})`);
   if (!Number.isInteger(maxLeafGas) || maxLeafGas <= 0) out.push(`--max-leaf-gas must be a positive number of gas (got ${maxLeafGas})`);
@@ -37,6 +41,10 @@ export function deployProblems({ chainId, window, runner = ZERO, noRunner = fals
   if (hasRunner && noRunner) out.push('--runner and --no-runner contradict each other');
   if (bond === undefined) out.push(`no --bond: mainnet needs the minimum bond chosen on purpose (${MIN_MAINNET_BOND} OKB or more), not the 0.001 demo default`);
   else if (wei !== null && wei < parseEther(MIN_MAINNET_BOND)) out.push(`a ${bond} OKB minimum bond is too small for mainnet: use --bond ${MIN_MAINNET_BOND} or more`);
+  const isZero = (a) => !a || /^0x0*$/i.test(String(a));
+  if (isZero(factory)) out.push('--factory 0 turns off the TapeOut processor check (any contract, even one whose netlist changes, could be a processor): use TapeOut\'s factory');
+  else if (String(factory).toLowerCase() !== XLAYER.factory.toLowerCase() && !otherFactory) out.push(`--factory ${factory} is not TapeOut's factory ${XLAYER.factory}: pass --other-factory as well if you mean it`);
+  if (treasury !== undefined && isZero(treasury)) out.push('--treasury 0 would burn every fee cut and slashed bond: name a treasury address');
   if (maxLeafGas > MAX_MAINNET_LEAF_GAS) out.push(`--max-leaf-gas ${maxLeafGas} is over ${MAX_MAINNET_LEAF_GAS} (a per-transaction gas cap like EIP-7825 would make such checks unprovable): use ${DEFAULT_MAX_LEAF_GAS}`);
   return out;
 }
@@ -44,4 +52,33 @@ export function deployProblems({ chainId, window, runner = ZERO, noRunner = fals
 /** The deploy's parameters as lines to print before deploying. */
 export function describeParams(p) {
   return Object.entries(p).map(([k, v]) => `  ${k.padEnd(11)} ${v}`).join('\n');
+}
+
+/** Mainnet only: the factory must be a contract that answers isCPU (TapeOut's processor registry). */
+export async function factoryProblems(provider, factory) {
+  if ((await provider.getCode(factory)) === '0x') return [`the factory ${factory} has no code on this chain`];
+  try {
+    await new Contract(factory, ['function isCPU(address) view returns (bool)'], provider).isCPU(ZERO);
+  } catch (e) {
+    return [`the factory ${factory} does not answer isCPU: ${e.shortMessage || e.message}`];
+  }
+  return [];
+}
+
+/**
+ * On mainnet, wait for the deployer to confirm the printed parameters: `--yes`, or typing "deploy" at a
+ * prompt. Resolves true to go ahead. Without a terminal and without --yes it refuses.
+ */
+export async function confirmMainnet({ chainId, yes = false, input = process.stdin, output = process.stderr }) {
+  if (Number(chainId) !== MAINNET_CHAIN_ID || yes) return true;
+  if (!input.isTTY) {
+    output.write('refusing to deploy: X Layer mainnet needs a confirmation; check the parameters above and rerun with --yes\n');
+    return false;
+  }
+  const rl = createInterface({ input, output });
+  const answer = await new Promise((ok) => rl.question('These parameters are immutable. Type "deploy" to deploy to X Layer mainnet: ', ok));
+  rl.close();
+  if (answer.trim() === 'deploy') return true;
+  output.write('not deployed\n');
+  return false;
 }

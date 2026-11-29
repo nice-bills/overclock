@@ -73,13 +73,13 @@ export function spendGuard(signer, spend = {}) {
 // mainnet the circuits below; elsewhere deployments/<chainId>.json (scripts/deploy-stack.js) says.
 export const MACHINES = {
   life: {
-    processor: '0xb00f10bb4b2f32c561bf90e205e543d0a2395971', circuitId: 5, w: 8, h: 8,
+    ...XLAYER.machines.life, w: 8, h: 8,
     about: 'Conway\'s Game of Life on an 8x8 wrap-around board. One beat is one generation. Start from a named pattern.',
     state: ({ pattern = 'glider' }) => board(8, 8, [[PATTERNS[pattern], 1, 1]]),
     show: (bits) => ({ picture: render(bits, 8) }),
   },
   cpu: {
-    processor: '0xb00f10bb4b2f32c561bf90e205e543d0a2395971', circuitId: 6,
+    ...XLAYER.machines.cpu,
     about: 'A 4-bit CPU running an 8-bit Fibonacci program. 16 beats compute the next Fibonacci number (mod 256).',
     state: () => toState(fibonacciMachine()),
     show: (bits) => { const m = fromState(bits); return { fibonacci: { previous: m.ram[0] | (m.ram[1] << 4), latest: m.ram[2] | (m.ram[3] << 4), note: 'mod 256' } }; },

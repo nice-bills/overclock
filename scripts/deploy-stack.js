@@ -30,6 +30,12 @@ provider.call = async (tx) => {
   }
 };
 const net = await provider.getNetwork();
+// review-3 F-3: the stand-in TapeOut factory accepts any processor its deployer registers, and the script
+// would overwrite deployments/196.json, which the MCP server and the site read. Mainnet uses deploy.js.
+if (Number(net.chainId) === 196) {
+  console.error('refusing to deploy: deploy-stack.js deploys a stand-in TapeOut factory and is for testnets and local chains; on X Layer mainnet use scripts/deploy.js');
+  process.exit(1);
+}
 const bondArg = arg('bond'), window = Number(arg('window', 120)), BOND_BPS = Number(arg('bond-bps', 10000)), runner = arg('runner', '0x0000000000000000000000000000000000000000'); // runner: the forced-error runner, zero = none
 const maxLeafGas = Number(arg('max-leaf-gas', DEFAULT_MAX_LEAF_GAS)), bond = bondArg ?? '0.001';
 const problems = deployProblems({ chainId: net.chainId, window, runner, noRunner: process.argv.includes('--no-runner'), bond: bondArg, maxLeafGas });

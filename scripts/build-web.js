@@ -40,19 +40,24 @@ const i18nZh = readFileSync('web/i18n-zh.js', 'utf8').replace(/<\/script/gi, '<\
 const i18nJs = readFileSync('web/i18n.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 // The runner's index (docs/runs-schema.md). The page also fetches a fresh copy when it is served over HTTP.
 const runs = existsSync('web/runs.json') ? json('web/runs.json') : 'null';
-// Where "Run a job" posts, always the v2 contract: mainnet (196) when deployments/196.json has `v2Overclock`, else the
-// testnet playground (scripts/deploy-stack.js), whose address is set in ONE place: `v2Overclock` in deployments/1952.json.
+// Where "Run a job" posts, always a v2 contract: the testnet playground (scripts/deploy-stack.js, whose address is set in
+// ONE place: deployments/1952.json), or mainnet (196) once deployments/196.json records a v2 deployment AND an
+// `operatorUrl` (a hosted operator that claims the jobs; without one a visitor's job would only wait). The mainnet
+// machines come from deployments/196.json or src/tapeout.js XLAYER.machines, never from the testnet file (review-3 F-1).
 // The page reads bond, bondBps, feeBps and window from the contract itself. The CPU's starting state (the Fibonacci program in ROM) is computed here from src/cpu4.js.
 const { toState, fibonacciMachine } = await import('../src/cpu4.js');
 const { pack, bytesToHex } = await import('../src/tap02.js');
+const { XLAYER } = await import('../src/tapeout.js');
 const t = JSON.parse(readFileSync('deployments/1952.json', 'utf8'));
 const m = JSON.parse(readFileSync('deployments/196.json', 'utf8'));
 // A deployment file is v2 when it records bondBps (scripts/deploy-stack.js and scripts/deploy.js write it); `v2Overclock` overrides.
 const v2Of = (d) => d.v2Overclock || (d.bondBps !== undefined ? d.overclock : null);
+const mm = m.machines || XLAYER.machines;
+if (mm.life.processor.toLowerCase() !== mm.cpu.processor.toLowerCase()) throw new Error('deployments/196.json: "Run a job" needs both machines on one processor');
+if ([t.machines.life.processor, t.machines.cpu.processor].some((p) => p.toLowerCase() === mm.life.processor.toLowerCase())) throw new Error('deployments/196.json names a testnet processor for mainnet');
 const OKB = { name: 'OKB', symbol: 'OKB', decimals: 18 };
 const runConfig = JSON.stringify({
-  // Add `v2Overclock` to deployments/1952.json when the v2 testnet deployment is ready.
-  default: v2Of(m) ? 'mainnet' : 'testnet',
+  default: v2Of(m) && m.operatorUrl ? 'mainnet' : 'testnet',
   cpuState: bytesToHex(pack(toState(fibonacciMachine()))),
   networks: {
     testnet: {
@@ -66,10 +71,10 @@ const runConfig = JSON.stringify({
     mainnet: {
       name: 'X Layer', chainId: 196, rpc: ['https://rpc.xlayer.tech'],
       chain: { chainId: '0xc4', chainName: 'X Layer', nativeCurrency: OKB, rpcUrls: ['https://rpc.xlayer.tech'], blockExplorerUrls: ['https://www.oklink.com/x-layer'] },
-      explorer: 'https://www.oklink.com/x-layer', faucet: '', operatorUrl: '',
-      // Single deployment slot: set deployments/196.json:v2Overclock when deployed.
-      overclock: v2Of(m), processor: m.machines?.life?.processor || t.machines.life.processor,
-      machines: m.machines || t.machines,
+      explorer: 'https://www.oklink.com/x-layer', faucet: '', operatorUrl: m.operatorUrl || '',
+      // Single deployment slot: scripts/deploy.js rewrites deployments/196.json (or set v2Overclock there).
+      overclock: v2Of(m), processor: mm.life.processor.toLowerCase(),
+      machines: { life: mm.life.circuitId, cpu: mm.cpu.circuitId },
     },
   },
 });
