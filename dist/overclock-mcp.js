@@ -52799,6 +52799,7 @@ var init_tapeout = __esm({
       "function step(uint256 id, bytes state, bytes inputs) view returns (bytes newState, bytes outputs)",
       "function nextId() view returns (uint256)",
       "function ownerOf(uint256 id) view returns (address)",
+      "function balanceOf(address owner) view returns (uint256)",
       "function transferFrom(address from, address to, uint256 id)",
       "function transistors() view returns (address)",
       "event TapedOut(uint256 indexed circuitId, address indexed author, uint32 gateCount, uint32 nState)"
@@ -53051,6 +53052,94 @@ var init_cpu4 = __esm({
       "OUT",
       "JMP 0"
     ];
+  }
+});
+
+// src/owners.js
+function ownerScanner(provider2, { concurrency = 8 } = {}) {
+  const slots = { busy: 0, queue: [] };
+  const withSlot = async (fn) => {
+    if (slots.busy >= concurrency) await new Promise((r) => slots.queue.push(r));
+    slots.busy++;
+    try {
+      return await fn();
+    } finally {
+      slots.busy--;
+      slots.queue.shift()?.();
+    }
+  };
+  let multicall2;
+  const hasMulticall = () => multicall2 ??= provider2.getCode(MULTICALL3).then((c) => c !== "0x", (e) => {
+    multicall2 = void 0;
+    throw e;
+  });
+  const mc = new Contract(MULTICALL3, AGGREGATE3_ABI, provider2);
+  async function ownersOf(processor, ids) {
+    const c = new Contract(processor, OWNER_ABI, provider2);
+    const multi = await hasMulticall();
+    const size = multi ? CHUNK : 50;
+    const out = new Array(ids.length).fill(null);
+    const jobs = [];
+    for (let i = 0; i < ids.length; i += size) jobs.push(i);
+    await Promise.all(jobs.map((i) => withSlot(async () => {
+      const chunk = ids.slice(i, i + size);
+      if (multi) {
+        const res = await mc.aggregate3.staticCall(chunk.map((id2) => ({ target: processor, allowFailure: true, callData: OWNER_OF + BigInt(id2).toString(16).padStart(64, "0") })));
+        chunk.forEach((_, k) => {
+          if (res[k][0] && res[k][1].length === 66) out[i + k] = `0x${res[k][1].slice(26)}`.toLowerCase();
+        });
+      } else {
+        const res = await Promise.all(chunk.map((id2) => c.ownerOf(id2).catch(() => null)));
+        res.forEach((o, k) => {
+          out[i + k] = o?.toLowerCase() ?? null;
+        });
+      }
+    })));
+    return out;
+  }
+  async function ownedBy(processor, owner, index) {
+    const c = new Contract(processor, OWNER_ABI, provider2);
+    const [last, balance] = await Promise.all([c.nextId().then(Number), c.balanceOf(owner).then(Number, () => null), hasMulticall()]);
+    if (balance === 0) return [];
+    const want = owner.toLowerCase();
+    if (index && balance !== null && last >= index.scanned) {
+      const ids = [.../* @__PURE__ */ new Set([...index.owners[want] ?? [], ...Array.from({ length: last - index.scanned }, (_, i) => index.scanned + 1 + i)])].sort((a, b2) => a - b2);
+      const now = await ownersOf(processor, ids);
+      const mine2 = ids.filter((_, k) => now[k] === want);
+      if (mine2.length === balance) return mine2;
+    }
+    const mine = [];
+    const WAVE = concurrency * CHUNK;
+    for (let from = 1; from <= last && !(balance !== null && mine.length >= balance); from += WAVE) {
+      const ids = Array.from({ length: Math.min(WAVE, last - from + 1) }, (_, i) => from + i);
+      const now = await ownersOf(processor, ids);
+      ids.forEach((id2, k) => {
+        if (now[k] === want) mine.push(id2);
+      });
+    }
+    return mine;
+  }
+  async function snapshot(processor) {
+    const last = Number(await new Contract(processor, OWNER_ABI, provider2).nextId());
+    const ids = Array.from({ length: last }, (_, i) => i + 1);
+    const now = await ownersOf(processor, ids);
+    const owners = {};
+    ids.forEach((id2, k) => {
+      if (now[k]) (owners[now[k]] ??= []).push(id2);
+    });
+    return { scanned: last, owners };
+  }
+  return { ownersOf, ownedBy, snapshot };
+}
+var MULTICALL3, AGGREGATE3_ABI, OWNER_ABI, OWNER_OF, CHUNK;
+var init_owners = __esm({
+  "src/owners.js"() {
+    init_lib2();
+    MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+    AGGREGATE3_ABI = ["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"];
+    OWNER_ABI = ["function nextId() view returns (uint256)", "function ownerOf(uint256 id) view returns (address)", "function balanceOf(address owner) view returns (uint256)"];
+    OWNER_OF = "0x6352211e";
+    CHUNK = 400;
   }
 });
 
@@ -53576,7 +53665,7 @@ __export(certify_exports, {
   MAINNET_RPC: () => MAINNET_RPC2,
   MINER_PROCESSOR: () => MINER_PROCESSOR,
   MINING_ABI: () => MINING_ABI,
-  MULTICALL3: () => MULTICALL3,
+  MULTICALL3: () => MULTICALL32,
   OLD_PROCESSOR: () => OLD_PROCESSOR,
   POD_MINING: () => POD_MINING,
   REFERENCE_PROCESSOR: () => REFERENCE_PROCESSOR,
@@ -53856,7 +53945,7 @@ function mainnetSource({ provider: provider2 = new JsonRpcProvider(MAINNET_RPC2,
     tasks: async () => {
       const count = Number(await retry(() => mining.taskCount()));
       const calls = Array.from({ length: count }, (_, i) => ({ target: POD_MINING, allowFailure: true, callData: MINING_ABI.getFunction("getTask").selector + (i + 1).toString(16).padStart(64, "0") }));
-      const mc = new Contract(MULTICALL3, AGGREGATE3_ABI, provider2);
+      const mc = new Contract(MULTICALL32, AGGREGATE3_ABI2, provider2);
       const res = await multicall(mc, calls);
       const out = /* @__PURE__ */ new Map();
       for (let i = 0; i < count; i++) {
@@ -53934,7 +54023,7 @@ async function verifyMiner(source, processor, id2) {
 }
 async function scanProcessor({ provider: provider2, processor, mc = null, log = () => {
 } }) {
-  const multicall3 = mc ?? new Contract(MULTICALL3, AGGREGATE3_ABI, provider2);
+  const multicall3 = mc ?? new Contract(MULTICALL32, AGGREGATE3_ABI2, provider2);
   const circuits = new Contract(processor, CIRCUIT_INFO_ABI, provider2);
   const mining = new Contract(POD_MINING, MINING_ABI, provider2);
   const chain = await retry(() => provider2.getNetwork());
@@ -54459,7 +54548,7 @@ async function certifyMiner({
   };
   return cert;
 }
-var MAINNET_RPC2, MAINNET_CHAIN_ID, OLD_PROCESSOR, MINER_PROCESSOR, REFERENCE_PROCESSOR, MULTICALL3, POD_MINING, TASKS_API, KNOWN_FAILING, CIRCUIT_INFO_ABI, MINING_ABI, AGGREGATE3_ABI, ZERO, asBytes, inputBits, sleep2, RETRYABLE2, chunks, zeroAddress;
+var MAINNET_RPC2, MAINNET_CHAIN_ID, OLD_PROCESSOR, MINER_PROCESSOR, REFERENCE_PROCESSOR, MULTICALL32, POD_MINING, TASKS_API, KNOWN_FAILING, CIRCUIT_INFO_ABI, MINING_ABI, AGGREGATE3_ABI2, ZERO, asBytes, inputBits, sleep2, RETRYABLE2, chunks, zeroAddress;
 var init_certify = __esm({
   "src/certify.js"() {
     init_lib2();
@@ -54474,7 +54563,7 @@ var init_certify = __esm({
     OLD_PROCESSOR = "0x00586A4C37039aCbFC6aC135cAdd49367ABf390A";
     MINER_PROCESSOR = "0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6";
     REFERENCE_PROCESSOR = "0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C";
-    MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+    MULTICALL32 = "0xcA11bde05977b3631167028862bE2a173976CA11";
     POD_MINING = "0x4F6A2312D80753BdAFd35DDB1Bf4BB14C43F8265";
     TASKS_API = "https://api.fabx.tech/v1/pod/tasks";
     KNOWN_FAILING = [
@@ -54494,7 +54583,7 @@ var init_certify = __esm({
       "function minerKey(address,uint256) pure returns (bytes32)",
       "function getMiner(bytes32) view returns (tuple(address circuits, uint64 circuitId, uint32 taskId, uint32 gateCount, uint32 stateCount, uint32 depth, uint64 area, uint32 mult, uint64 since, uint8 status, address registrant, uint32 nandBurn, uint32 latchBurn, uint64 bstar, uint64 bonus, bool optimal, uint64 commitBlock, uint64 firstUnusedId, uint64 stopBlock, uint128 verifWeight, uint128 unverWeight, uint256 debt, uint32 boostBps))"
     ]);
-    AGGREGATE3_ABI = ["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"];
+    AGGREGATE3_ABI2 = ["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"];
     ZERO = "0x0000000000000000000000000000000000000000";
     asBytes = (v) => v instanceof Uint8Array ? v : hexToBytes2(String(v));
     inputBits = (v, n2) => Array.from({ length: n2 }, (_, i) => Number(v) >> i & 1);
@@ -54590,33 +54679,17 @@ function createServer2(ctx2) {
     if (Number((await ctx2.provider.getNetwork()).chainId) === MAINNET_CHAIN_ID) list.add(MINER_PROCESSOR.toLowerCase());
     return [...list];
   };
-  async function ownedBy(processor, owner) {
-    const c = new Contract(processor, CIRCUITS_FULL_ABI, ctx2.provider);
-    const last = Number(await c.nextId());
-    const ids = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1);
-    const mine = [];
-    const want = owner.toLowerCase();
-    if (await ctx2.provider.getCode(MULTICALL3) !== "0x") {
-      const mc = new Contract(MULTICALL3, AGGREGATE3_ABI2, ctx2.provider);
-      const sel = c.interface.getFunction("ownerOf").selector;
-      for (let i = 0; i < ids.length; i += 400) {
-        const chunk = ids.slice(i, i + 400);
-        const res = await mc.aggregate3.staticCall(chunk.map((id2) => ({ target: processor, allowFailure: true, callData: sel + id2.toString(16).padStart(64, "0") })));
-        res.forEach((r, k) => {
-          if (r[0] && r[1].length === 66 && `0x${r[1].slice(26)}`.toLowerCase() === want) mine.push(chunk[k]);
-        });
-      }
-    } else {
-      for (let i = 0; i < ids.length; i += 50) {
-        const chunk = ids.slice(i, i + 50);
-        const res = await Promise.all(chunk.map((id2) => c.ownerOf(id2).catch(() => null)));
-        res.forEach((o, k) => {
-          if (o && o.toLowerCase() === want) mine.push(chunk[k]);
-        });
-      }
+  const scanner = ownerScanner(ctx2.provider);
+  const ownerIndex = async (processor) => {
+    if (ctx2.ownerIndex !== void 0) return ctx2.ownerIndex?.[processor] ?? null;
+    const chainId2 = Number((await ctx2.provider.getNetwork()).chainId);
+    try {
+      return JSON.parse(readFileSync3(join2(repo, `docs/owners-${chainId2}.json`), "utf8")).processors?.[processor] ?? null;
+    } catch {
+      return null;
     }
-    return mine;
-  }
+  };
+  const ownedBy = async (processor, owner) => scanner.ownedBy(processor, owner, await ownerIndex(processor));
   const certificateSummary = (cert) => cert && {
     verdict: cert.verdict,
     challenge: cert.challenge?.name ?? null,
@@ -54637,21 +54710,21 @@ function createServer2(ctx2) {
     inputSchema: { address: address.describe("the wallet address that owns the circuits"), processor: address.optional().describe("search only this TapeOut circuits contract; by default the network's ready-made machines and, on X Layer, the FabX miner contract") }
   }, safe(async ({ address: owner, processor }) => {
     const idx = runsIndex();
-    const circuits = [];
-    for (const cpu of processor ? [processor.toLowerCase()] : await searchProcessors()) {
-      if (await ctx2.provider.getCode(cpu) === "0x") {
+    const scanned = await Promise.all((processor ? [processor.toLowerCase()] : await searchProcessors()).map(async (cpu) => {
+      const [code, ids] = await Promise.all([ctx2.provider.getCode(cpu), ownedBy(cpu, owner).then((v) => ({ v }), (e) => ({ e }))]);
+      if (code === "0x") {
         if (processor) throw new Error(`There is no contract at ${processor} on this network.`);
-        continue;
+        return [];
       }
-      for (const id2 of await ownedBy(cpu, owner)) {
-        circuits.push({
-          processor: cpu,
-          id: id2,
-          runs: (idx.runs ?? []).filter((r) => r.circuit?.processor?.toLowerCase() === cpu && Number(r.circuit.id) === id2).map((r) => ({ id: r.id, what: r.what, status: r.status })),
-          certificate: certificateSummary(certificate(cpu, id2))
-        });
-      }
-    }
+      if (ids.e) throw ids.e;
+      return ids.v.map((id2) => ({
+        processor: cpu,
+        id: id2,
+        runs: (idx.runs ?? []).filter((r) => r.circuit?.processor?.toLowerCase() === cpu && Number(r.circuit.id) === id2).map((r) => ({ id: r.id, what: r.what, status: r.status })),
+        certificate: certificateSummary(certificate(cpu, id2))
+      }));
+    }));
+    const circuits = scanned.flat();
     return { owner, count: circuits.length, circuits, ...circuits.length ? { next: "run_circuit runs one for free; certify checks a FabX miner against the official vectors; get_certificate reads the saved verdict." } : {} };
   }));
   let postViaTx = null;
@@ -55266,7 +55339,7 @@ function createServer2(ctx2) {
   }));
   return server;
 }
-var ZERO2, AGGREGATE3_ABI2, hex2, address, ok, fail, safe, bitsOf2, bitString, sleep3, SPEND_DEFAULTS, MACHINES;
+var ZERO2, hex2, address, ok, fail, safe, bitsOf2, bitString, sleep3, SPEND_DEFAULTS, MACHINES;
 var init_mcp2 = __esm({
   "src/mcp.js"() {
     init_mcp();
@@ -55281,9 +55354,9 @@ var init_mcp2 = __esm({
     init_world();
     init_cpu4();
     init_wallet3();
+    init_owners();
     init_certify();
     ZERO2 = "0x0000000000000000000000000000000000000000";
-    AGGREGATE3_ABI2 = ["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"];
     hex2 = external_exports.string().regex(/^0x([0-9a-fA-F]{2})*$/, "a 0x-prefixed hex string of whole bytes");
     address = external_exports.string().regex(/^0x[0-9a-fA-F]{40}$/, "a 0x-prefixed address");
     ok = (data4) => ({ content: [{ type: "text", text: JSON.stringify(data4, (k, v) => typeof v === "bigint" ? v.toString() : v, 1) }] });
@@ -57422,7 +57495,7 @@ if (!RPC_URL) {
 }
 var http2 = process.argv.includes("--http");
 var readOnly = process.argv.includes("--read-only");
-var provider = new JsonRpcProvider(RPC_URL, void 0, { cacheTimeout: -1 });
+var provider = new JsonRpcProvider(RPC_URL, void 0, { cacheTimeout: -1, batchMaxCount: 1 });
 var signer = KEY && !readOnly ? new Wallet(KEY, provider) : null;
 if (env("PRIVATE_KEY") && !KEY) console.error("overclock-mcp: PRIVATE_KEY is ignored; transactions are approved in your wallet (set OVERCLOCK_PRIVATE_KEY to sign unattended)");
 var chainId = await provider.getNetwork().then((n2) => n2.chainId, () => null);

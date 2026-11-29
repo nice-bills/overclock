@@ -21,12 +21,12 @@ import { cellCircuit, boardCircuit, board, PATTERNS, render } from './life.js';
 import { worldStep } from './world.js';
 import { toState, fromState, fibonacciMachine } from './cpu4.js';
 import { labelled, txLink } from './wallet.js';
+import { ownerScanner } from './owners.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { certificateFilename, mainnetSource, verifyMiner, MULTICALL3, MINER_PROCESSOR, MAINNET_CHAIN_ID } from './certify.js';
+import { certificateFilename, mainnetSource, verifyMiner, MINER_PROCESSOR, MAINNET_CHAIN_ID } from './certify.js';
 
 const ZERO = '0x0000000000000000000000000000000000000000';
-const AGGREGATE3_ABI = ['function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])'];
 const hex = z.string().regex(/^0x([0-9a-fA-F]{2})*$/, 'a 0x-prefixed hex string of whole bytes');
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'a 0x-prefixed address');
 const ok = (data) => ({ content: [{ type: 'text', text: JSON.stringify(data, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 1) }] });
@@ -123,31 +123,15 @@ export function createServer(ctx) {
     if (Number((await ctx.provider.getNetwork()).chainId) === MAINNET_CHAIN_ID) list.add(MINER_PROCESSOR.toLowerCase());
     return [...list];
   };
-  // ownerOf for every id: Multicall3 where the chain has it (a 7,000-circuit processor is a few dozen calls), else in parallel batches
-  async function ownedBy(processor, owner) {
-    const c = new Contract(processor, CIRCUITS_FULL_ABI, ctx.provider);
-    // TapeOut's nextId is the id the next tapeout gets (ids 1..nextId-1); the local stand-in's is the last id. Reading one past the end just finds no owner.
-    const last = Number(await c.nextId());
-    const ids = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1);
-    const mine = [];
-    const want = owner.toLowerCase();
-    if ((await ctx.provider.getCode(MULTICALL3)) !== '0x') {
-      const mc = new Contract(MULTICALL3, AGGREGATE3_ABI, ctx.provider);
-      const sel = c.interface.getFunction('ownerOf').selector;
-      for (let i = 0; i < ids.length; i += 400) {
-        const chunk = ids.slice(i, i + 400);
-        const res = await mc.aggregate3.staticCall(chunk.map((id) => ({ target: processor, allowFailure: true, callData: sel + id.toString(16).padStart(64, '0') })));
-        res.forEach((r, k) => { if (r[0] && r[1].length === 66 && `0x${r[1].slice(26)}`.toLowerCase() === want) mine.push(chunk[k]); });
-      }
-    } else {
-      for (let i = 0; i < ids.length; i += 50) {
-        const chunk = ids.slice(i, i + 50);
-        const res = await Promise.all(chunk.map((id) => c.ownerOf(id).catch(() => null)));
-        res.forEach((o, k) => { if (o && o.toLowerCase() === want) mine.push(chunk[k]); });
-      }
-    }
-    return mine;
-  }
+  // The ids a wallet holds in a processor (src/owners.js: balanceOf and the committed docs/owners-<chainId>.json
+  // snapshot make this a few calls; the full scan is the fallback). ctx.ownerIndex overrides the snapshot (tests).
+  const scanner = ownerScanner(ctx.provider);
+  const ownerIndex = async (processor) => {
+    if (ctx.ownerIndex !== undefined) return ctx.ownerIndex?.[processor] ?? null;
+    const chainId = Number((await ctx.provider.getNetwork()).chainId);
+    try { return JSON.parse(readFileSync(join(repo, `docs/owners-${chainId}.json`), 'utf8')).processors?.[processor] ?? null; } catch { return null; }
+  };
+  const ownedBy = async (processor, owner) => scanner.ownedBy(processor, owner, await ownerIndex(processor));
   const certificateSummary = (cert) => cert && ({
     verdict: cert.verdict, challenge: cert.challenge?.name ?? null, taskId: cert.challenge?.taskId ?? null,
     officialVectors: cert.officialVectors ? { passed: cert.officialVectors.passed, failed: cert.officialVectors.failed, total: cert.officialVectors.total, firstFailure: cert.officialVectors.firstFailure ?? null } : null,
@@ -162,20 +146,22 @@ export function createServer(ctx) {
     inputSchema: { address: address.describe('the wallet address that owns the circuits'), processor: address.optional().describe('search only this TapeOut circuits contract; by default the network\'s ready-made machines and, on X Layer, the FabX miner contract') },
   }, safe(async ({ address: owner, processor }) => {
     const idx = runsIndex();
-    const circuits = [];
-    for (const cpu of processor ? [processor.toLowerCase()] : await searchProcessors()) {
-      if ((await ctx.provider.getCode(cpu)) === '0x') { // the default list names mainnet machines that do not exist on every chain
+    // every processor is scanned at once; the answer keeps the processors' order
+    const scanned = await Promise.all((processor ? [processor.toLowerCase()] : await searchProcessors()).map(async (cpu) => {
+      // the code check and the scan start together; a scan of a non-contract fails and is dropped
+      const [code, ids] = await Promise.all([ctx.provider.getCode(cpu), ownedBy(cpu, owner).then((v) => ({ v }), (e) => ({ e }))]);
+      if (code === '0x') { // the default list names mainnet machines that do not exist on every chain
         if (processor) throw new Error(`There is no contract at ${processor} on this network.`);
-        continue;
+        return [];
       }
-      for (const id of await ownedBy(cpu, owner)) {
-        circuits.push({
-          processor: cpu, id,
-          runs: (idx.runs ?? []).filter((r) => r.circuit?.processor?.toLowerCase() === cpu && Number(r.circuit.id) === id).map((r) => ({ id: r.id, what: r.what, status: r.status })),
-          certificate: certificateSummary(certificate(cpu, id)),
-        });
-      }
-    }
+      if (ids.e) throw ids.e;
+      return ids.v.map((id) => ({
+        processor: cpu, id,
+        runs: (idx.runs ?? []).filter((r) => r.circuit?.processor?.toLowerCase() === cpu && Number(r.circuit.id) === id).map((r) => ({ id: r.id, what: r.what, status: r.status })),
+        certificate: certificateSummary(certificate(cpu, id)),
+      }));
+    }));
+    const circuits = scanned.flat();
     return { owner, count: circuits.length, circuits, ...(circuits.length ? { next: 'run_circuit runs one for free; certify checks a FabX miner against the official vectors; get_certificate reads the saved verdict.' } : {}) };
   }));
 
