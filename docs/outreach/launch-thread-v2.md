@@ -1,90 +1,85 @@
-# Launch thread v2 (H6 draft)
+# Launch thread v2 (draft)
 
-Draft only — nothing has been posted. Written 17 Nov 2026. Rewritten around "every machine running"
-(replaces [launch-thread.md](../launch-thread.md)). Eight posts, each under 280 characters for X;
-attach the film to post 1 and the resolveLeaf OKLink screenshot to post 4 when posting. Tag
-@XLayerOfficial, @TapeOutWorld and @Fabx_global in the last post only. 简体中文 version below.
+Draft only, nothing has been posted. Updated 29 Nov 2026 (first written 17 Nov). Eight posts, each at most 280 characters by X's count (links 23, each Chinese character 2). The same text is item 6 of [READY-TO-SEND.md](READY-TO-SEND.md). Attach the film to post 1 and the `resolveLeaf` OKLink screenshot to post 4. Tag @XLayerOfficial @TapeOutWorld @Fabx_global in the last post only.
 
-**Before posting:** posts 5 and 6 describe the runner and certificates — only post those once the
-runner has actually finalized jobs and a certificate exists; until then they stay drafted. Posts
-1–4 and 7–8 are true today.
+**Before posting:** posts 1 to 6 are true once this work is on `main` and the site is redeployed (the links need it). **Post 7 is [AFTER MAINNET]**: it says v2 is live on mainnet, so post it only after the deploy and replace `<V2 ADDRESS>`. Nothing here claims forced errors are running (they are designed, no runner is live), certificates on X Layer (they are computed off-chain so far), or an outside audit (none).
 
 ---
 
-## English
+**1/** (217/280 EN, 182/280 中文)
 
-**1/**
-There are 1,014 TapeOut machines on X Layer that a block can't run for 1,000 beats. 996 of them are FabX miners. 7 AlephTape nets are too big for a block outright.
+> There are 1,014 TapeOut machines on X Layer that a block can't run for 1,000 beats. 996 are FabX miners. 7 AlephTape nets are too big to run even once.
+>
+> We built a way to run them, and to prove the answer is right. 🧵
 
-They've never run at the size that makes them worth using. That changes now: every machine, running.
+> X Layer 上有 1,014 台 TapeOut 机器，一个区块跑不完 1,000 拍；其中 996 台是 FabX 矿机。另有 7 个 AlephTape 网络大到连一次都跑不完。
+>
+> 我们做了一个办法：把它们跑起来，并证明结果没错。🧵
 
-🧵
+**2/** (257/280 EN, 164/280 中文)
 
-**2/**
-Overclock is optimistic execution for TapeOut circuits. An operator runs a job off-chain — any beats, any size — and claims the result with a bond. Anyone re-runs it free. A disagreement narrows to one gate, and the contract checks that NAND against the on-chain netlist.
+> How it works, in plain words: we run your circuit off-chain and post the answer with a deposit. Anyone can re-run it for free. If the answer is wrong, a challenge narrows it to one gate, the chain re-checks just that gate, and the cheater loses the deposit.
 
-**3/**
-Proven on mainnet, not in a demo: a 4-bit CPU taped out on TapeOut ran a Fibonacci program for 10,000 beats at 816K gas. Run directly: 34.3B gas, 163 blocks. 42,000× less.
+> 简单说：我们在链下运行你的电路，带着一笔押金把答案发到链上。任何人都能免费复算。答案不对就发起挑战，争议会缩小到唯一一个门，链上只重新核验那一个门，作弊者输掉押金。
 
-A 161K-gate digit net ran as taped out, 173× less. No ceremony, no recompiling.
+**3/** (226/280 EN, 184/280 中文)
 
-**4/**
-We sent a cheat into every run. It corrupted one gate out of 181,840 steps. A watcher re-ran the job, bisected the trace down to that gate, and the contract re-checked one NAND: 347,509 gas. The cheat lost the bond. The honest result finalized.
+> Real numbers, X Layer mainnet (v1): a 4-bit CPU ran a program for 10,000 beats for 816K gas. Directly through TapeOut: 34.3B gas, 163 blocks. 42,003x less.
+>
+> A 161K-gate digit net ran as taped out: 173x less. No setup ceremony.
 
-**5/** [once the runner is live]
-Now the census becomes a queue. We counted all 11,074 circuits of all 397 processors. Every machine a block can't run gets one free job, finalizing on mainnet, with a public page per circuit.
+> X Layer 主网实测（v1）：一台 4 位 CPU 跑 10,000 拍只花 816K gas；直接用 TapeOut 要 34.3B gas、163 个区块。便宜 42,003 倍。
+>
+> 161K 门的数字识别网络按原样运行：便宜 173 倍。无需任何仪式。
 
-Nobody has to ask. Your machine's page exists because it's your machine.
+**4/** (218/280 EN, 164/280 中文)
 
-**6/** [once a certificate exists]
-FabX miners get something better than a run: a certificate. We check a miner design against its Gate Challenge on the entire input space — far beyond any block — and settle it on X Layer for anyone to read. Proof of Design, at a size nothing else in the ecosystem can check.
+> We planted a cheat in every run. A watcher found it, the chain re-checked one gate (347,509 gas) and the cheater lost its deposit. The honest answer then finalized.
+>
+> Every transaction is public: https://overclock-board.onrender.com/#board
 
-**7/**
-The protocol is open: disputes, one-step semantics, trace layout, test vectors — all specified and all open source. AI agents post jobs and verify claims through an MCP server and a Claude Code plugin. Any contract can build on `result(jobId)`.
+> 每次运行我们都放入一个作弊者。watcher 找到了它，链上只重新核验一个门（347,509 gas），作弊者输掉押金，诚实结果随后最终确认。
+>
+> 每笔交易都公开：https://overclock-board.onrender.com/#board
 
-**8/**
-Live: https://overclock-board.onrender.com
-Job board with every job, claim and dispute: overclock-board.onrender.com/#board
-Code: github.com/nice-bills/overclock
+**5/** (266/280 EN, 192/280 中文)
 
-Every machine on X Layer, running. @XLayerOfficial @TapeOutWorld @Fabx_global
+> v2 is built and live on X Layer testnet: disputes in 5 rounds instead of 18, deposits that scale with the job, three rounds of security review with every finding fixed (our own review, not an outside audit). A liar was caught on-chain there.
+>
+> github.com/nice-bills/overclock/blob/main/docs/testnet-run.md
 
----
+> v2 已在 X Layer 测试网上线：争议 5 轮而不是 18 轮，押金随任务规模增长，三轮安全审查、所有发现均已修复（我们自己的审查，不是外部审计）。测试网上已在链上抓到一个撒谎者。
+>
+> github.com/nice-bills/overclock/blob/main/docs/testnet-run.md
 
-## 简体中文
+**6/** (255/280 EN, 202/280 中文)
 
-**1/**
-X Layer 上有 1,014 台 TapeOut 机器，一个区块跑不完它们的 1,000 拍；其中 996 台是 FabX 矿机。另有 7 个 AlephTape 网络大到区块根本跑不完一次。
+> FabX miners get a certificate: we check a design on every input, not a sample. 8 checked so far, off-chain: 3 certified, 3 fail FabX's own test vectors (all 3 are marked "verified" on-chain), 2 can't be judged because FabX's GC-098 reference is all zeros.
 
-它们从未以"值得使用"的规模运行过。现在开始改变：每一台机器，都跑起来。
+> FabX 矿机可以拿到证书：我们在全部输入上检查设计，而不是抽样。目前已在链下检查 8 台：3 台通过，3 台过不了 FabX 自己的测试向量（链上都标为"已验证"），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0。
 
-🧵
+**7/** [AFTER MAINNET] (227/280 EN, 191/280 中文)
 
-**2/**
-Overclock 是 TapeOut 电路的乐观执行：operator 在链下运行任务——任意拍数、任意规模——带保证金提交结果。任何人免费复算。分歧会收窄到唯一一个门，合约对照链上网表只重新核验那一个 NAND。
+> v2 is live on X Layer mainnet: <V2 ADDRESS>. We ran the biggest circuits from the TapeOut community through it, each with a public page: https://overclock-board.onrender.com/#floor
+>
+> Try yours free in the browser, no wallet: https://overclock-board.onrender.com/#try
 
-**3/**
-主网实测，不是 demo：TapeOut 上 tape out 的一台 4 位 CPU 跑了 10,000 拍斐波那契程序，816K gas；直接链上跑要 34.3B gas、163 个区块。便宜 42,000 倍。
+> v2 已在 X Layer 主网上线：<V2 ADDRESS>。我们把 TapeOut 社区里最大的几个电路跑了一遍，每个都有公开页面：https://overclock-board.onrender.com/#floor
+>
+> 在浏览器里免费试你自己的电路，无需钱包：https://overclock-board.onrender.com/#try
 
-161K 门的数字识别网络按原样运行，便宜 173 倍。无需仪式，无需重新编译。
+**8/** (233/280 EN, 215/280 中文)
 
-**4/**
-每次运行我们都放入一个作弊者：它在 181,840 步里篡改了一个门。watcher 复算任务、把轨迹二分到那个门，合约只核验一个 NAND：347,509 gas。作弊者输掉保证金，诚实结果最终确认。
+> Open source. Agents can use it too (MCP server + Claude Code plugin). Free to try on testnet.
+>
+> Code: github.com/nice-bills/overclock
+> Site: https://overclock-board.onrender.com
+>
+> Every machine on X Layer, running. @XLayerOfficial @TapeOutWorld @Fabx_global
 
-**5/** [runner 上线后发布]
-现在普查清单变成了队列。我们统计了全部 397 台处理器的 11,074 个电路。每台区块跑不动的机器都会获得一次免费任务，在主网最终确认，每个电路一个公开页面。
-
-不需要任何人来申请。你的机器有页面，只因为它是你的机器。
-
-**6/** [有证书后发布]
-FabX 矿机会得到比"跑一遍"更好的东西：证书。我们把矿机设计对照它的 Gate Challenge 在全部输入空间上验证——远超任何区块的规模——并把结果沉淀在 X Layer 上，人人可读。设计证明，规模是生态里其他方案都核验不了的。
-
-**7/**
-协议完全开放：争议流程、单步语义、轨迹布局、测试向量——全部有规范、全部开源。AI agent 通过 MCP 服务器和 Claude Code 插件发任务、验证声明。任何合约都能基于 `result(jobId)` 构建。
-
-**8/**
-线上：https://overclock-board.onrender.com
-任务板，每个任务、每次认领、每场争议：overclock-board.onrender.com/#board
-代码：github.com/nice-bills/overclock
-
-X Layer 上的每一台机器，都跑起来。@XLayerOfficial @TapeOutWorld @Fabx_global
+> 全部开源。AI agent 也能用（MCP 服务器 + Claude Code 插件）。测试网免费试用。
+>
+> 代码：github.com/nice-bills/overclock
+> 网站：https://overclock-board.onrender.com
+>
+> X Layer 上的每一台机器，都跑起来。@XLayerOfficial @TapeOutWorld @Fabx_global
