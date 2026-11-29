@@ -7,8 +7,7 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 
-const inputs = () => ['package-lock.json', 'bin/overclock-mcp.js', ...readdirSync('src').filter((f) => f.endsWith('.js')).sort().map((f) => `src/${f}`), 'deployments/']
-  .flatMap((p) => (p.endsWith('/') ? readdirSync(p).sort().map((f) => p + f) : [p]));
+const inputs = () => ['package-lock.json', 'bin/overclock-mcp.js', ...readdirSync('src').filter((f) => f.endsWith('.js')).sort().map((f) => `src/${f}`)]
 export const fingerprint = () => {
   const h = createHash('sha256');
   for (const f of inputs()) h.update(f).update(readFileSync(f));
