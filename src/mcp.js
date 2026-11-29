@@ -12,7 +12,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Contract, formatEther, parseEther } from 'ethers';
-import { artifact, loadCircuit, readJob, readGame, CLOSED } from './chain.js';
+import { artifact, loadCircuit, readJob, readGame, CLOSED, cancelStatus } from './chain.js';
 import { traceJob, Tree, layout } from './trace.js';
 import { pack, unpack, bytesToHex, hexToBytes, NAND, LATCH, REF } from './tap02.js';
 import { Operator, Challenger } from './agents.js';
@@ -667,6 +667,31 @@ export function createServer(ctx) {
     const r = await send((await ocw()).finalize(jobId));
     const [outputs, newState] = await oc.result(jobId);
     return { jobId, tx: r.tx, gas: r.gas, outputs, finalState: newState };
+  }));
+
+  ocTool('cancel_job', {
+    title: 'Cancel an unclaimed job',
+    description: 'Take back the fee of a job you posted that nobody has claimed for four challenge windows (the wait starts again whenever a claim on it is overturned). Only the poster can cancel. Sends a transaction.',
+    inputSchema: { jobId: z.number().int().min(0) },
+  }, tx('cancel_job', async ({ jobId }) => {
+    const s = await signer();
+    const st = await cancelStatus(oc, jobId, await s.getAddress());
+    if (!st.ok) throw new Error(st.reason);
+    const r = await send(oc.connect(s).cancel(jobId));
+    return { jobId, refunded: formatEther(st.fee), tx: r.tx, gas: r.gas };
+  }));
+
+  ocTool('withdraw', {
+    title: 'Withdraw owed payouts',
+    description: 'Collect payouts the contract could not push to you (a refund, prize or fee your address refused or ran out of gas on is kept for you in `owed`). Sends them to `to`, default your own address. Sends a transaction.',
+    inputSchema: { to: address.optional().describe('where to send the money (default: your address)') },
+  }, tx('withdraw', async ({ to } = {}) => {
+    const s = await signer();
+    const me = await s.getAddress();
+    const amount = await oc.owed(me);
+    if (amount === 0n) throw new Error(`nothing is owed to ${me}`);
+    const r = await send(oc.connect(s).withdraw(to ?? me));
+    return { withdrawn: formatEther(amount), to: to ?? me, tx: r.tx, gas: r.gas };
   }));
 
   // ------------------------------------------------------------------ Overclock World: playing

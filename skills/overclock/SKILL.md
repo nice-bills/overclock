@@ -73,7 +73,7 @@ but they should not be surprised by it:
 |---|---|
 | `post_job`, `continue_job` | the `fee` (default 0.0001 OKB), paid to whoever's claim finalizes |
 | `claim_job`, `challenge_claim` | locks the job's bond (`get_job`: the minimum plus a share of the fee); returned with winnings if you are right. A winning challenge gets its bond plus half the loser's |
-| `finalize_job` | gas only |
+| `finalize_job`, `cancel_job`, `withdraw` | gas only (`cancel_job` returns your fee; `withdraw` sends you what the contract owes you) |
 | `create_processor` | TapeOut deploy fee (0.0066 OKB on X Layer) |
 | `tapeout_circuit` | transistors for every NAND and LATCH record, plus 0.0013 OKB tapeout fee |
 
@@ -90,6 +90,10 @@ If one beat fits in a block (210M gas) and the user only needs a few, calling Ta
 `step` may be simpler. Otherwise preview with `run_locally`, then `post_job` with the same
 arguments. Someone's operator claims it; `finalize_job` after the window, then `get_job` has the
 result.
+
+**Nobody claimed my job.** After four challenge windows with no claim, `cancel_job` returns the
+fee to the poster. A payout the contract could not push (your address refused it) waits in `owed`;
+`withdraw` collects it.
 
 **Keep a stateful machine going.** `continue_job` on a finalized job runs more beats from its
 final state.

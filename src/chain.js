@@ -88,3 +88,19 @@ export const CLOSED = 255;
 export const waitForBlock = (provider, every = 1000) => async (rc) => {
   while ((await provider.getBlockNumber()) < rc.blockNumber) await new Promise((r) => setTimeout(r, every));
 };
+
+// Can `who` cancel job `jobId` now (Overclock.cancel, R-7)? { ok, reason, from }: `from` is the unix time
+// from which the poster may take the fee back (CANCEL_WINDOWS windows after the job last became open).
+export async function cancelStatus(oc, jobId, who) {
+  const [j, cancelled, opened, windows, window, block] = await Promise.all([
+    oc.jobs(jobId), oc.cancelled(jobId), oc.openedAt(jobId), oc.CANCEL_WINDOWS(), oc.window(), oc.runner.provider.getBlock('latest'),
+  ]);
+  const from = Number(opened + windows * window);
+  const no = (reason) => ({ ok: false, reason, from });
+  if (cancelled) return no(`job ${jobId} is already cancelled`);
+  if (j.finalized) return no(`job ${jobId} is finalized`);
+  if (j.claimant !== '0x0000000000000000000000000000000000000000') return no(`job ${jobId} is claimed by ${j.claimant}; only an unclaimed job can be cancelled`);
+  if (who && j.poster.toLowerCase() !== who.toLowerCase()) return no(`only the poster ${j.poster} can cancel job ${jobId}`);
+  if (block.timestamp < from) return no(`job ${jobId} can be cancelled from ${new Date(from * 1000).toISOString()} (${windows} challenge windows after it was last open), ${from - block.timestamp} s from now`);
+  return { ok: true, from, fee: j.fee };
+}

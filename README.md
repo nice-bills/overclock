@@ -271,6 +271,7 @@ What the server offers depends on its configuration:
 | `verify_claim` | Re-runs a claimed job and says whether to trust it |
 | `post_job`, `continue_job` | Posts a job, or more beats from a finalized job's final state |
 | `claim_job`, `challenge_claim`, `advance_disputes`, `finalize_job` | Operator and watcher: claim with a bond, dispute a wrong claim down to one gate and prove it, settle |
+| `cancel_job`, `withdraw` | Take back the fee of your job nobody claimed for four windows; collect payouts the contract could not push to you (`owed`) |
 | `create_processor`, `tapeout_circuit`, `life_circuits` | TapeOut's own flow: new processor, mint transistors, tape out a netlist; example netlists |
 
 `test/mcp.test.js` drives the server through the official MCP client over both stdio and HTTP, with no private key: a stand-in for the approval page approves each transaction from an unlocked test account. In the test, the agent:
