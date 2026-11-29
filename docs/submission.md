@@ -214,6 +214,16 @@ or HTTP (`https://overclock-mcp-mainnet.onrender.com/mcp`).
 - **DeWEB.** The site is a single self-contained file with no outside fonts or scripts, and
   `scripts/publish-deweb.js` stores it in a circuit's own container (rehearsed on a mainnet fork). Not
   published yet: it needs the container fee.
+- **TapeCode: `overclock-js`.** [`packages/overclock-js`](../packages/overclock-js) is the library a TapeCode
+  app imports to post a job to Overclock and read a checked result, in five lines:
+  ```js
+  import { connect } from 'overclock-js';
+  const app = connect({ signer, overclock });
+  const { jobId } = await app.postJob({ processor, circuitId: 5, beats: 20, inputs: [1, 0, 1, 1] });
+  await app.watchJob(jobId); await app.finalize(jobId);
+  const { outputs } = await app.getResult(jobId, { verify: true });
+  ```
+  Publish-ready (`npm pack` is clean and the tarball is tested outside the repository); not on npm yet.
 - **MCP and Claude Code.** An MCP server and plugin let an agent read jobs, verify claims and post work.
 
 ## What was built during the event

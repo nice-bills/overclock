@@ -120,6 +120,15 @@ https://overclock-board.onrender.com。目前线上网站是 v1 版本：首页�
 - **FabX。** Gate Challenge 的参考电路、官方向量和矿机的认领记录，都从 FabX 的合约和公开接口读取；证书对照的是 FabX 自己的参考电路。
 - **X Layer 与 OKX Wallet。** v1 在主网；浏览器里和 MCP 批准页面里都有钱包流程。
 - **DeWEB。** 网站是一个不依赖外部字体或脚本的独立文件，`scripts/publish-deweb.js` 会把它存进某个电路自己的容器（已在主网分叉上演练）。尚未发布：需要支付容器费用。
+- **TapeCode：`overclock-js`。** [`packages/overclock-js`](../packages/overclock-js) 是 TapeCode 应用接入 Overclock 的库：发布任务、读取经过验证的结果，五行代码：
+  ```js
+  import { connect } from 'overclock-js';
+  const app = connect({ signer, overclock });
+  const { jobId } = await app.postJob({ processor, circuitId: 5, beats: 20, inputs: [1, 0, 1, 1] });
+  await app.watchJob(jobId); await app.finalize(jobId);
+  const { outputs } = await app.getResult(jobId, { verify: true });
+  ```
+  已达到可发布状态（`npm pack` 干净，压缩包已在仓库之外安装并测试）；尚未发布到 npm。
 - **MCP 与 Claude Code。** MCP 服务器和插件让智能体可以读取任务、验证声明、发布任务。
 
 ## 活动期间完成的工作
