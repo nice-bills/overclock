@@ -2,9 +2,10 @@
 
 Status: **draft**. This file is the working copy in the Overclock repository. The planned next step
 is to open a pull request against `TapeOutProtocol/TAPs` with this text (that step has not happened
-yet). The text describes the contract and code as they exist in this repository on 17 Nov 2026
-(contract v2). Only §9 is planned work: v2 is not deployed yet, and the live contract is the first
-version (§7, deployment note).
+yet). The text describes the contract and code as they exist in this repository on 29 Nov 2026
+(contract v2, with the fixes from the reviews in `docs/review-opus.md`, `docs/review-2.md` and
+`docs/review-3.md`). v2 is live on X Layer testnet (`0x52bD…5742`); on mainnet the live contract is
+still the first version (§7, deployment note). Only §9 is planned work.
 
 | | |
 |---|---|
@@ -45,10 +46,15 @@ this a complement to ZK proving rather than a competitor.
 - **Claimant**: the operator that has posted a claim (root, outputs, final state) with a bond.
 - **Challenger**: anyone who has posted a bond against a claim.
 - **Window**: the time each party has to answer a dispute move, and the challenge window of a claim.
-- **Bond** `b = bondFor(jobId) = bond + fee × bondBps / 10,000`: what a claim, a challenge or a
-  `disputeOutput` on that job puts at stake. `bond` is the minimum, `fee` the job's fee.
-- **Slashed pool** (`slashed`): the half of every losing bond that is not paid to the winner; it
-  waits for `sweep()` to send it to the treasury.
+- **Bond** `b = bondFor(jobId) = (bond + fee × bondBps / 10,000) << min(strikes[jobId], 32)`: what a
+  claim, a challenge or a `disputeOutput` on that job puts at stake. `bond` is the minimum, `fee` the
+  job's fee, `strikes` the number of claims on the job proven wrong (each doubles the bond, R-3).
+- **Slashed pool** (`slashed`): the share of every losing bond that is not paid to the winner and goes
+  to the treasury; it waits for `sweep()`. With a forced runner, half of each slashed amount goes to a
+  separate **watchers' pool** (`jackpotPool`) instead, which pays only forced-error jackpots and which
+  `sweep()` never touches.
+- **Owed** (`owed`): payouts the contract could not push (a recipient that rejects them, or runs out
+  of `PAY_GAS`); the recipient collects them with `withdraw` (R-2).
 - **Forced runner** (`forcedRunner`): the one address allowed to plant forced errors (§7).
 
 ## 3. Trace layout
@@ -142,7 +148,10 @@ every-leaf dispute sweeps and the TAP-02 spec vectors (`test/overclock.test.js`,
 
 The interface below is `contracts/Overclock.sol` as it stands in this repository (Solidity 0.8.28).
 It accepts jobs only on circuits of processors registered in the TapeOut factory, because a dispute
-re-reads the netlist and relies on TapeOut never changing it. `flatSize(cpu, id)` is computed
+re-reads the netlist and relies on TapeOut never changing it. TapeOut's processors are beacon proxies
+whose beacon has no owner, so their netlists can't change; the factory itself is a UUPS proxy, so
+Overclock trusts the factory's owner not to upgrade `isCPU` into accepting a contract whose netlist
+changes (`docs/review-3.md`, I-1). `flatSize(cpu, id)` is computed
 on-chain and memoized; it reverts on a malformed netlist and refuses sizes above `uint64`.
 
 ```solidity
@@ -162,7 +171,16 @@ function continueJob(uint256 parentJobId, bytes inputs, uint32 beats, bool perBe
     external payable returns (uint256 jobId);
     // runs more beats from a finalized job's final state; same gas bound
 function claim(uint256 jobId, bytes32 traceRoot, bytes outputs, bytes newState) external payable;
-    // msg.value == bondFor(jobId), exactly; one live claim per job; padding bits must be zero
+    // msg.value == bondFor(jobId), exactly; one live claim per job; padding bits must be zero.
+    // On a claimed job it is a takeover (R-10): the same claim, by a caller whose commitment to it is
+    // older than the claim's block and than the current claimant's own commitment (§7)
+function commitClaim(bytes32 commitment) external;
+    // R-10: records block.number for claimCommitment(...), once; commit a block before claiming
+function claimCommitment(uint256 jobId, address claimant, bytes32 traceRoot, bytes outputs,
+                         bytes newState) external pure returns (bytes32);
+    // keccak256(abi.encode(jobId, claimant, traceRoot, outputs, newState))
+function cancel(uint256 jobId) external;
+    // poster only, on an unclaimed job, CANCEL_WINDOWS windows after openedAt(jobId): refunds the fee (R-7)
 
 // disputes
 function challenge(uint256 jobId) external payable returns (uint256 gameId);
@@ -188,14 +206,17 @@ function finalize(uint256 jobId) external;
     // the claimant's bond to the claimant, then onOverclockResult (300K gas, best effort)
 function result(uint256 jobId) external view returns (bytes outputs, bytes newState);
 function sweep() external;
-    // sends the slashed pool to the treasury (pull-based: a treasury that rejects payment
-    // cannot block a dispute)
+    // sends the slashed pool (not the watchers' pool) to the treasury
+function withdraw(address to) external;
+    // sends msg.sender's `owed` balance to `to` with all the gas left (R-2)
 
 // forced errors (§7)
 function commitForced(uint256 jobId, bytes32 commitment) external;
     // forcedRunner only, before it claims the job: commitment = keccak256(abi.encode(jobId, salt))
 function revealForced(uint256 jobId, bytes32 salt) external;
     // forcedRunner only: owns up to an uncaught forced claim, which is voided with its bond refunded
+function fundJackpot() external payable;
+    // adds to the watchers' pool (only with a forcedRunner)
 
 // views
 function bond() external view returns (uint256);           // the minimum bond
@@ -207,6 +228,15 @@ function treasury() external view returns (address);
 function maxLeafGas() external view returns (uint256);
 function forcedRunner() external view returns (address);
 function slashed() external view returns (uint256);
+function jackpotPool() external view returns (uint256);    // the watchers' pool
+function owed(address who) external view returns (uint256);
+function strikes(uint256 jobId) external view returns (uint256); // claims on the job proven wrong
+function gameBond(uint256 gameId) external view returns (uint256); // the bond each side has in the game
+function claimCommits(bytes32 commitment) external view returns (uint256); // block of a commitment, 0 if none
+function cancelled(uint256 jobId) external view returns (bool);
+function openedAt(uint256 jobId) external view returns (uint256); // when the job last became open for a claim
+function CANCEL_WINDOWS() external view returns (uint256);   // 4
+function forcedUsed(uint256 jobId) external view returns (bool); // a forced commitment was made on the job (one per job)
 function forcedCommit(uint256 jobId) external view returns (bytes32);
 function forcedAt(uint256 jobId) external view returns (uint256); // claimCount of the claim under a commitment, 0 if none
 function claimCount(uint256 jobId) external view returns (uint256);
@@ -223,7 +253,9 @@ Events: `JobPosted(jobId, cpu, id, beats)`, `Claimed(jobId, claimant, traceRoot,
 nodes, `level` and `index` those of the disputed node), `Picked(gameId, level, index)` (`level` and
 `index` of the chosen node, after the move), `Resolved(jobId, gameId, winner, reason)`,
 `Finalized(jobId, outputs)`, `Continued(jobId, parentJobId)`, `ForcedCommitted(jobId)`,
-`ForcedCaught(jobId, gameId, catcher, jackpot)`, `ForcedRevealed(jobId)`. The first version emitted
+`ForcedCaught(jobId, gameId, catcher, jackpot)`, `ForcedRevealed(jobId)`, `TakenOver(jobId, copier,
+claimant)`, `Cancelled(jobId)`, `Owed(to, amount)`, `Withdrawn(from, to, amount)`,
+`JackpotFunded(from, amount)`. The first version emitted
 `Revealed(gameId, level, index, left, right)` instead of `Revealed16`; readers that cover both
 contracts decode both.
 
@@ -271,10 +303,12 @@ the first differing leaf is a single checkable step.
 | 10,000,000,000 | 34 | 34 | 9 |
 
 *Gas.* The first `reveal16` of a game stores 16 nodes (about 431K gas, fresh storage); later ones
-cost about 157K and the last about 77K. A pick is 56-73K. A whole dispute on the CPU job is 2.65M
-gas over 14 transactions, 0.92M of it the one-step check (`docs/security-audit.md`, I-3).
+cost about 157K and the last about 77K. A pick is 56-73K. A whole dispute on the CPU job is
+2,949,625 gas over 14 transactions, 1,187,743 of it the one-step check (mainnet fork;
+`docs/security-audit.md`, I-3).
 
-**The one-step check.** At a leaf, `resolveLeaf(gameId, deps)` (challenger, on time). Each `dep` is
+**The one-step check.** At a leaf, `resolveLeaf(gameId, deps)` (anyone may call it, on time; the
+result depends only on the proofs). Each `dep` is
 `{ pos, bit, siblings }`: the trace position of a dependency leaf, its claimed bit, and `depth`
 sibling hashes. The contract recomputes each proof bottom-up — start from `LEAF0`/`LEAF1` by `bit`,
 fold in the siblings (`idx & 1` picks the pairing order), and require the result to equal the
@@ -297,8 +331,11 @@ amounts the contract already holds for the claim and the game.
 The split is what makes a cheat's accomplice pointless. A claimant that settles its own wrong claim
 through a second account (`disputeOutput`, or a fast game against itself) used to net zero; now the
 pair loses `b − b / 2` to the pool, and each self-challenge that only stalls the claim costs the
-same. The pool pays out in two ways: `sweep()` to the treasury, and the forced-error jackpot below.
-Pulling it through `sweep` keeps a treasury that rejects payment from blocking any dispute.
+same. There are two separate pools: `slashed`, which `sweep()` sends to the treasury, and, with a
+forced runner, `jackpotPool` (half of each slashed amount), which pays only the forced-error jackpot
+below. Every payout is pushed with `PAY_GAS` and no return data; one that fails is credited to `owed`
+(collected with `withdraw`), so no recipient can block a dispute. Each wrong claim on a job adds a
+strike, and the next claim's bond doubles (R-3).
 
 **Result disputes.** `disputeOutput(jobId, k, deps)` (`msg.value == b`, inside the window) skips the
 dissection: it opens a game already at the leaf for claimed result bit `k` (§5) and settles it in
@@ -318,9 +355,26 @@ finalization). `result(jobId)` then serves the outputs and final state to any co
 `continueJob` starts the next job from a finalized job's final state, which is how a stateful
 machine keeps running for as long as anyone pays.
 
-**Scaled bonds.** A job's bond is `bondFor(jobId) = bond + fee × bondBps / 10,000`: the constructor's
-minimum `bond` plus a share of the job's own fee, read from the job as posted (a job's fee never
-changes, so the bond cannot move under a live claim). A free job costs the minimum; with
+**Claim commitments and takeovers (R-10).** A claim transaction can be copied: someone who sees it
+waiting can send the same claim first and keep the fee. So an operator first calls
+`commitClaim(claimCommitment(jobId, itself, traceRoot, outputs, newState))`, which records the block,
+and claims in a later block. If a copy got in first, the operator's own `claim` takes it over: it is the
+same claim, so its games, window and bond carry over, and the copier gets its bond back exactly. A
+takeover needs the caller's commitment to be older than the claim's block **and** than the current
+claimant's own commitment to the same claim, if it has one (`docs/review-3.md`, F-2). So the earliest
+commitment wins, each takeover moves the claim to a strictly earlier commitment, and two committed
+operators can't trade a claim back and forth. A takeover is allowed during a game: the taker pays the
+same bond and answers the game from then on, which lets the committed operator defend a copied claim
+whose copier would not. A forced claim that is taken over stops being forced (N-2).
+
+**Cancelling.** The poster of a job nobody has claimed for `CANCEL_WINDOWS` (4) windows since
+`openedAt(jobId)` (posted, or its last claim overturned or voided) can `cancel` it and get the fee
+back (R-7).
+
+**Scaled bonds.** A job's bond is `bondFor(jobId) = (bond + fee × bondBps / 10,000) << min(strikes, 32)`:
+the constructor's minimum `bond` plus a share of the job's own fee, read from the job as posted,
+doubled for each claim on the job proven wrong (R-3). The fee never changes and strikes change only
+when a claim is overturned, so the bond cannot move under a live claim. A free job costs the minimum; with
 `bondBps = 10,000` a lie on a job always risks more than the job pays. `bondBps` is at most
 100,000 (10× the fee) and is checked at deploy. `claim`, `challenge` and `disputeOutput` require
 `msg.value == bondFor(jobId)` exactly, and the stale-game refund, `_settle` and `finalize` all use
@@ -331,14 +385,17 @@ to the disputed leaf, so its cost grows with netlist size and `REF` depth. If so
 a block, a wrong claim there could not be proven and the claimant could not be slashed. So the
 contract bounds it when a job is posted. `flatSize` already walks each circuit once and memoizes; it
 now also memoizes, per circuit, `LEAF_LEVEL_GAS + LEAF_RECORD_GAS × records + LEAF_BYTE_GAS × netlist
-bytes + (the costliest child REF's bound)`, with `LEAF_LEVEL_GAS = 40,000`, `LEAF_RECORD_GAS = 1,500`
-and `LEAF_BYTE_GAS = 30`. `leafGasBound(cpu, id) = 300,000 + that` (the 300,000 covers the dependency
-proofs and the result lookup). `postJob` and `continueJob` revert with `"check too costly"` when
-`leafGasBound > maxLeafGas`; `maxLeafGas` is a constructor argument (`0` = 30,000,000, under every
-block limit we know of). The bound is a model, not a proof: it is calibrated with margin against
-measured checks (Life 16×16 board: 676,952 measured vs 2,125,429 bound; 4-bit CPU: 921,886 vs
-2,778,820; a crafted chain of 40 nested `REF`s: 1,099,895 vs 2,038,910) and the test suite fails if a
-real check ever exceeds it. A circuit with an enormous but shallow netlist is bounded by the record
+bytes + (the costliest child REF's bound)`; precisely, per circuit, `40,000 + 1,500 × (records, a REF
+counted twice) + 30 × bytes + 7,000 × REF target changes + memGas(2 × bytes + 1,024) + the costliest
+child's gas`. Then `leafGasBound(cpu, id) = 300,000 + that + memGas(Σ memory on the costliest path +
+8,192)`, with `memGas(b) = 3w + w²/512`, `w = ⌈b/32⌉` (the 300,000 covers the dependency proofs and the
+result lookup; the memory terms are R-1 and N-1). `postJob` and `continueJob` revert with
+`"check too costly"` when `leafGasBound > maxLeafGas`; `maxLeafGas` is a constructor argument (`0` =
+30,000,000; the deploy scripts use 16,000,000, and mainnet refuses more than 2^24 so a check fits a
+per-transaction gas cap like EIP-7825's). The bound is a model, not a proof: it is calibrated with
+margin against measured checks (Life 16×16 board: 676,952 measured vs 2,125,429 bound; 4-bit CPU:
+1,187,743 vs 2,785,593; a crafted chain of 40 nested `REF`s: 1,008,401 vs 2,393,400; adversarial
+shapes: 28% to 74% of the bound) and the test suite fails if a real check ever exceeds it. A circuit with an enormous but shallow netlist is bounded by the record
 term, so one `maxLeafGas` covers both shapes; set it lower for chains with a smaller block limit.
 
 **Forced errors.** The verifier's dilemma (if claims are almost always right, nobody re-runs them)
@@ -350,12 +407,13 @@ is the one address that may plant errors on purpose:
    `forcedAt[jobId] = claimCount[jobId]`. It may then claim a deliberately wrong result. It may also
    commit to claims that are right, so a commitment alone says nothing about the claim.
 2. If another party proves the claim wrong, `_settle` sees `loser == forcedRunner` and
-   `forcedAt == claimCount`: the runner gets its bond `b` back in full (a plain `call` after the game
-   is closed; if the runner refuses it, the amount goes to the slashed pool, so a refusing runner
-   cannot keep its own caught claim from settling), and the catcher is paid `b` (its own bond) plus
-   a jackpot of `min(b, slashed)` out of the pool. `ForcedCaught(jobId, gameId, catcher, jackpot)` is
-   emitted, the commitment is cleared and the job reopens. The jackpot is the point: watchers earn
-   even when no one cheats. It can only come from money the contract already owes the treasury.
+   `forcedAt == claimCount`: the runner gets its bond `b` back in full (paid after the game is
+   closed; if the runner refuses it, it is credited to `owed` and collected with `withdraw`, so a
+   refusing runner cannot keep its own caught claim from settling), and the catcher is paid `b` (its
+   own bond) plus a jackpot of `min(bond, jackpotPool)`: at most the minimum bond, from the watchers'
+   pool. `ForcedCaught(jobId, gameId, catcher, jackpot)` is emitted, the commitment is cleared and the
+   job reopens. The jackpot is the point: watchers earn even when no one cheats. A job takes one
+   forced commitment ever (`forcedUsed`).
 3. If nobody catches it, the runner calls `revealForced(jobId, salt)` after the first window, with no
    game open: the claim is voided, its bond is refunded in full, the commitment is cleared and the
    job reopens for an honest claim (`ForcedRevealed`). Until then, a claim under a commitment cannot be
@@ -367,7 +425,7 @@ then claims a wrong result *for real* loses nothing if it is caught; if nobody c
 window ends and the wrong result finalizes, as it would for any cheat. So the runner has no extra way
 to profit from a lie, but its deterrent is the pool and its reputation rather than its bond. The role
 is for Overclock's own runner and nobody else, on a dedicated key. A dishonest runner's worst case is
-bounded by the pool: the jackpot is at most one bond and at most what `slashed` holds.
+bounded by the pool: one jackpot per job, at most the minimum bond, and at most what `jackpotPool` holds.
 
 **Deployment note.** The contract live at `0xe29F…E710` is the first version: it predates the fixes
 in this repository (two critical payout bugs, documented with proof-of-concept tests in
@@ -375,8 +433,9 @@ in this repository (two critical payout bugs, documented with proof-of-concept t
 `pick(gameId, bool)`, event `Revealed`), asks one flat bond for every job and has no forced errors or
 gas bound. Its constructor is `(bond, window, factory, treasury, feeBps)`; v2's is the eight-argument
 one of §6. Tools in this repository read both (the job board and the MCP server tell them apart by
-whether `bondBps` answers); disputes are played against v2 only. Redeploying v2, first on testnet
-then mainnet, is planned work (§9).
+whether `bondBps` answers); disputes are played against v2 only. v2 runs on X Layer testnet
+(`0x52bD3f18263c4b05cE7550B5c601780F9A495742`, `docs/testnet-run.md`); redeploying it on mainnet is
+planned work (§9).
 
 ## 8. Test vectors
 
@@ -460,7 +519,7 @@ dependency sits inside the faulted region, which the dissection never requires.
 
 Everything in §§1-8 is implemented in this repository's contract and code and covered by its tests
 (`test/overclock.test.js`, `test/audit.test.js`, `test/stream-trace.test.js`, `test/mcp.test.js`).
-What is not done yet is deployment: v2 has not been deployed to X Layer testnet or mainnet, so the live
-contract (§7, deployment note) is still the first version. Redeploying v2 and pointing
-`deployments/196.json`, the MCP server and the web pages at it is the next step, funding permitting;
-the old address would be marked retired.
+What is not done yet is the mainnet deployment: v2 runs on X Layer testnet, but on mainnet the live
+contract (§7, deployment note) is still the first version. Redeploying v2 with `scripts/deploy.js`
+(which writes `deployments/196.json` and keeps the old address under `retired`) and pointing the MCP
+server and the web pages at it is the next step, funding permitting.
