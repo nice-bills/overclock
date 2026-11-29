@@ -15,40 +15,40 @@
  "startBlock": 0,
  "more": 50,
  "addresses": {
-  "factory": "0x58d9DB6Eee9ed494Bb7101aaE426e09f11eb4946",
-  "circuits": "0xdaec0d44452bced44300d0360c0bd4c9e7a4c16d",
-  "transistors": "0xb903ff251f31dcF09363840AF85Cf20f401fC4F3",
-  "overclock": "0x0fE2194143370DD02d8CDf26dD7190E353ffB520",
+  "factory": "0x4d57a4Dd100867fb2A3f581B4a47c98Ac98F40fF",
+  "circuits": "0xe07d5a6557980043ed5ebf522187092bfc8cfd28",
+  "transistors": "0x3812a8f07ba3f42dc1122779271b1C0d40Dd8e1c",
+  "overclock": "0xB89A68EF32A52331E75eA0ad20a21F1770C657f6",
   "cellId": 1,
   "boardId": 2,
-  "circuitAccount": "0x7509a70d8eA21900e979882fCaB530Dc9D13cFCF"
+  "circuitAccount": "0x8A18bB897400a79559b0CCC5551ff11D7E4E08DE"
  },
  "setup": [
   {
    "what": "deploy TapeOutFactoryLocal",
    "gas": 2558612,
-   "tx": "0x4d33ab423874b95b6b1c02e664251f0fde1744b9b9ebf11c5c9697213481fe15",
-   "address": "0x58d9DB6Eee9ed494Bb7101aaE426e09f11eb4946"
+   "tx": "0x4aea16c04d5291c4ba787921156e9688dbd5db7160534e69256db5327374aada",
+   "address": "0x4d57a4Dd100867fb2A3f581B4a47c98Ac98F40fF"
   },
   {
    "what": "createCPU \"Overclock Life\"",
    "gas": 1857197,
-   "tx": "0x122cf4aab96817540309105e5a4faada2f13c6e7c61c6a16802e033a4cac4742"
+   "tx": "0xdcc676b29191af276fcab54267361316c810216480acd83bb1ca09e263001cfc"
   },
   {
    "what": "mint 57 NAND",
    "gas": 70757,
-   "tx": "0x0c4e24282d8623a8fa94c29e7859efcd43a520238935685fbf99cc29f3be3a62"
+   "tx": "0x5ab12b839656e2cee199ee70ff3f391f8d534fc5b12695aba529d08a115021d4"
   },
   {
    "what": "mint 256 LATCH",
    "gas": 53669,
-   "tx": "0x05d0bb02369ca4b8dce5ad3dc3d010375a35bbb3204e36d3b835302570510ddf"
+   "tx": "0x2c5593e7d721973dfe1fac3c045ac2c24d46a0395ffdd9070fc6e4a601233d92"
   },
   {
    "what": "tapeout cell rule as circuit #1",
    "gas": 363681,
-   "tx": "0x26b3323774e6d2d6f99eba17c188f7b017d74a80601e12b1331ddde83fa74f5d",
+   "tx": "0x87ea4e9beb5a4847f175f7eeea7b85fac9cc9aaf06f7b4c03b4eda14b2b9eb19",
    "circuit": 1,
    "burned": {
     "nand": 57,
@@ -58,7 +58,7 @@
   {
    "what": "tapeout 16x16 board as circuit #2 (256 REFs)",
    "gas": 6263338,
-   "tx": "0x81e4fb3d4a93889d3a48f82766b3f54991f8f5921de709e747952c419ca0c134",
+   "tx": "0xf87284f3e822fab8548185128e1a4092b19e212f1cbc283438ad1489f28deaf4",
    "circuit": 2,
    "burned": {
     "nand": 0,
@@ -68,31 +68,31 @@
   {
    "what": "deploy DirectEval",
    "gas": 801165,
-   "tx": "0x40821641e6d3963c0f81c06f748d4aa070f29276335a01c30d8ab5afcdb9c439",
-   "address": "0xbCE83872bb2Bcbf1b3927dCF661a64d7Ae7A1566"
+   "tx": "0x0686f7991cfbd84d0ebab81d38282a72c9b05217d14f2714299894f9e97e12a7",
+   "address": "0x0a3f8FA75069a4Cd77765ffc0077B234E016C3eb"
   },
   {
    "what": "deploy Overclock",
-   "gas": 5142393,
-   "tx": "0x5dc1e7a1730ab136fcbff40ebc9f1a27c99c46fdd2f99d274ac4b24df783da3a",
-   "address": "0x0fE2194143370DD02d8CDf26dD7190E353ffB520"
+   "gas": 5153861,
+   "tx": "0x6454b4fa07e69eb57816793dd06cb62cfaa2d4c8604333c92fe09d74cfc77b32",
+   "address": "0xB89A68EF32A52331E75eA0ad20a21F1770C657f6"
   },
   {
    "what": "deploy OpenerLocal",
    "gas": 652233,
-   "tx": "0x8c50adc496e3d9959030d6882f92a77dd50e31adc6a255a195faff2ec67c78fc",
-   "address": "0x753E2f7F691639691a038A619a8E825293347450"
+   "tx": "0x7dc2b68853a9b287fc120788821bca9375776d244c10ed6ec8b933b372ece283",
+   "address": "0xafF0A54e9EFf86d5539Cb6fCd5e068fC69Ed599A"
   },
   {
    "what": "open circuit #2's ERC-6551 account",
    "gas": 359400,
-   "tx": "0x7208e693e264f3e1c1067ac5ec5192acd693c5c3fa33fd52a9146644d0d5e187"
+   "tx": "0x554b3561fe906bb2e0daf5369bc72517f75245fc4e966d09768c0a8cad77709d"
   },
   {
    "what": "fund the circuit account with the job fee",
    "gas": 21067,
-   "tx": "0xc7a7b75ddd6d1a88f781a87ddd14c31e8ec631c2e78f25da7052031be0016da7",
-   "account": "0x7509a70d8eA21900e979882fCaB530Dc9D13cFCF"
+   "tx": "0xb94f39fa8bbb3a162f1fd3bbfa03714e9f58ecd9a24e8e0bdf19560d9eadfc78",
+   "account": "0x8A18bB897400a79559b0CCC5551ff11D7E4E08DE"
   }
  ],
  "stepChecks": null,
@@ -326,19 +326,19 @@
    "what": "posts the job: 100 generations, fee 0.1",
    "fn": "postJob",
    "gas": 1257421,
-   "tx": "0x360d27591491254fc3b9512c42d9b608867b729c093490ba8e487fb5959570d0"
+   "tx": "0x90374639bedafccb5ba8dd8780d69a64dcbd74c41ff4d74dc0e8b83c4e7efcab"
   },
   {
    "who": "cheat",
    "what": "computed 1817800 leaves and corrupted leaf 1104253",
-   "ms": 2077
+   "ms": 8864
   },
   {
    "who": "cheat",
    "what": "claims a wrong result",
    "fn": "claim",
    "gas": 217384,
-   "tx": "0xb8bbcab1df66ff0139afce4b2bc47c8572c8161a1f6c0c9cbb8cad9116a88d69"
+   "tx": "0xd4011f70c761a9b79a31a949fe249c4ed5e0a694abbc1c629c17575f0e757240"
   },
   {
    "who": "watcher",
@@ -349,91 +349,91 @@
    "what": "challenges",
    "fn": "challenge",
    "gas": 186690,
-   "tx": "0x4293a6cf276a744f417fc6a0b6c35ec2a206ef2d064be9411c6794bf3ead66b1"
+   "tx": "0x57f3c7fc476ead2620e5362e5860bbf51bdf2c9970144b644c5a711a8f46af07"
   },
   {
    "who": "cheat",
    "what": "reveals level 21",
    "fn": "reveal16",
    "gas": 431291,
-   "tx": "0x00c217e6ddcc3caf0eba364b8e4d6373c95cb616d86ec4b017423b984c3ccfce"
+   "tx": "0x507ead21f64af1c50f608298f60881ae4cf5f579197e9010c6c4fa27440bbeff"
   },
   {
    "who": "watcher",
    "what": "picks node 8 at level 21",
    "fn": "pick16",
    "gas": 73439,
-   "tx": "0x3040586b3a87dfca2b3b94da648fe375b9ba921a8666315ad384cc572fc992c5"
+   "tx": "0xa120b88605e95d9460ab94c6c33d779182f4f4b782866c5e76970a4fc2a9aff0"
   },
   {
    "who": "cheat",
    "what": "reveals level 17",
    "fn": "reveal16",
    "gas": 157703,
-   "tx": "0x64ec207bfb6d4e507975c46f1b7c722906dc18ee89b9096da84c5588d8461ff1"
+   "tx": "0xf2ad5a1f92c70ac08de3b0e58f2777dbe3091e9b89c9be3a67f1b4b3014d42da"
   },
   {
    "who": "watcher",
    "what": "picks node 6 at level 17",
    "fn": "pick16",
    "gas": 56339,
-   "tx": "0xfec2f46d34d8cde6226b7448572f1ddb43f687dcf7dfba010e16ef78b70df1c5"
+   "tx": "0x54d0b3944d9ea6075cb593cfa9536964dc05dfd6eeb42fdeb9f004d0c40bbb22"
   },
   {
    "who": "cheat",
    "what": "reveals level 13",
    "fn": "reveal16",
    "gas": 157715,
-   "tx": "0x5534c561f88a8ee6813d015268fcf41ab6e7ea140c899630462205b5d205a5d2"
+   "tx": "0xa988858443cff1a514743c209d41e53a5b4ee59a1dea8b5e61947f0ef7176a2c"
   },
   {
    "who": "watcher",
    "what": "picks node 12 at level 13",
    "fn": "pick16",
    "gas": 56339,
-   "tx": "0x1d399c8ff8472801735726c1069d8a5b9209ac2591049da4d596c226e6dde790"
+   "tx": "0xbe03965957f30e4186b2a0076ac823eb25bb5f274c0a2ff13ae62593625fc1ba"
   },
   {
    "who": "cheat",
    "what": "reveals level 9",
    "fn": "reveal16",
    "gas": 157655,
-   "tx": "0xfd8d3da16a55283774d950eb7124d8357696d5c0930c54efd6d2f4847fe030aa"
+   "tx": "0xbe17db990fb9d218336ee0da82ffc124f74cd4070fc0fe2c5f6f2eb156151428"
   },
   {
    "who": "watcher",
    "what": "picks node 11 at level 9",
    "fn": "pick16",
    "gas": 56339,
-   "tx": "0x28d9c239a13eea18008e74082e26982599d21ac3b677839b51d3a3a8a26c511a"
+   "tx": "0xcc094a1b10fbe474e15a996a574fa11870c2d6941ab177e25ccbbe6588482b86"
   },
   {
    "who": "cheat",
    "what": "reveals level 5",
    "fn": "reveal16",
    "gas": 157667,
-   "tx": "0x5171079b0577bedc23943d305cd3d154830874fd8fd9a57235f47e6ab1d9742f"
+   "tx": "0x16740247eb728e725fb4190002cbec1623fa3c5c7c71054a35b909a0af761952"
   },
   {
    "who": "watcher",
    "what": "picks node 14 at level 5",
    "fn": "pick16",
    "gas": 56339,
-   "tx": "0x09f95f391c1bbb6ffeae2aa683257cd0c34f7efa0b038b187edbbbe61aa4a30b"
+   "tx": "0xd7a92017f98d6978a0560f558bb7fb1c3296a1c9e19d929ef3e26c0c5047c301"
   },
   {
    "who": "cheat",
    "what": "reveals level 1",
    "fn": "reveal16",
    "gas": 63982,
-   "tx": "0x6cd0ae5f550a5fad0878744c649a0dc8d0d0500c3169444fd3bece4eb3eaa2d7"
+   "tx": "0x2c738b8d14761d3c5789b355270d3f5bc914748119f1cf8a8e5ad154d16386a8"
   },
   {
    "who": "watcher",
    "what": "picks node 1 at level 1",
    "fn": "pick16",
    "gas": 56321,
-   "tx": "0x21fe682cae1b30d281589ba713f1e703687e8505c977c4450482b479c604a9d9"
+   "tx": "0x2d950fe6892a28806b140c0ceb52f8c2731cdb7541d294ce5c54c8321d8210c4"
   },
   {
    "who": "watcher",
@@ -446,26 +446,26 @@
    "what": "proves the wrong step",
    "fn": "resolveLeaf",
    "gas": 676952,
-   "tx": "0x0ca68023f46baf082a78607343f9e11517a72e73fc118f719b07dc7ba6aaedb5"
+   "tx": "0xd4e483b9b7b459623dc2625d6533f48475f7d8810a7228399d4c074f95d5d6ad"
   },
   {
    "who": "operator",
    "what": "computed 1817800 leaves",
-   "ms": 2236
+   "ms": 6284
   },
   {
    "who": "operator",
    "what": "commits to its claim",
    "fn": "commitClaim",
    "gas": 45128,
-   "tx": "0x62b7dfc726f863869817ba82546ee373e3376b11d09357b8c322738dcfc5763e"
+   "tx": "0xd8eb2f4f87e4fe74f2e9547339a8c74002ebfe3fd266a533a75d1c698155d43d"
   },
   {
    "who": "operator",
    "what": "claims the result",
    "fn": "claim",
    "gas": 182800,
-   "tx": "0xe683545038c3d200d3d0f0c190495c2fa14ba2f49d1b352240d889f4bd86c9c2"
+   "tx": "0x72b4b535ca0a3869f3f81d5874cd7de6a21999c27e3aa34dbab3d508c97b2ebb"
   },
   {
    "who": "watcher",
@@ -476,33 +476,33 @@
    "what": "finalizes",
    "fn": "finalize",
    "gas": 65878,
-   "tx": "0xb7132496a35b0ecc2550094ddc74a67f638d141cffe04890b3980157022332e0"
+   "tx": "0x979f40e18ce508bd4c44d9987e9bada39d146acfa9039820f1879f9b056c4189"
   },
   {
    "who": "circuit",
    "what": "circuit #2's own account calls continueJob(0, 50 generations)",
    "fn": "continueJob",
    "gas": 310158,
-   "tx": "0x76317a49525b43ad4217d63dd009a62442d203a6088efeb1f8a4b8729164a5d6"
+   "tx": "0xad45e10dbd78661bf6964707bd22761d846066eaea4b10e4caed2a15a3b3d6e9"
   },
   {
    "who": "operator",
    "what": "computed 908900 leaves",
-   "ms": 1063
+   "ms": 2617
   },
   {
    "who": "operator",
    "what": "commits to its claim",
    "fn": "commitClaim",
    "gas": 45128,
-   "tx": "0xc536ba428b7a4a48d6a0d33da805c5dc101e3cb208907d1fcbe59e7d562b65d3"
+   "tx": "0x8233daa406cc5e3a70cb2c14bda5fcaff0b60f27cda831dc9917784a757fe86d"
   },
   {
    "who": "operator",
    "what": "claims the result",
    "fn": "claim",
    "gas": 217012,
-   "tx": "0x39af8565e075818f362568aad219c2cf39042a41f1e4fe0e94a6e8c7cd666c8d"
+   "tx": "0x006ec0612b0901308ee8ba25b4dbbf149c3e063a0e67fabfef5aadc6095cea71"
   },
   {
    "who": "watcher",
@@ -513,7 +513,7 @@
    "what": "finalizes",
    "fn": "finalize",
    "gas": 74252,
-   "tx": "0x95c43f5e40d954e920743694f37cb1f4f6dc8c5fbf5292687ce23f53fdc0d9b1"
+   "tx": "0xc525438acd25c736a08642f7ddd809fbe954684c857d5273174407c5e93d0003"
   }
  ]
 }

@@ -42,6 +42,28 @@ should hold, so it **fails while the finding is open**.
 | I-2 | Info | Size: 23,533 of 24,576 bytes, 1,043 left. The testnet contract `0x52bD…5742` matches this source byte for byte, apart from immutables | (measured) |
 | I-3 | Info | Test suite: 291 tests, 290 passed. `review M-3` (two approval pages) timed out once while the machine was busy with a fork run and the demo, and passed when run alone | (run) |
 
+## Fix status (29 Nov 2026)
+
+All findings are fixed on branch `t3/pre-mainnet-review-3-fixes`. The PoCs in
+[`test/review-3.test.js`](../test/review-3.test.js) pass now and stay as regression tests, with new
+cases for each fix; F-5 and F-6 are covered by [`test/cancel-withdraw.test.js`](../test/cancel-withdraw.test.js).
+
+| ID | Status | Fix | Commit |
+|---|---|---|---|
+| F-1 | Fixed | `deploy.js` on chain 196 writes `machines` from `src/tapeout.js` `XLAYER.machines` (processor `0xb00f…5971`, Life #5, CPU #6, the values `src/mcp.js` uses) and keeps the v1 entry under `retired`. `build-web.js` takes mainnet machines only from `deployments/196.json` or `XLAYER.machines`, refuses a testnet processor there, and keeps "Run a job" on testnet until `deployments/196.json` has an `operatorUrl` | `5c31be7` |
+| F-2 | Fixed (contract and operator) | `claim` takeover also requires the taker's commitment to be older than the current claimant's own commitment to the same claim (`cur == 0 \|\| at < cur`). No storage change and no gas change on a fresh claim; the takeover reads one more commitment. Each takeover moves the claim to a strictly earlier commitment, so the earliest committer wins and claims can't ping-pong. Mid-game takeovers stay allowed: the taker pays the same `bondFor` (it can't change during a claim), the copier is refunded exactly, and the taker answers the open games (regression test checks every balance after a mid-game takeover and a lost game). The operator compares both commitments before trying, tries at most once per job, leaves a job quietly to an earlier committer, and after a restart rebuilds its commitment only if its own trace gives the same claim (anyone can store any commitment hash). Runtime size 23,586 bytes (+53), 990 left | `ee2d214` |
+| F-3 | Fixed | On chain 196 `deployProblems` refuses factory 0, a factory other than TapeOut's without `--other-factory`, and treasury 0; `deploy.js` checks the factory has code and answers `isCPU`, prints the parameters, then needs a typed "deploy" or `--yes` (without a terminal and without `--yes` it refuses). `deploy-stack.js` refuses chain 196 | `5c31be7` |
+| F-4 | Fixed | Every row of the F-4 table, in README, HANDOFF, both submissions, the audit and the TAP draft (the TAP §6 interface now lists every public function and event, and §7 describes R-10 takeovers and cancel) | `79fb319`, `60004e2`, `e3e36d7`, `036e429` |
+| F-5 | Fixed (CLI and MCP; no site button) | `overclock cancel N`, `overclock withdraw [--to A]`, MCP tools `cancel_job` and `withdraw` (23 tools now). Both check first (`src/chain.js` `cancelStatus`) and say when a cancel becomes possible or that nothing is owed | `234d164` |
+| F-6 | Fixed | README quick start runs on testnet and shows the full mainnet command; `bin/overclock.js` resolves the contract through `src/config.js` (`OVERCLOCK`, then `deployments/<chainId>.json`, then the mainnet default) | `234d164`, `79fb319` |
+| I-1 | Documented | README (status and limits), both submissions, security-audit.md (I-1) and the TAP draft (§6) say Overclock trusts the TapeOut factory owner (UUPS) for `isCPU` | `79fb319`, `60004e2`, `e3e36d7`, `036e429` |
+
+Checked after the fixes: `npm test` 308 of 308 pass (with Playwright and Chromium; 36 minutes on a busy
+machine), `npm run demo` (same gas as before: claim + finalize 248,678, dispute 2,344,771 over 14
+transactions, check 676,952 vs bound 2,125,429; only the Overclock deploy grew, 5,142,393 to 5,153,861
+gas) and `node scripts/bigjob.js` (1,000,000,812 steps, 317 s, 833 MB). `web/demo-run.json` and
+`web/overclock.html` are regenerated. No gas figure quoted in the docs changed.
+
 ## F-1 (Medium): after the mainnet deploy, "Run a job" posts to the testnet processor
 
 `scripts/deploy.js` writes `deployments/196.json` with `bondBps` and no `machines`. `scripts/build-web.js`
