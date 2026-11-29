@@ -30,6 +30,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "esbuild": "^0.24.2",
     "ganache": "^7.9.2",
     "hardhat": "^2.22.17"
   }

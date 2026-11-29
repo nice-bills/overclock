@@ -325,7 +325,7 @@ export class StreamTrace {
     let wake = null;
     const nWorkers = Math.min(workers, nTasks);
     for (let i = 0; i < nWorkers; i++) {
-      const wk = new Worker(new URL(import.meta.url), { workerData: w });
+      const wk = new Worker(new URL('./stream-trace.js', import.meta.url), { workerData: w });
       wk.on('message', (m) => { store(pending.get(m.id), m); pending.delete(m.id); free.push(wk); wake?.(); });
       wk.on('error', (e) => { failure = e; wake?.(); });
       pool.push(wk);
