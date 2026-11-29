@@ -103,7 +103,7 @@ Overclock 在同一套协议上做两件事。
 | AlephTape 的 processor | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54)：#11，他们的手写数字识别网络（161,080 个门） |
 | FAB-Genisis processor（FabX 矿机） | [`0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6`](https://www.oklink.com/x-layer/address/0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6)：#54、#1648、#325、#2346、#4890、#4897、#310、#4832 已有证书 |
 | FabX 参考 processor（官方 Gate Challenge 参考电路，`id == taskId`） | [`0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C`](https://www.oklink.com/x-layer/address/0x265E2580cB9c3FC059f2AA3cf20ad30F3F0A653C) |
-| X Layer 测试网（链 ID 1952）：Overclock v2 | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742)，使用 `TapeOutLocal` 替身合约（processor `0x85a7fab28006af952f95333507c5542a8a8a8bff`：生命游戏 #2、4 位 CPU #3），挑战期 120 秒，没有强制错误运营者（[deployments/1952.json](../deployments/1952.json)，[docs/testnet-run.md](testnet-run.md)） |
+| X Layer 测试网（链 ID 1952）：Overclock v2 | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742)，使用 `TapeOutLocal` 替身合约（processor `0x08348aec35f3a7a94fd11814f376b955e335d4e5`：生命游戏 #2、4 位 CPU #3），挑战期 120 秒，没有强制错误运营者（[deployments/1952.json](../deployments/1952.json)，[docs/testnet-run.md](testnet-run.md)） |
 | 全部主网交易 | [docs/mainnet-run.md](mainnet-run.md)（生命游戏），[docs/headline-demos.md](headline-demos.md)（CPU 与数字识别网络） |
 
 ## 访问链接
@@ -120,6 +120,15 @@ https://overclock-board.onrender.com。目前线上网站是 v1 版本：首页�
 - **FabX。** Gate Challenge 的参考电路、官方向量和矿机的认领记录，都从 FabX 的合约和公开接口读取；证书对照的是 FabX 自己的参考电路。
 - **X Layer 与 OKX Wallet。** v1 在主网；浏览器里和 MCP 批准页面里都有钱包流程。
 - **DeWEB。** 网站是一个不依赖外部字体或脚本的独立文件，`scripts/publish-deweb.js` 会把它存进某个电路自己的容器（已在主网分叉上演练）。尚未发布：需要支付容器费用。
+- **TapeCode：`overclock-js`。** [`packages/overclock-js`](../packages/overclock-js) 是 TapeCode 应用接入 Overclock 的库：发布任务、读取经过验证的结果，五行代码：
+  ```js
+  import { connect } from 'overclock-js';
+  const app = connect({ signer, overclock });
+  const { jobId } = await app.postJob({ processor, circuitId: 5, beats: 20, inputs: [1, 0, 1, 1] });
+  await app.watchJob(jobId); await app.finalize(jobId);
+  const { outputs } = await app.getResult(jobId, { verify: true });
+  ```
+  已达到可发布状态（`npm pack` 干净，压缩包已在仓库之外安装并测试）；尚未发布到 npm。
 - **MCP 与 Claude Code。** MCP 服务器和插件让智能体可以读取任务、验证声明、发布任务。
 
 ## 活动期间完成的工作

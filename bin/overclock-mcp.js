@@ -56,7 +56,7 @@ if (!RPC_URL) {
 }
 const http = process.argv.includes('--http');
 const readOnly = process.argv.includes('--read-only');
-const provider = new JsonRpcProvider(RPC_URL, undefined, { cacheTimeout: -1 });
+const provider = new JsonRpcProvider(RPC_URL, undefined, { cacheTimeout: -1, batchMaxCount: 1 }); // batchMaxCount 1: no JSON-RPC batching, since a batch of big calls is answered one after another
 const signer = KEY && !readOnly ? new Wallet(KEY, provider) : null;
 if (env('PRIVATE_KEY') && !KEY) console.error('overclock-mcp: PRIVATE_KEY is ignored; transactions are approved in your wallet (set OVERCLOCK_PRIVATE_KEY to sign unattended)');
 // On X Layer mainnet the job tools default to the public Overclock deployment.

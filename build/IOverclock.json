@@ -1,0 +1,76 @@
+{
+ "abi": [
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "jobId",
+     "type": "uint256"
+    }
+   ],
+   "name": "cancel",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "parentJobId",
+     "type": "uint256"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputs",
+     "type": "bytes"
+    },
+    {
+     "internalType": "uint32",
+     "name": "beats",
+     "type": "uint32"
+    },
+    {
+     "internalType": "bool",
+     "name": "perBeat",
+     "type": "bool"
+    }
+   ],
+   "name": "continueJob",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "payable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "jobId",
+     "type": "uint256"
+    }
+   ],
+   "name": "result",
+   "outputs": [
+    {
+     "internalType": "bytes",
+     "name": "outputs",
+     "type": "bytes"
+    },
+    {
+     "internalType": "bytes",
+     "name": "newState",
+     "type": "bytes"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  }
+ ],
+ "bytecode": "0x"
+}

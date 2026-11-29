@@ -104,7 +104,7 @@ For the digit net, AlephTape's own ZK check is cheaper still (297K gas), because
 | TapeOut features used | Processor factory, NAND and LATCH transistors, tapeout, `REF`, `step`, netlist reads, ERC-6551 circuit accounts |
 | Overclock v2 (X Layer testnet, chain 1952; `TapeOutLocal` stand-in, 120 s window) | [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742): runs in [docs/testnet-run.md](docs/testnet-run.md) |
 | Live site | [overclock-board.onrender.com](https://overclock-board.onrender.com): landing, [job board](https://overclock-board.onrender.com/#board), [replay](https://overclock-board.onrender.com/#replay), [your circuit](https://overclock-board.onrender.com/#try), [run a job](https://overclock-board.onrender.com/#run) |
-| Write-up (English, 中文), film script | [docs/submission.md](docs/submission.md), [docs/submission.zh.md](docs/submission.zh.md), [docs/film-script.md](docs/film-script.md) |
+| Write-up (English, 中文), film script and plan | [docs/submission.md](docs/submission.md), [docs/submission.zh.md](docs/submission.zh.md), [docs/film-script.md](docs/film-script.md), [docs/film-plan.md](docs/film-plan.md) |
 
 ## Who it's for
 
@@ -158,6 +158,20 @@ RPC_URL=https://rpc.xlayer.tech node scripts/verify-live.js   # our evaluator vs
 
 Without network access to X Layer, `npm run demo` runs the identical flow against `contracts/TapeOutLocal.sol`, a stand-in that follows TapeOut's documented interface and rules.
 
+## For TapeCode apps: `overclock-js`
+
+[`packages/overclock-js`](packages/overclock-js) is the TapeCode integration: a small library for any app that needs a result from a TapeOut circuit too big for a block. It is a library, not a game. Five lines post a job, wait for it to settle and read a result that has been checked:
+
+```js
+import { connect } from 'overclock-js';
+const app = connect({ signer, overclock });            // an ethers signer on X Layer, and the Overclock contract
+const { jobId } = await app.postJob({ processor, circuitId: 5, beats: 20, inputs: [1, 0, 1, 1] });
+await app.watchJob(jobId); await app.finalize(jobId);  // wait out the challenge window, then settle
+const { outputs } = await app.getResult(jobId, { verify: true }); // bits, re-computed locally
+```
+
+`verifyClaim(jobId)` tells you whether an operator's claim is honest, and `runLocally` runs any circuit on your machine. It is publish-ready (`npm pack` is clean, 80 kB, and tested by installing the tarball outside the repository) but not on npm yet: until it is, run `npm pack` in `packages/overclock-js` and install the tarball. See its [README](packages/overclock-js/README.md).
+
 ## Repository
 
 | Path | What it is |
@@ -177,6 +191,8 @@ Without network access to X Layer, `npm run demo` runs the identical flow agains
 | `src/tapeout.js` | Client for TapeOut: createCPU, mint, tapeout, circuit accounts |
 | `bin/overclock.js` | CLI: `operator`, `watch`, `post`, `trace`, `job`, `life` |
 | `src/mcp.js`, `bin/overclock-mcp.js` | MCP server (stdio and HTTP) for AI agents |
+| `dist/`, `build/`, `scripts/bundle.js` | The MCP server bundled with its dependencies, and the compiled contracts, both committed so the plugin starts with no install or compile (`node scripts/bundle.js` rebuilds `dist/`; a test fails when it is stale) |
+| `packages/overclock-js/` | TapeCode integration: a library to post a job and read a verified result |
 | `src/wallet.js` | Wallet approval page and signer: transactions approved in OKX Wallet or MetaMask, no private key |
 | `.claude-plugin/`, `.mcp.json`, `skills/overclock/` | Claude Code plugin: the MCP server plus a usage skill |
 | `scripts/demo.js`, `scripts/headline.js` | The end-to-end demo (writes `web/demo-run.json`); the CPU and digit-net runs |

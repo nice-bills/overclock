@@ -109,11 +109,14 @@ contract CircuitsLocal {
     mapping(uint256 => address[]) internal _chunks;
     mapping(uint256 => uint256) internal _size;
     mapping(uint256 => address) public ownerOf;
+    mapping(address => uint256) public balanceOf;
 
     /// ERC-721 transfer, as the real circuits contract has it (approvals left out).
     function transferFrom(address from, address to, uint256 id) external {
         require(ownerOf[id] == from && msg.sender == from && to != address(0), "transfer");
         ownerOf[id] = to;
+        balanceOf[from]--;
+        balanceOf[to]++;
         emit Transfer(from, to, id);
     }
 
@@ -139,6 +142,7 @@ contract CircuitsLocal {
         _size[id] = nl.length;
         _info[id] = Info(nIn, nOut, uint32(nState), uint32(gates));
         ownerOf[id] = msg.sender;
+        balanceOf[msg.sender]++;
         emit Transfer(address(0), msg.sender, id);
         emit TapedOut(id, msg.sender, uint32(gates), uint32(nState));
     }
