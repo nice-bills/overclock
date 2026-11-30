@@ -596,8 +596,8 @@ footer a:hover { color: var(--ink); }
     </header>
 
     <div class="ticker" aria-hidden="true"><div class="tr">
-      <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>resolveLeaf · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
-      <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>resolveLeaf · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
+      <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>One-gate proof · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
+      <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>One-gate proof · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
     </div></div>
 
     <section class="plain reveal">
@@ -607,6 +607,7 @@ footer a:hover { color: var(--ink); }
         <li><b>Anyone can re-run it for free.</b> If the answer is wrong they challenge it: both sides narrow the job down to the one gate that differs.</li>
         <li><b>The contract checks that one gate.</b> The liar loses the bond. Nobody pays to check unless someone disagrees: results are assumed right until someone proves otherwise (“optimistic”).</li>
       </ol>
+      <p class="label">Words used here: a <b>beat</b> is one clock tick of a circuit, every gate runs once. An <b>operator</b> runs jobs for the fee. A <b>watcher</b> is anyone who re-runs claims to catch a wrong one. <a href="#replay?play">See all of it happen in a real run</a>.</p>
     </section>
 
     <section class="versus reveal">
@@ -632,7 +633,7 @@ footer a:hover { color: var(--ink); }
       <div class="row reveal" style="--d:0.00s"><span class="m">Game of Life board<small>Circuit #5 · 3,712 gates × 40 beats</small></span><span class="v gone"><i class="k">Direct</i><span data-n="441085640">441M</span><small>2.1 blocks</small></span><span class="v win"><i class="k">Overclock</i><span data-n="182011">182K</span><small>2 txs</small></span><span class="v"><i class="k">Proof</i><span data-n="347509">348K</span><small>1 tx</small></span></div>
       <div class="row reveal" style="--d:0.12s"><span class="m">4-bit CPU<small>Circuit #6 · 1,437 gates × 10,000 beats</small></span><span class="v gone"><i class="k">Direct</i><span data-n="34277810000">34.3B</span><small>163 blocks</small></span><span class="v win"><i class="k">Overclock</i><span data-n="182227">182K</span><small>2 txs</small></span><span class="v"><i class="k">Proof</i><span data-n="887491">887K</span><small>1 tx</small></span></div>
       <div class="row reveal" style="--d:0.24s"><span class="m">Digit-recognition net<small>AlephTape's circuit #11 · 161,080 gates</small></span><span class="v gone"><i class="k">Direct</i><span data-n="388354847">388M</span><small>1.85 blocks</small></span><span class="v win"><i class="k">Overclock</i><span data-n="161979">162K</span><small>2 txs</small></span><span class="v"><i class="k">Proof</i><span data-n="2065659">2.07M</span><small>1 tx</small></span></div>
-      <p class="sheet-foot">Honest path: one claim, one finalize. A block holds 210M gas.</p>
+      <p class="sheet-foot">Honest path: one claim, one finalize, not counting the post (the 816K above includes it). A block holds 210M gas.</p>
     </div>
 
     <section class="app reveal">
@@ -909,7 +910,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer) or certified (checked on every input). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
+      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (checked on every input), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
     </div>
     <div class="specs" id="floorSpecs"></div>
     <section>

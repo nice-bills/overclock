@@ -7,6 +7,7 @@
 //   reasons, run descriptions), looked up by TD() with the patterns in OC_ZH_RE below.
 window.OC_ZH = {
   // the one-click replay (#replay?play) and the no-wallet ways into it
+  "Words used here: a <b>beat</b> is one clock tick of a circuit, every gate runs once. An <b>operator</b> runs jobs for the fee. A <b>watcher</b> is anyone who re-runs claims to catch a wrong one. <a href=\"#replay?play\">See all of it happen in a real run</a>.": "本页用词：<b>节拍</b>是电路的一次时钟跳动，每个门运行一次。<b>运行者</b>为赚取费用运行任务。<b>监督者</b>是任何重跑提交结果、抓错误结果的人。<a href=\"#replay?play\">在一次真实运行中看完整个过程</a>。",
   "See the Floor": "查看车间",
   "Watch it work, no wallet needed <span class=\"arr\">→</span>": "看它如何运行，无需钱包 <span class=\"arr\">→</span>",
   "No wallet? Watch a recorded run": "没有钱包？看一次录制的运行",
@@ -54,7 +55,7 @@ window.OC_ZH = {
   "1 gate": "1 个逻辑门",
   "is all a proof needs: 347,509 gas on mainnet": "就够证明了：主网上 347,509 gas",
   "In plain words": "用大白话说",
-  "<b>Someone runs the job off-chain</b> and puts down a deposit, called a bond, on their answer.": "<b>有人在链下运行这个任务</b>，并为自己的答案押一笔押金，叫保证金。",
+  "<b>Someone runs the job off-chain</b> and puts down a deposit, called a bond, on their answer.": "<b>有人在链下运行这个任务</b>他会为自己的答案押一笔押金，叫保证金。",
   "<b>Anyone can re-run it for free.</b> If the answer is wrong they challenge it: both sides narrow the job down to the one gate that differs.": "<b>任何人都可以免费复跑。</b>如果答案不对，他们就提出质疑：双方一起把任务缩小到出现分歧的那一个逻辑门。",
   "<b>The contract checks that one gate.</b> The liar loses the bond. Nobody pays to check unless someone disagrees: results are assumed right until someone proves otherwise (“optimistic”).": "<b>合约只检查那一个逻辑门。</b>说谎者损失保证金。除非有人不同意，否则没人为检查付费：结果先被假定为正确，直到有人证明它错了（这就是“乐观”）。",
   "A certificate checks a FabX miner against FabX's own official reference on every possible input, not a sample, and says what it found. Each one is a file anyone can re-check.": "证书会把一个 FabX 矿机拿去和 FabX 自己的官方参考电路比对，覆盖每一种可能的输入，而不是抽样，并说明发现了什么。每张证书都是一个任何人都能重新核对的文件。",
@@ -144,7 +145,7 @@ window.OC_ZH = {
   "AlephTape digit net · 161,080 gates · <b>173× less</b>": "AlephTape 数字识别网络 · 161,080 个逻辑门 · <b>少 173 倍</b>",
   "Cheat flips one NAND · <b class=\"lie\">challenged</b>": "作弊者翻转一个 NAND · <b class=\"lie\">被挑战</b>",
   "38 txs of bisection → <b>1 gate</b>": "38 笔二分交易 → <b>1 个逻辑门</b>",
-  "resolveLeaf · 347,509 gas · <b class=\"lie\">liar slashed</b>": "resolveLeaf · 347,509 gas · <b class=\"lie\">说谎者被罚没</b>",
+  "One-gate proof · 347,509 gas · <b class=\"lie\">liar slashed</b>": "单门证明 · 347,509 gas · <b class=\"lie\">说谎者被罚没</b>",
   "Game of Life · 181,840 steps · <b>honest result final</b>": "生命游戏 · 181,840 步 · <b>诚实结果已最终确认</b>",
   "No ceremony · no recompiling · <b>any circuit</b>": "无需仪式 · 无需重新编译 · <b>任意电路</b>",
   "<b>01</b>Measured on X Layer mainnet": "<b>01</b>X Layer 主网实测",
@@ -171,7 +172,7 @@ window.OC_ZH = {
   "163 blocks": "163 个区块",
   "Digit-recognition net<small>AlephTape's circuit #11 · 161,080 gates</small>": "数字识别网络<small>AlephTape 的电路 #11 · 161,080 个逻辑门</small>",
   "1.85 blocks": "1.85 个区块",
-  "Honest path: one claim, one finalize. A block holds 210M gas.": "诚实路径：一次声明，一次最终确认。一个区块可容纳 210M gas。",
+  "Honest path: one claim, one finalize, not counting the post (the 816K above includes it). A block holds 210M gas.": "诚实路径：一次声明，一次最终确认，不含发布任务（上面的 816K 包含发布）。一个区块可容纳 210M gas。",
   "<b>03</b>Typical application": "<b>03</b>典型应用",
   "Nobody pays to check a result <span class=\"dim\">unless someone disagrees.</span>": "没人需要为检验结果付费，<span class=\"dim\">除非有人不认同。</span>",
   "A TapeOut circuit is NAND and LATCH transistors burned into a netlist that lives on-chain and never changes. So any single gate of any circuit, at any size, is a step a contract can re-check.": "TapeOut 电路是烧录成一份网表的 NAND 和 LATCH 晶体管，存放在链上，永不改变。因此任何电路、任何规模下的任意单个逻辑门，都是合约可以重新验证的一步。",
@@ -305,7 +306,7 @@ window.OC_ZH = {
   "Challenge window": "挑战窗口",
   "Final on-chain": "链上最终确认",
   "Checked in your browser": "已在你的浏览器中验证",
-  "Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer) or certified (checked on every input). Open a cell for its page, or read the <a href=\"#certs\">certificates</a>.": "每一台区块跑不动的 TapeOut 机器，以及每一个 FabX 矿机。每个电路一个格子，按所处阶段着色：排队中（等待）、运行中、已最终确认（结果已在 X Layer 上结算）或已认证（已在每一种输入上检查）。点开格子可查看它的页面，或阅读<a href=\"#certs\">证书</a>。",
+  "Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (checked on every input), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href=\"#certs\">certificates</a>.": "每一台区块跑不动的 TapeOut 机器，以及每一个 FabX 矿机。每个电路一个格子，按所处阶段着色：排队中（等待）、运行中、已最终确认（结果已在 X Layer 上结算）、已认证（已在每一种输入上检查）、没通过测试，或参考不可靠（FabX 自己的参考答案从不变化，所以通过也证明不了什么）。点开格子可查看它的页面，或阅读<a href=\"#certs\">证书</a>。",
   "All": "全部",
   "Machines": "机器",
   "Miners": "矿机",
