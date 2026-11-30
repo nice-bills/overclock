@@ -14,7 +14,7 @@ Draft only, nothing has been sent. Updated 29 Nov 2026 (first written 17 Nov). T
 - **Mainnet has v1** at `0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710` (retired once v2 is live): 3 jobs, a planted cheat caught in each. A 4-bit CPU ran 10,000 beats for 816K gas against 34.3B directly (42,003x less); AlephTape's 161K-gate digit net ran 173x cheaper ([docs/headline-demos.md](https://github.com/nice-bills/overclock/blob/main/docs/headline-demos.md)).
 - **Our evaluator matches TapeOut's own `eval`/`step` on 11,552 of 11,552 mainnet circuits** ([docs/conformance.json](https://github.com/nice-bills/overclock/blob/main/docs/conformance.json)).
 - **FabX miner certificates.** 8 checked off-chain against FabX's official reference (every input where the design has no memory) ([docs/certificates/](https://github.com/nice-bills/overclock/blob/main/docs/certificates)): 3 certified, 3 fail FabX's own official vectors (all 3 marked verified on-chain), 2 can't be judged because FabX's GC-098 reference outputs all zeros ([docs/fabx-research.md](https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md)).
-- **The census** ([docs/census.md](https://github.com/nice-bills/overclock/blob/main/docs/census.md)): 11,074 circuits on 397 processors; 1,014 machines can't run 1,000 beats in a block, held by 213 wallets; 7 AlephTape nets can't run even once.
+- **The census** ([docs/census.md](https://github.com/nice-bills/overclock/blob/main/docs/census.md)): 12,027 circuits on 463 processors (30 Nov); 1,071 machines can't run 1,000 beats in a block, held by 238 wallets; 7 AlephTape nets can't run even once.
 
 **What the grant pays for** (X Layer gas is about 0.02 gwei, so transactions are cheap; the money is mostly deposits and one fee)
 
@@ -45,7 +45,7 @@ Open source: https://github.com/nice-bills/overclock. Site: https://overclock-bo
 - **主网目前是 v1**，地址 `0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`（v2 上线后退役）：3 个任务，每个都抓到了植入的作弊。一台 4 位 CPU 跑 10,000 拍只用 816K gas，直接跑要 34.3B（便宜 42,003 倍）；AlephTape 161K 门的数字识别网络便宜 173 倍（[docs/headline-demos.md](https://github.com/nice-bills/overclock/blob/main/docs/headline-demos.md)）。
 - **我们的求值器与 TapeOut 自己的 `eval`/`step` 在 11,552 个主网电路中全部一致（11,552/11,552）**（[docs/conformance.json](https://github.com/nice-bills/overclock/blob/main/docs/conformance.json)）。
 - **FabX 矿机证书。** 已在链下对照 FabX 官方参考电路检查 8 台（无记忆的设计覆盖全部输入）（[docs/certificates/](https://github.com/nice-bills/overclock/blob/main/docs/certificates)）：3 台通过，3 台没通过 FabX 自己的官方向量（链上都标为已验证），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0（[docs/fabx-research.md](https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md)）。
-- **普查**（[docs/census.md](https://github.com/nice-bills/overclock/blob/main/docs/census.md)）：397 台处理器上共 11,074 个电路；1,014 台机器在一个区块里跑不完 1,000 拍，属于 213 个钱包；7 个 AlephTape 网络连一次都跑不完。
+- **普查**（[docs/census.md](https://github.com/nice-bills/overclock/blob/main/docs/census.md)）：463 台处理器上共 12,027 个电路（11 月 30 日）；1,071 台机器在一个区块里跑不完 1,000 拍，属于 238 个钱包；7 个 AlephTape 网络连一次都跑不完。
 
 **资助用于什么**（X Layer 的 gas 约 0.02 gwei，交易很便宜；主要开销是押金和一笔费用）
 

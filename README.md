@@ -110,7 +110,7 @@ For the digit net, AlephTape's own ZK check is cheaper still (297K gas), because
 
 TapeOut's own limit is the market: `step()` costs about 2.5K gas per flattened gate and a block holds 210M, so one call tops out near 80,000 gates. Anything bigger, or anything that has to run for many beats, can't be run on-chain today. ZK coprocessors (AlephTape) cover big *stateless* circuits, but their compiler rejects LATCH and each circuit needs its own setup ceremony. Overclock is the route for everything else.
 
-The census ([`scripts/census.js`](scripts/census.js), [docs/census.md](docs/census.md)) names the holders: 996 of the stuck machines are FAB-Genisis miners on two processors, plus LoteGate (4,863 gates, 17 beats per block), Covenant (44 per block) and others. Each has a link that runs its biggest circuit.
+The census ([`scripts/census.js`](scripts/census.js), [docs/census.md](docs/census.md)) names the holders: 1,036 of the stuck machines are FAB-Genisis miners on two processors, plus LoteGate (4,863 gates, 17 beats per block), Covenant (44 per block) and others. Each has a link that runs its biggest circuit.
 
 **Run a job from the browser: [overclock-board.onrender.com/#run](https://overclock-board.onrender.com/#run).** Pick the Game of Life or the 4-bit CPU, connect OKX Wallet (or any injected wallet) and approve one `postJob`. The page follows the job as the operator claims it, the challenge window runs out and the result finalizes, and checks the final state with its own TAP-02 run. It posts to the X Layer testnet playground for now, paid with free test OKB.
 
