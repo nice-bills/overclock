@@ -15,9 +15,10 @@ the v1 contract is to be retired when it is. Everything below says which one it 
 
 **Name:** Overclock
 
-**One line:** Any machine on X Layer, run in full. Any wrong gate, provable. Overclock runs TapeOut circuits too
-big for a block, and checks FabX miners on every input instead of a sample, with a one-gate check on
-X Layer that catches anyone who lies.
+**One line:** Any machine on X Layer can be run in full. Any wrong gate is provable. Overclock is built to run
+TapeOut circuits too big for a block, and checks FabX miners against FabX's own reference far beyond the
+3 to 32 vectors FabX samples (every possible input for 567 combinational groups, 4,556 miners; 4,096 random
+sequences for 619 sequential groups, 1,413 miners), with a one-gate check on X Layer that catches anyone who lies.
 
 **Links**
 
@@ -34,13 +35,13 @@ X Layer that catches anyone who lies.
 TapeOut's `eval` and `step` run a circuit gate by gate inside one transaction. At about 2.5K gas per
 gate and a 210M-gas block, nothing much bigger than 80,000 gates can run on-chain, and a machine that
 needs many beats runs out of room long before that. We counted
-([docs/census.md](census.md)): of 11,074 circuits on X Layer, 7 are too big to run even once in a block,
-and 1,014 of the 1,754 machines can't run 1,000 beats in one. They are held by 213 wallets, 996 of them
-FabX miners on two FAB-Genisis processors.
+([docs/census.md](census.md), 30 Nov 2026, block 77,300,133): of 12,027 circuits on 463 processors, 7 are too
+big to run even once in a block, and 1,071 of the 1,864 machines can't run 1,000 beats in one. They are held by
+238 wallets, 1,036 of them FabX miners on two FAB-Genisis processors.
 
 Overclock is two things on one protocol.
 
-**1. The place where those machines run: the Floor.** Overclock runs a stuck machine the way optimistic
+**1. The place where those machines can run: the Floor.** Overclock is built to run a stuck machine the way optimistic
 rollups run transactions. An operator runs it off-chain with a bit-exact TAP-02 evaluator, claims the
 result with a bond, and commits a Merkle root over every wire value in the run. Anyone can re-run it for
 free. If a claim is wrong, the contract narrows the disagreement to the first wrong wire and re-checks
@@ -53,9 +54,15 @@ Overclock, every transaction, and a share link. An owner lookup (`#owner`) takes
 solves a Gate Challenge. FabX marks a miner *verified* after it passes a **sample** of 3 to 32 of the
 challenge's 256 official vectors. A bench circuit (`src/bench.js`) REFs the miner and FabX's own
 official reference, steps through every input, and latches a sticky mismatch flag and the first failing
-input. That sweep runs as one Overclock job over a space no block can hold, and the finalized job is the
-certificate. Eight certificates exist so far ([docs/certificates/](certificates/)), issued on a local
-chain (`scripts/certify.js`; no keys, no network), not yet on X Layer. Since then every claimed FabX miner has one (7,027 miners in 1,317 groups of identical netlist; results, caveats and how to re-run them in [docs/fabx-findings.md](fabx-findings.md)). The first eight:
+input. For a design with no state, that sweep covers every possible input as one Overclock job over a space no
+block can hold, and where it was settled that way the finalized job is the certificate. For designs with state,
+the bench replays FabX's official per-cycle vectors plus a sampled or capped sequence sweep. Eight certificates
+were made first ([docs/certificates/](certificates/)), issued on a local chain (`scripts/certify.js`; no keys, no
+network), not on X Layer. Since then every claimed FabX miner has a verdict: **1,317 groups (7,027 miners) of
+identical netlist, 600 settled as Overclock jobs on a local chain and 717 replayed off-chain with no Overclock
+job; none on X Layer yet.** How each was checked: every possible input for 567 groups (4,556 miners), 4,096
+pseudo-random input sequences for 619 groups (1,413 miners), published vectors plus a capped sweep for the rest
+(results, caveats and how to re-run them in [docs/fabx-findings.md](fabx-findings.md)). The first eight:
 
 - #54, #1648 and #325 (GC-001, GC-048, GC-031): **certified**, 0 mismatches over all 2, 16 and 512 inputs.
 - #2346 (GC-094), #4890 (GC-013) and #4897 (GC-014): **failed**. All three are marked verified by FabX
@@ -77,7 +84,8 @@ Life on a 16×16 board, 100 generations, 1,817,800 trace steps, a cheat corrupti
 
 Also: a **1-billion-step job** (a 4-bit CPU, every party streaming the trace) ran on one machine in
 136.8 s at 776 MB with a cheat caught. Our TAP-02 evaluator is **bit-exact against TapeOut's live
-`eval`/`step` on 11,552 of 11,552** X Layer circuits that fit a call ([docs/conformance.json](conformance.json)).
+`eval`/`step` on 11,552 of 11,552** X Layer circuits that fit a call (23 larger ones, over 18,000 gates, skipped; a
+17 Nov snapshot of 11,575 circuits; [docs/conformance.json](conformance.json)).
 
 **On mainnet today (v1).** Three jobs, a cheat caught on one NAND in each and an honest result
 finalized ([docs/mainnet-run.md](mainnet-run.md), [docs/headline-demos.md](headline-demos.md)):
@@ -132,7 +140,7 @@ public and challengeable.
    buy computation, or run as a bonded operator or watcher.
 
 **How many there are.** [docs/census.md](census.md) lists each processor, its holders and a link that runs
-its biggest circuit: 213 wallets hold the 1,014 machines a block can't run 1,000 beats of. FabX itself
+its biggest circuit: 238 wallets hold the 1,071 machines a block can't run 1,000 beats of. FabX itself
 lists 6,978 miners (its own API, 17 Nov).
 
 **How we reach them.** The census names the holders, so we reach them one at a time, by name: each gets
@@ -249,13 +257,16 @@ All of it. The first commit is from Oct 17, 2026.
   no owner or upgrade path, and held 0 OKB when checked. Its bond (0.001 OKB) and window (10 minutes) are
   demo parameters, as is the testnet's 120 s. `deploy.js` defaults to 3,600 s, and on mainnet it refuses less. The window for the v2 mainnet
   deployment is not fixed yet; the audit says hours ([L-2](security-audit.md)).
-- **Certificates are issued on a local chain so far,** not on X Layer. The mainnet deployer wallet is
+- **Certificates are issued on a local chain so far,** not on X Layer: of the 1,317 verdicts, 600 were settled
+  as Overclock jobs on a local chain and 717 were replayed off-chain with no job. "Every input" holds for 567
+  combinational groups; the others were checked on sampled sequences or published vectors plus a capped sweep. The mainnet deployer wallet is
   small, so volume runs go to the testnet against mirrors of mainnet circuits until it is funded.
 - **The Floor is mostly queued today.** The runner that fills it is built and tested but has not run at
   volume; the runs index holds the three mainnet jobs.
 - **Audited in-house, not independently.**
 - **Forced errors are designed, not running.** No deployment has a runner (testnet `runner` is zero), so
-  forced errors have only run on a local chain. The role would be trusted: one address, and a committed claim
+  forced errors have only run on a local chain. With an empty jackpot pool a caught forced error pays no jackpot
+  at all (the catcher gets its own bond back); the pool fills only from slashed bonds. The role would be trusted: one address, and a committed claim
   is never slashed. Its worst case is one jackpot per job, at most the minimum bond, from the watchers' pool,
   which `sweep()` can't touch (R-4, R-8 fixed in [docs/review-opus.md](review-opus.md)).
 - **The one-step gas bound** covers wide-REF and memory-heavy circuits since R-1 and N-1 were fixed

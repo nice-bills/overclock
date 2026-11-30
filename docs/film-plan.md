@@ -31,6 +31,10 @@ recorded.** Everything below was run or opened on 29 Nov 2026 and works today.
   testnet, v2* or *X Layer mainnet, v1*. Do not say v2 is on mainnet.
 - The 8 existing certificates were issued on a **local chain**. `certify` (shot 9) runs live against X Layer
   and FabX's API; say which one you are showing.
+- Say "every input" only where the certificate says `all N inputs` (#4890: all 256). Of the 1,317 FabX verdicts,
+  567 groups were swept on every input, 619 on 4,096 random sequences, and 600 were settled as Overclock jobs
+  (on a local chain) while 717 were replayed off-chain. Never "every miner checked on every input", never
+  "settled on X Layer" for a certificate, never "every stuck machine is running" (three jobs have run).
 - Forced errors are in the contract and not running. No prices, no "certified miners sell more easily":
   both are hypotheses.
 - No outside user has used it yet. Do not imply otherwise.
@@ -73,7 +77,7 @@ Times are the cut's. "Caption" is what is burned in; "Source" is where to captur
 
 | # | Time | Capture | Caption EN | 字幕 中文 |
 |---|---|---|---|---|
-| 1 | 0:00–0:08 | **Page:** `web/overclock.html#floor` (the Floor). Slow scroll over the grid; hold on a grey square, then a coloured one. No browser chrome | **1,014 machines X Layer can't run 1,000 beats of · held by 213 wallets** (X Layer mainnet census, 27 Oct, [census.md](census.md)) | **X Layer 上有 1,014 台机器，链上连 1,000 拍都跑不动 · 由 213 个钱包持有** |
+| 1 | 0:00–0:08 | **Page:** `web/overclock.html#floor` (the Floor). Slow scroll over the grid; hold on a grey square, then a coloured one. No browser chrome | **1,071 machines X Layer can't run 1,000 beats of · held by 238 wallets** (X Layer mainnet census, 30 Nov, block 77,300,133, [census.md](census.md)) | **X Layer 上有 1,071 台机器，链上连 1,000 拍都跑不动 · 由 238 个钱包持有** |
 | 2 | 0:08–0:18 | **Terminal**, repo root: `node -e "const g=JSON.parse(require('fs').readFileSync('web/demo-run.json')).gas;console.log('directly on-chain:',g.directTotal.toLocaleString(),'gas   block limit: 210,000,000')"` → `directly on-chain: 4,340,285,500 gas   block limit: 210,000,000` | **4,340,285,500 gas to run it directly · a block holds 210,000,000 · local EVM, v2** | **直接在链上运行要 43.4 亿 gas，一个区块只有 2.1 亿 · 本地 EVM，v2** |
 | 3 | 0:18–0:28 | **Page:** https://fabx.tech/en/pod/algo (mining mechanics: sample check). If the page changed, scroll [fabx-research.md](fabx-research.md) lines 8–12 and 44–55 instead. Highlight "256 vectors" and "sample 3–32" | **A miner is "verified" after 3–32 of 256 test vectors** | **一台矿机只要通过 256 个测试向量中的 3 到 32 个，就算"已验证"** |
 
@@ -136,5 +140,5 @@ bots with Ctrl-C.
 
 - Export 1080p H.264 under 100 MB. Upload unlisted to YouTube; link it in the README and the form.
 - Before export, check against the README: 248,678 · 4,340,285,500 · 17,453× · 42,003× · 816,083 ·
-  1,014 machines · 213 wallets. Shot 5's numbers come from the run itself.
+  1,071 machines · 238 wallets (the 30 Nov census; one snapshot for every number). Shot 5's numbers come from the run itself.
 - A caption-only cut (no voiceover) must work on its own. Record the voiceover last.

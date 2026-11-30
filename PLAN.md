@@ -4,6 +4,65 @@ Written 16 Nov 2026. Supersedes the "What's left" section of [HANDOFF.md](HANDOF
 that file (architecture, addresses, commands, env vars) still holds. Deadline **7 Dec 2026, 23:59 UTC**.
 Community voting runs to **18 Dec, 22:00 UTC+8**.
 
+## Status on 30 Nov 2026
+
+Where every item of this plan stands (from [docs/review-4.md](docs/review-4.md), lens 6; the mainnet deploy and
+the submission are the two things left). **Owner** means only the owner can do it: it spends money, posts
+publicly or merges to `main`. Nothing on mainnet is spent or deployed until the owner approves it.
+
+| # | Item | Status | Note |
+|---|---|---|---|
+| A1 | Slashing split | Done | audit.test.js PoCs |
+| A2 | Bonds scale with fee | Done | `bondFor`, plus strikes (R-3) |
+| A3 | 16-way dissection | Done | 5 rounds for 181,840 steps |
+| A4 | Forced errors | Partly | In the contract, tested locally. The lost-salt bug is fixed (the salt is written to disk before the commit; a runner never finalizes a forced claim it cannot reveal). No production bot path: deploy mainnet with `--no-runner` |
+| A5 | Gas bound for the one-step check | Done | 74% of bound worst case |
+| A6 | Audit update, Slither | Done | security-audit.md |
+| — | Deploy v2 testnet | Done | `0x52bD…5742`, TapeOutLocal stand-in |
+| — | Deploy v2 mainnet | **Not done. Owner** | Rehearsed on a fork of chain 196 (`npm run rehearse`: 5,153,880 gas, about 0.000103 OKB at 0.02 gwei). Deploy when the owner approves. Needs `--treasury`, `--no-runner`, `--bond 0.01`, `--window 3600` |
+| B1 | Bots speak 16-way | Done | |
+| B2 | Streaming trace, 1B steps | Done | 136.8 s, 776 MB |
+| B3 | Runner, 48 h unattended on testnet | Partly | Built and tested; never ran 48 h; runs.json has 3 runs |
+| B4 | Mirror | Done (locally) | mirror.test.js reproduces mainnet job 0 |
+| B5 | Watcher plays forced errors on testnet | Not done | Local only; testnet `runner` is zero |
+| C1 | Conformance on every circuit | Done | 11,552 of 11,552 that fit a call; 23 larger ones skipped |
+| D-day-1 | FabX research | Done | fabx-research.md |
+| D1 | Bench generator | Done | src/bench.js |
+| D2 | References | Done | FabX's own references |
+| D3 | Certificates | Partly | 1,317 verdicts: 600 settled as jobs on a **local** chain, 717 replayed off-chain, none on testnet or mainnet |
+| D4 | One flagship certificate on mainnet | Not done. Owner | Needs v2 on mainnet and money |
+| D5 | Partner project demo | Not done. Owner | |
+| E1 | Landing reframed, live counters | Done | |
+| E2 | The Floor | Done | Mostly queued |
+| E3 | Page per circuit | Done | |
+| E4 | Owner lookup | Done | |
+| E5 | Run a job on v2 | Partly | Testnet only; has "Take your fee back" after four windows |
+| E6 | 简体中文 | Partly | Done in code; native-reader check not recorded |
+| E7 | OG tags, share image, favicon | Done | `web/og.png`, `favicon.svg` |
+| E8 | Mobile nav, World tab removed | Done | judge-review-2 checked 390 px |
+| F1 | MCP find/run/certify/get_certificate | Done | |
+| F2 | Hosted MCP on v2, plugin 0.5.0 | Partly | Plugin 0.5.0; mainnet MCP still v1 until v2 is deployed |
+| F3 | TAP-15 manifest in a container | Not done | Needs 0.08 OKB |
+| G | TapeOut REF/LATCH/netlists | Done | |
+| G | X Layer + OKX Wallet live | Partly | v1 mainnet; wallet flow on testnet |
+| G | FabX listing / hosting | Not done. Owner | Ask drafted (`docs/outreach/fabx-ask.md`) |
+| G | DeWEB | Not done | Script ready; needs container fee |
+| G | TapeSend | Not done | Needs container |
+| G | Containers (ERC-6551) | Partly | Fork rehearsal only |
+| G | overclock-js | Partly | Built and packed; not on npm. Owner |
+| G | TAP draft | Partly | Written; PR to TapeOutProtocol/TAPs not opened. Owner |
+| H1–H7 | Users and votes | Unknown. Owner | Drafts in `docs/outreach/`; no evidence in the repo that any was sent |
+| I1 | Film | **Not done. Owner** | Plan in docs/film-plan.md |
+| I2 | Submission EN/中文 | Done | Wording corrected 30 Nov (review-4 P0-5, P1-5) |
+| I3 | README rewrite | Done | Same |
+| I4 | Submit by 5 Dec | Not done. Owner | |
+| J1 | LICENSE | Done | |
+| J2 | Cut World | Done | `web/world.js` moved next to `World.sol` |
+| J3 | Mark v1 retired | Not done | After the mainnet deploy |
+| J4 | Delete stale Render service | Unknown. Owner | |
+| J5 | Test count in step | Done | |
+| J6 | Merge before Render deploys | **Not done. Owner** | Render deploys `main`, which is behind `v2` |
+
 ## 1. The goal
 
 **Stop being a tool that waits for someone to post a job. Become the place where TapeOut's machines
@@ -12,10 +71,10 @@ actually run, and the place that proves a circuit does what it claims.**
 Today Overclock is a strong mechanism with no users: 3 mainnet jobs and 3 dispute games, all ours, and 1
 job on the testnet playground. By 7 Dec, a judge who opens the site should see:
 
-1. **Every stuck machine on X Layer already running.** The 18 out-of-reach machines that aren't FabX
+1. **Every stuck machine on X Layer able to run** (the goal; today three have run, see the status table). The 18 out-of-reach machines that aren't FabX
    miners (17 of them other people's), plus the 7 AlephTape nets too big for a block, have each been run past what the chain allows,
    with a page per circuit. Nobody had to ask.
-2. **FabX miners proven correct on every input.** A miner circuit is a design that solves a Gate
+2. **FabX miners checked against FabX's own reference** (every input where the design is combinational, a sample of input sequences where it has state; see docs/fabx-findings.md). A miner circuit is a design that solves a Gate
    Challenge. Overclock checks it against the challenge on its *entire* input space, far too big for a
    block, and settles the result on X Layer as a certificate anyone can read. That is Proof of Design at
    a size nothing else in the ecosystem can check.
@@ -33,7 +92,7 @@ No games. Overclock World is cut from the product and the pitch (section 9).
 | Mainnet Overclock `0xe29F…E710` | Pre-audit build. 3 jobs, 3 games, 0 OKB held |
 | Testnet playground `0x3e53…2E18` | 1 job. Predates parallel challenges and on-time moves |
 | Site, MCP mainnet, MCP testnet (Render) | All answer 200; the MCP server initializes correctly |
-| Deployer / treasury wallet `0xA9B4…689F` | **About 0.0024 OKB** on mainnet. X Layer gas is 0.02 gwei |
+| Deployer / treasury wallet `0xA9B4…689F` | **0.002413 OKB** on mainnet (read 30 Nov; the owner has since got some funds and has not approved spending any). X Layer gas is 0.02 gwei |
 | Community leaderboard | 32 projects, 956 votes. Overclock is not in the visible top 10. Fourth place has 70 votes |
 
 **Two open contract bugs,** both reproduced with tests on 16 Nov:
@@ -47,15 +106,19 @@ No games. Overclock World is cut from the product and the pitch (section 9).
 
 | Action | Cost | Where |
 |---|---|---|
-| Deploy Overclock v2 (about 4M gas) | ~0.0001 OKB | Mainnet |
+| Deploy Overclock v2 (5,153,880 gas on a fork of chain 196, `npm run rehearse`) | ~0.000103 OKB at 0.02 gwei | Mainnet |
 | Post, claim and finalize one job on an existing circuit (~0.5M gas, estimate) | ~0.00001 OKB | Mainnet |
-| Bond locked per open claim | Whatever v2 sets (see A2), returned at finalize | Mainnet |
+| Bond locked per open claim | At least 0.01 OKB on mainnet (the deploy refuses less, N-6) plus the job's fee share, returned at finalize | Mainnet |
 | Tape out one circuit (a test bench) | 0.0013 OKB plus transistors | Mainnet, once |
 | Open a container: needed for DeWEB and for sending TapeSend | 0.08 OKB | Needs a grant |
 | Anything on testnet | Free (faucet OKB) | Testnet |
 
-**Mainnet budget (0.0024 OKB):** redeploy, about 100 runs, and one flagship certificate. Everything at
-volume (the 996 miners) runs on testnet against exact mirrors of the mainnet circuits (B4), until funded.
+**Mainnet budget.** The old plan, "redeploy, about 100 runs and one flagship certificate on 0.0024 OKB", no
+longer works: a claim locks at least 0.01 OKB of bond plus the fee, and the runner's guard wants about 0.0108
+OKB before it starts. So: **deploy v2 on mainnet when the owner approves** (the deploy itself costs about
+0.0001 OKB; claiming on it needs roughly 0.05 OKB more; do not lower the 0.01 floor). Without that money v2 can
+still be deployed as "deployed, no runs yet", and everything at volume (the 1,036 miners) runs on testnet
+against exact mirrors of the mainnet circuits (B4).
 
 **Ask for funding this week,** from two places:
 
@@ -98,7 +161,7 @@ the exact command and expected cost before each one.
 ### C. Conformance on every circuit (Must, week 1, free)
 
 **C1.** Our claim that "our evaluator matches TapeOut" rests on 86 circuits. Run `verify-live.js` over
-every circuit on X Layer that fits one `eval`/`step` call (most of the 11,074), using free mainnet reads
+every circuit on X Layer that fits one `eval`/`step` call (most of the 12,027 on 30 Nov), using free mainnet reads
 through Multicall3, resumable, with results in `docs/conformance.json`.
 
 - Done when the README says "bit-exact on N of N circuits".
@@ -134,7 +197,7 @@ by optimization". Decide by 19 Nov.
 | E1 | **Landing reframed** around the goal: "Any machine on X Layer, run in full. Any wrong gate, provable." Live counters: machines run, certificates issued, steps settled | Hero and stats reflect live data |
 | E2 | **The Floor:** a live grid of every stuck machine and miner shape, coloured by status (queued, running, final, certified), each linking to its page | Renders all of them from on-chain data plus the runner's index |
 | E3 | **A page per circuit** (`#c/<processor>/<id>`): what it is, its owner, beats run, current state, certificate, direct cost vs Overclock cost, every transaction, and a share link | Every census circuit has one |
-| E4 | **Owner lookup.** Paste an address or connect OKX Wallet and see your circuits, their runs and certificates. This is the page outreach links to | Works for any of the 213 holders |
+| E4 | **Owner lookup.** Paste an address or connect OKX Wallet and see your circuits, their runs and certificates. This is the page outreach links to | Works for any of the 238 holders |
 | E5 | **"Run a job" and "Your circuit" point at v2**, mainnet where the budget allows, testnet mirror otherwise. Fee shown in plain OKB | Posts and finalizes on both networks |
 | E6 | **简体中文** across the whole site with a toggle; the Chinese write-up updated | Native-reader check by you or a community member |
 | E7 | Open Graph and Twitter preview tags, a share image, a favicon | Links preview properly in X and Telegram |
@@ -170,7 +233,7 @@ small until it's hot.
 |---|---|---|
 | H1 | **Register on the leaderboard today** (the "Register project" form on the voting page, which differs from the submission form). Use the new one-line pitch | You |
 | H2 | Message the hackathon Telegram: what we're running, the grant ask | You, I draft |
-| H3 | **Holder outreach, one at a time.** Each of the 213 holders gets their circuit's page link, in Chinese and English, once their circuit has run. Start with the 7 non-FAB processors (LoteGate, Covenant, AlephTape, My hero, TAPELIQUID, Nandverse, GateX), then the biggest FAB holders | You send, I draft each message and produce the link list |
+| H3 | **Holder outreach, one at a time.** Each of the 238 holders gets their circuit's page link, in Chinese and English, once their circuit has run. Start with the 7 non-FAB processors (LoteGate, Covenant, AlephTape, My hero, TAPELIQUID, Nandverse, GateX), then the biggest FAB holders | You send, I draft each message and produce the link list |
 | H4 | FabX: ask to list the site, ask about hosting and Gate Challenge specs (D-day-1) | You |
 | H5 | Voting: FAB and BEM holders vote, and FAB holders are exactly the miner owners we certify. Ask only after they've seen their own certificate | You |
 | H6 | Launch thread rewritten around "every machine running", EN and 中文; tag @XLayerOfficial, @TapeOutWorld, @Fabx_global | I draft, you post |
@@ -211,7 +274,7 @@ the film states them.
 | When | Me | You |
 |---|---|---|
 | **Mon 16 – Wed 18 Nov** | A1–A3 with tests; C1 sweep started; D-day-1 research; E8, J1, J2 | H1 register, H2 Telegram and grant ask, H4 FabX questions |
-| **Thu 19 – Sun 22 Nov** | A4–A6; B1, B4; D1 bench generator; E1–E3 | Deploy v2 on testnet; decide D (19 Nov); deploy v2 on mainnet |
+| **Thu 19 – Sun 22 Nov** | A4–A6; B1, B4; D1 bench generator; E1–E3 | Deploy v2 on testnet; decide D (19 Nov). *The mainnet deploy slipped: it waits for the owner's approval and money, see §3.* |
 | **Mon 23 – Sun 29 Nov** | B2 streaming, B3 runner live; D2–D4; E4–E7; F1–F2; G TAP draft and `overclock-js` | Fund the runner wallet; outreach batches (H3); open the TAP PR; partner ask (H7) |
 | **Mon 30 Nov – Thu 3 Dec** | 10B-step flagship job; G DeWEB/TapeSend if funded; I1 script, I2, I3; H6 thread drafts | Record the film; post the thread |
 | **Fri 4 – Sat 5 Dec** | Final pass, every link checked | **Submit** |
@@ -229,8 +292,7 @@ the film states them.
 
 ## 7. Decisions I need from you
 
-1. **Spend the 0.0024 OKB** on the mainnet v2 deploy, about 100 runs and one flagship certificate.
-   (Recommended: yes.)
+1. **Approve the mainnet v2 deploy** (about 0.0001 OKB, rehearsed with `npm run rehearse`) and decide where the roughly 0.05 OKB for its first claims comes from (the grant ask is drafted). Deploy only when the owner approves.
 2. **Send the grant ask this week.** (Recommended: yes; everything in G that costs money depends on it.)
 3. **Cut World** from the product and pitch. (Recommended: yes; it is a game and it weakens the story.)
 4. **`overclock-js` for TapeCode apps:** a library, no game design. (Recommended: Should, built in week 2.)
