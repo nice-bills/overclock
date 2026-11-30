@@ -133,7 +133,8 @@ function tlaJar() {
   return jar;
 }
 
-// What a TLC run found: { states, distinct, violated: property name | null, ok }
+// What a TLC run found: { states, distinct, depth, violated: property name | null, ok }
+// depth is the longest behaviour explored (or the length of the counterexample trace on a violation).
 export function parseTlc(out) {
   const m = out.match(/(\d+) states generated, (\d+) distinct states found/g);
   const last = m ? m.at(-1).match(/(\d+) states generated, (\d+) distinct states found/) : null;
@@ -143,7 +144,9 @@ export function parseTlc(out) {
   else if ((v = out.match(/Action property (\w+) is violated/))) violated = v[1];
   else if (/Temporal properties were violated/.test(out)) violated = 'temporal';
   else if (/Deadlock reached/.test(out)) violated = 'deadlock';
-  return { states: last ? Number(last[1]) : 0, distinct: last ? Number(last[2]) : 0, violated, ok: /Model checking completed\. No error has been found/.test(out) };
+  const trace = out.match(/^State \d+: </gm)?.length ?? 0;
+  const depth = violated && trace ? trace : Number(out.match(/depth of the complete state graph search is (\d+)/)?.[1] ?? 0);
+  return { states: last ? Number(last[1]) : 0, distinct: last ? Number(last[2]) : 0, depth, violated, ok: /Model checking completed\. No error has been found/.test(out) };
 }
 
 function runTlc(cfg) {
@@ -161,7 +164,7 @@ function runTlc(cfg) {
   const want = expect === 'pass' ? null : expect.match(/^violation\s+(\w+)/)?.[1];
   const good = res.distinct > 1 && (want === null ? res.ok : res.violated === want);
   const what = res.violated ? `found violation of ${res.violated}` : res.ok ? 'no error' : 'did not finish';
-  console.log(`${good ? 'ok  ' : 'FAIL'} TLC ${cfg}: ${what}; ${res.distinct.toLocaleString('en-US')} distinct states (${res.states.toLocaleString('en-US')} generated), ${s} s; expected ${expect}`);
+  console.log(`${good ? 'ok  ' : 'FAIL'} TLC ${cfg}: ${what}; ${res.distinct.toLocaleString('en-US')} distinct states (${res.states.toLocaleString('en-US')} generated), depth ${res.depth}, ${s} s; expected ${expect}`);
   if (!good) console.log(out.split('\n').slice(-60).join('\n'));
   return { cfg, ...res, expect, good, seconds: Number(s) };
 }

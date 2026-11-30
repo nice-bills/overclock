@@ -32,7 +32,8 @@ test('verify: a changed constant, a changed modelled function or a changed payou
 
 test('verify: TLC output is read for state counts and the violated property', () => {
   const pass = 'Model checking completed. No error has been found.\n806089 states generated, 242326 distinct states found, 0 states left on queue.';
-  assert.deepEqual(parseTlc(pass), { states: 806089, distinct: 242326, violated: null, ok: true });
+  assert.deepEqual(parseTlc(`${pass}\nThe depth of the complete state graph search is 31.`), { states: 806089, distinct: 242326, depth: 31, violated: null, ok: true });
+  assert.equal(parseTlc('Error: Invariant Solvency is violated.\nState 1: <Initial predicate>\nState 2: <Claim line 9>\nState 3: <Cancel line 20>\nThe depth of the complete state graph search is 9.').depth, 3);
   assert.equal(parseTlc('Error: Invariant Solvency is violated.\n36561 states generated, 16584 distinct states found, 1 states left on queue.').violated, 'Solvency');
   assert.equal(parseTlc('Error: Action property TakeoverOrder is violated.').violated, 'TakeoverOrder');
   assert.equal(parseTlc('Error: Temporal properties were violated.').violated, 'temporal');
