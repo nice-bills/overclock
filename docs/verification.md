@@ -81,13 +81,13 @@ All four configs use `W = 1` (the window, in ticks), `Depth = 1`, `MaxBlock = 2`
 
 The buggy configs stop at the first counterexample, so their state counts change from run to run (TLC runs on several threads). `scripts/verify.js` fails if any run explores only one state, so an empty model cannot pass.
 
-The shipped spec was also run once at larger bounds. These runs are not part of `npm run verify`: each takes 8 to 15 minutes.
+The shipped spec was also run once at larger bounds, with 4 workers and a 15-minute limit. These runs are not part of `npm run verify`. To repeat one, copy `Overclock.cfg`, change the constant, and run TLC on the copy as `scripts/verify.js` does.
 
 | Bounds changed | Result | Distinct states | Depth |
 |---|---|---|---|
 | `Depth = 2` (two bisection rounds) | no error | 522,346 | 28 |
 | `W = 2` (the watcher may wait a tick) | no error | 718,071 | 29 |
-| `Budget = 3` (one more adversary move) | see the decision log | | |
+| `Budget = 3` (one more adversary move) | stopped at the 15-minute limit, 463,051 states still queued; no violation in the part explored | 1,329,384 (partial) | 16 (partial) |
 
 ### The buggy configs reintroduce the real bugs
 
@@ -159,5 +159,5 @@ The browser pages get the same treatment in their own tests:
 3. **Lean skipped.** Downloading the toolchain took over 30 minutes on this machine, past the time budget. Instead, the outcome table's formulas are pinned by literal checks on `_settle` and `_slash` (section 1).
 4. **The operator now calls `timeout`.** The model assumed someone closes a game whose challenger stopped playing (weak fairness on `Timeout`). In the agents, only the challenger ever called it. A griefer who challenged an honest claim and then went quiet kept `openGames > 0` forever: no finalize, and the operator's bond and the fee stayed locked. Fixed in `Operator.playGames`, with a chaos test. The mutation run in section 2 shows the model fails without that assumption.
 5. **Flaky reads are retried, never reported as failures, wherever a transaction was already sent.** These are the wallet bridge's lookup, the approval page's report, and the Run a job tracker. A sent transaction reported as failed makes people send it again and pay twice.
-6. **Larger bounds are run by hand, not in `npm run verify`.** `Depth = 2` and `W = 2` took 8 to 9 minutes each and found nothing new. The default run stays near 1.5 minutes so people actually run it.
+6. **Larger bounds are run by hand, not in `npm run verify`.** `Depth = 2` and `W = 2` took 8 to 9 minutes each and found nothing new. `Budget = 3` did not finish in 15 minutes: the adversary's budget is what makes the state space explode. The default run stays near 1.5 minutes so people actually run it.
 7. **No contract changes.** The review found no contract bug, and a change to the contract would need a new audit pass and a redeploy. Contract findings get a failing test and a report, not a fix.
