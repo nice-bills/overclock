@@ -217,13 +217,19 @@ L.push(Object.entries(statusCount).map(([k, v]) => `- ${k}: ${v}`).join('\n'), '
 const disagree = fails.filter((r) => { const x = cross[`${r.cert.design.processor}#${r.cert.design.id}`]; return x?.status === 'confirmed-fail' && !(x.class === 'A' ? x.agreesWithOurEvaluator : x.sameCycleAsCertificate); });
 L.push(disagree.length ? `Groups where the live contract and our evaluator disagree on the output or on the first differing cycle (still a confirmed difference, but read these rows with care): ${disagree.map((r) => `#${r.cert.design.id}`).join(', ')}.` : 'On every confirmed group the live contract and our evaluator agree (same output bits for class A, same first differing cycle for class B).', '');
 
+const top = [...index.shapes].sort((a, b) => b.count - a.count).slice(0, 12);
+L.push('## Largest netlist groups', '', 'Miners with the same challenge and byte-identical netlist (`keccak256` of the netlist, shown in full in `docs/fabx-miners.json`):', '', '| Challenge | Miners | Gates | Netlist hash | Verdict |', '|---|---:|---:|---|---|');
+for (const g of top) L.push(`| ${g.challenge} | ${g.count} | ${g.gates} | \`${short(g.netlistHash)}\` | ${rows.find((r) => r.g.key === g.key).verdict} |`);
+L.push('', `Across all ${index.shapes.length} groups the median group has ${[...index.shapes].map((g) => g.count).sort((a, b) => a - b)[index.shapes.length >> 1]} miner and ${index.shapes.filter((g) => g.count === 1).length} groups are a single miner.`, '');
 L.push('## Reproduce', '', 'Needs Node 20+, `npm ci`, and `node scripts/compile.js` once. Everything reads X Layer through `https://rpc.xlayer.tech` and FabX\'s public API; nothing is sent.', '', '```sh',
   '# 1. enumerate every miner (PodMining.minerKey -> getMiner for each circuit id, Multicall3 batches); writes docs/fabx-miners.json',
   'node scripts/certify-all.js enumerate',
   '# 2. certify each (challenge, netlist) group off-chain; resumable, caches under cache/fabx/',
   'node scripts/certify-all.js run --workers 3',
   'node scripts/certify-all.js status',
-  '# 3. one miner, by hand (CLI):',
+  '# 3. one miner, by hand: its whole group, off-chain, written to docs/certificates/ (add --force to redo it)',
+  'node scripts/certify-all.js run --force --only <id>',
+  '# the original single-miner CLI settles the bench as an Overclock job on a local chain, which takes hours for a sequential miner',
   `node scripts/certify.js --id <id> --dry-run`,
   '# 4. the second path and this report',
   'node scripts/fabx-findings.js',

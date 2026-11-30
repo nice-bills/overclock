@@ -9,8 +9,6 @@ Read-only, off-chain, reproducible. Chain 196 at block 77244700 (2026-11-30). No
 
 | Verdict | Groups | Miners | Share of miners |
 |---|---:|---:|---:|
-| Verdict | Groups | Miners | Share of miners |
-|---|---:|---:|---:|
 | **certified**: matches the official reference on every published vector and on the sweep | 1204 | 6,341 | 90.2% |
 | **fail A**: gives a different output from FabX's expected output on a published vector | 3 | 10 | 0.1% |
 | **fail B**: passes every published vector, differs from the official reference circuit on other inputs | 68 | 70 | 1.0% |
@@ -137,6 +135,27 @@ For each failing group the first failing official vector was replayed on X Layer
 
 On every confirmed group the live contract and our evaluator agree (same output bits for class A, same first differing cycle for class B).
 
+## Largest netlist groups
+
+Miners with the same challenge and byte-identical netlist (`keccak256` of the netlist, shown in full in `docs/fabx-miners.json`):
+
+| Challenge | Miners | Gates | Netlist hash | Verdict |
+|---|---:|---:|---|---|
+| GC-048 | 1534 | 20 | `0x41ffe37e…` | certified |
+| GC-031 | 432 | 66 | `0x404d0f14…` | certified |
+| GC-001 | 299 | 3 | `0xada89efb…` | certified |
+| GC-098 | 226 | 50 | `0x79ea0600…` | unsound-reference |
+| GC-098 | 212 | 463 | `0xaea4d6ce…` | unsound-reference |
+| GC-002 | 171 | 3 | `0xc738359c…` | certified |
+| GC-027 | 155 | 3 | `0xde036cec…` | certified |
+| GC-086 | 140 | 162 | `0x0c9ac1aa…` | certified |
+| GC-100 | 136 | 84 | `0x43285d03…` | certified |
+| GC-031 | 119 | 72 | `0x93176d06…` | certified |
+| GC-081 | 110 | 248 | `0x7befa3ac…` | certified |
+| GC-027 | 100 | 1 | `0xb55a4602…` | certified |
+
+Across all 1317 groups the median group has 1 miner and 1075 groups are a single miner.
+
 ## Reproduce
 
 Needs Node 20+, `npm ci`, and `node scripts/compile.js` once. Everything reads X Layer through `https://rpc.xlayer.tech` and FabX's public API; nothing is sent.
@@ -147,7 +166,9 @@ node scripts/certify-all.js enumerate
 # 2. certify each (challenge, netlist) group off-chain; resumable, caches under cache/fabx/
 node scripts/certify-all.js run --workers 3
 node scripts/certify-all.js status
-# 3. one miner, by hand (CLI):
+# 3. one miner, by hand: its whole group, off-chain, written to docs/certificates/ (add --force to redo it)
+node scripts/certify-all.js run --force --only <id>
+# the original single-miner CLI settles the bench as an Overclock job on a local chain, which takes hours for a sequential miner
 node scripts/certify.js --id <id> --dry-run
 # 4. the second path and this report
 node scripts/fabx-findings.js

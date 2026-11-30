@@ -55,7 +55,7 @@ challenge's 256 official vectors. A bench circuit (`src/bench.js`) REFs the mine
 official reference, steps through every input, and latches a sticky mismatch flag and the first failing
 input. That sweep runs as one Overclock job over a space no block can hold, and the finalized job is the
 certificate. Eight certificates exist so far ([docs/certificates/](certificates/)), issued on a local
-chain (`scripts/certify.js`; no keys, no network), not yet on X Layer:
+chain (`scripts/certify.js`; no keys, no network), not yet on X Layer. Since then every claimed FabX miner has one (7,027 miners in 1,317 groups of identical netlist; results, caveats and how to re-run them in [docs/fabx-findings.md](fabx-findings.md)). The first eight:
 
 - #54, #1648 and #325 (GC-001, GC-048, GC-031): **certified**, 0 mismatches over all 2, 16 and 512 inputs.
 - #2346 (GC-094), #4890 (GC-013) and #4897 (GC-014): **failed**. All three are marked verified by FabX

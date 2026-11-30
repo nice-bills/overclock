@@ -28,7 +28,7 @@ A **certificate** says: *this design matches its reference on every input.* It i
 
 - `src/bench.js` builds a **test bench** circuit that REFs the design and a reference and steps a counter through every input (for designs with state, it replays FabX's official per-cycle vectors and an LFSR sequence from reset). It compares outputs and latches a sticky mismatch flag plus the first failing input. The job needs no inputs: one bench, 2^n beats.
 - The reference is FabX's own: every Gate Challenge has an official reference circuit on-chain and 256 official vectors ([docs/fabx-research.md](docs/fabx-research.md)). For the 46 challenges with 8 or fewer inputs the 256 vectors are already every input, so the sweep is a truth-table certificate. For the other 53 sound ones, the certificate is equivalence to the official reference.
-- A certificate document records the verdict (`certified`, `failed`, or `unsound-reference`), the inputs covered, the exact failing input if there is one, and the job's transactions. The 8 we have are in [`docs/certificates/`](docs/certificates/).
+- A certificate document records the verdict (`certified`, `failed`, or `unsound-reference`), the inputs covered, the exact failing input if there is one, and the job's transactions. Every claimed FabX miner on X Layer (7,027 miners in 1,317 groups of identical netlist) has one in [`docs/certificates/`](docs/certificates/); the results and how to re-run them are in [`docs/fabx-findings.md`](docs/fabx-findings.md).
 
 So far these are **issued on a local chain** (`scripts/certify.js` uses a throwaway in-process node, no keys, no network), not yet on X Layer. They show what the product says:
 

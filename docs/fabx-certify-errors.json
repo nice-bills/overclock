@@ -1,13 +1,3 @@
 {
- "errors": {
-  "30:0/1/1:0x2d13801914d1f7a4ce0e0f0da8017c0df79c95239c2729eee8b5f294d6b731ea": {
-   "challenge": "GC-030",
-   "taskId": 30,
-   "rep": 484,
-   "miners": 4,
-   "gates": 3,
-   "error": "Error: bench needs 1..24 design inputs |     at benchCircuit (file:///home/bills/.t3/worktrees/overclock/t3-079c1d56-d42bcf39a1d288d1/src/bench.js:70:35) |     at certifyMiner (file:///home/bills/.t3/worktrees/overclock/t3-079c1d56-d42bcf39a1d288d1/src/certify.js:808:14) |     at async process.<anonymous> (file:///home/bills/.t3/worktrees/overclock/t3-079c1d56-d42bcf39a1d288d1/scripts/certify-all.js:151:20)",
-   "at": "2026-11-30T05:19:07.100Z"
-  }
- }
+ "errors": {}
 }
