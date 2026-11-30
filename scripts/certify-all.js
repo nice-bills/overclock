@@ -207,7 +207,7 @@ async function run() {
   let done = 0, failedJobs = 0;
   const t0 = Date.now();
   const spawn = () => new Promise((ok) => {
-    const child = fork(new URL(import.meta.url).pathname, ['--worker', '--rpc', rpcUrl], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    const child = fork(new URL(import.meta.url).pathname, ['--worker', '--rpc', rpcUrl], { execArgv: ['--max-old-space-size=3584'], stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     child.once('message', (m) => { if (m.ready) ok(child); });
   });
   const ownerIds = (g) => g.ids.map((id) => ({ processor: g.processor, id }));
