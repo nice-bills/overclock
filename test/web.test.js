@@ -830,6 +830,38 @@ test('e2e: Run a job keeps tracking through 502 pages, and says so when a watche
   } finally { await page.close(); server.close(); }
 });
 
+test('e2e: Run a job offers "Take your fee back" once nobody has claimed it for four windows (review-4 P1-3)', e2e, async () => {
+  const stack = await localStack();
+  const { server, origin } = await servePage(stack);
+  const sent = [];
+  const page = await open('#run', { url: `${origin}/`, before: (p) => injectWallet(p, stack, sent) });
+  try {
+    await page.click('#runWallet button:has-text("Connect Test Wallet")');
+    await page.waitForSelector('#runWallet .tag.ok');
+    await page.click('#pick-life');
+    await page.fill('#runGens', '1');
+    await page.click('#runPost');
+    await page.waitForFunction(() => /^job 0 · fee/.test(document.getElementById('sd-posted').textContent), null, { timeout: 60000 });
+    await stack.provider.send('evm_increaseTime', [3 * 120]);
+    await stack.provider.send('evm_mine', []);
+    await page.waitForTimeout(5000);
+    assert.equal(await page.isHidden('#runCancel'), true, 'not before four windows');
+    await stack.provider.send('evm_increaseTime', [120 + 1]);
+    await stack.provider.send('evm_mine', []);
+    await page.waitForSelector('#runCancel:not([hidden])', { timeout: 30000 });
+    assert.match(await page.textContent('#runStatus'), /No operator claimed this job in 4 windows/);
+    await page.click('#runCancel');
+    await page.waitForFunction(() => /^Cancelled\./.test(document.getElementById('runStatus').textContent), null, { timeout: 60000 });
+    const tx = sent.filter((r) => r.method === 'eth_sendTransaction').at(-1).params[0];
+    assert.equal(tx.data.slice(0, 10), stack.oc.interface.getFunction('cancel').selector);
+    assert.equal(await stack.oc.cancelled(0), true);
+    assert.equal(await page.isHidden('#runCancel'), true);
+    await page.click('.lang [data-lang=zh]');
+    assert.match(await page.textContent('#runStatus'), /^已取消。/);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); server.close(); }
+});
+
 test('e2e: Run a job finds MetaMask without EIP-6963, and says so when the v2 address is not set', e2e, async () => {
   const stack = await localStack({ circuits: false });
   const set = await servePage(stack);

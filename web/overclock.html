@@ -898,7 +898,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <ol class="steps">
           <li id="st-posted"><b>Posted</b><span id="sd-posted"></span></li>
           <li id="st-claimed"><b>Run off-chain and claimed</b><span id="sd-claimed"></span></li>
-          <li id="st-window"><b>Challenge window</b><span id="sd-window"></span><button type="button" id="runFinalize" hidden>Finalize now</button></li>
+          <li id="st-window"><b>Challenge window</b><span id="sd-window"></span><button type="button" id="runFinalize" hidden>Finalize now</button><button type="button" id="runCancel" hidden>Take your fee back</button></li>
           <li id="st-finalized"><b>Final on-chain</b><span id="sd-finalized"></span></li>
           <li id="st-checked"><b>Checked in your browser</b><span id="sd-checked"></span></li>
         </ol>
@@ -1065,6 +1065,11 @@ window.OC_ZH = {
   // v2 job flow (E5)
   "Fee to the operator, in OKB": "付给运营者的费用（OKB）",
   "Finalize now": "立即结算",
+  "Take your fee back": "取回你的费用",
+  "Approve taking your fee back in your wallet…": "请在钱包中批准取回费用…",
+  "cancelled: the fee went back to the poster": "已取消：费用已退还发布者",
+  "Cancelled. Your fee of {fee} OKB is back with you (or waiting under withdraw if your wallet refuses payments).": "已取消。你的 {fee} OKB 费用已退回（如果你的钱包拒收付款，则等待你用 withdraw 提取）。",
+  "No operator claimed this job in {n} windows. You can take your fee back.": "{n} 个窗口内没有运行者领取这个任务。你可以取回费用。",
   "No v2 contract is configured for this network yet. Add its address to deployments/1952.json or deployments/196.json as <code>v2Overclock</code>, then rebuild.": "这个网络还没有配置 v2 合约。请把它的地址以 <code>v2Overclock</code> 写入 deployments/1952.json 或 deployments/196.json，然后重新构建。",
   "The operator who claims it puts up a bond of {bond} and loses it if the result is wrong. You put up no bond. {feePct}% of the fee goes to the protocol. Anyone can challenge for {m}m {s}s after the claim.": "认领任务的运营者要押上 {bond} 的保证金，结果错误就会失去它。你不需要押保证金。费用的 {feePct}% 归协议。认领后 {m} 分 {s} 秒内，任何人都可以发起挑战。",
   "{base} OKB plus {pct}% of the fee": "{base} OKB 加上费用的 {pct}%",
@@ -4054,7 +4059,8 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   function put(id, fn, html) { said.set(id, [fn, !!html]); const el = $(id), v = fn(); if (html) el.innerHTML = v; else el.textContent = v; }
   function unput(id) { said.delete(id); $(id).innerHTML = ''; }
   // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
-  const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', netlist: '0x3fc4be56', info: '0x084d60f1' };
+  const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', cancel: '0x40e58ee5', openedAt: '0x07f9f760', cancelled: '0xe050be57', netlist: '0x3fc4be56', info: '0x084d60f1' };
+  const CANCEL_WINDOWS = 4; // Overclock.CANCEL_WINDOWS: the poster may take an unclaimed job's fee back after this many windows
   const JOB_POSTED = '0xd521bb07d01dfe38c9ddc989b6cbe19f6b408f2a298e263da79cd3bbc5278f4d';
   const PATTERNS = { glider: '.O./..O/OOO', lwss: '.O..O/O..../O...O/OOOO.', rpentomino: '.OO/OO./.O.', toad: '.OOO/OOO.', blinker: 'OOO' };
 
@@ -4080,7 +4086,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   const dyn = (hex) => { const h = hex.slice(2); return word(h.length / 2) + h.padEnd(Math.ceil(h.length / 64) * 64, '0'); };
   const readJob = async (jobId) => {
     const h = await call(NET.overclock, SEL.jobs + word(jobId));
-    return { fee: BigInt('0x' + slot(h, 4)), claimant: '0x' + slot(h, 13).slice(24), outputs: bytesAt(h, 15), newState: bytesAt(h, 16), claimedAt: num(h, 17), challenged: num(h, 18) > 0, finalized: num(h, 19) === 1 };
+    return { fee: BigInt('0x' + slot(h, 4)), poster: '0x' + slot(h, 11).slice(24), claimant: '0x' + slot(h, 13).slice(24), outputs: bytesAt(h, 15), newState: bytesAt(h, 16), claimedAt: num(h, 17), challenged: num(h, 18) > 0, finalized: num(h, 19) === 1 };
   };
   // Chain time, not the browser clock: the window is measured in block timestamps.
   const chainNow = async () => Number(BigInt((await rpc('eth_getBlockByNumber', ['latest', false])).timestamp));
@@ -4266,6 +4272,18 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
       btn.disabled = false;
     }
   }
+  // The poster takes back the fee of a job nobody claimed for CANCEL_WINDOWS windows: Overclock.cancel, through the same wallet path.
+  async function cancelNow() {
+    const btn = $('runCancel');
+    btn.disabled = true;
+    try {
+      setStatus(() => T('Approve taking your fee back in your wallet…'));
+      await sendTx({ data: SEL.cancel + word(followed) });
+    } catch (e) {
+      setStatus(e.code === 4001 ? () => T('You declined it in your wallet. Nothing was sent.') : (e.message || String(e)), true);
+      btn.disabled = false;
+    }
+  }
   // A read that fails (a 502 page, a dropped connection) is retried: the job lives on chain whatever happens to this page's
   // connection, and giving up here would stop the tracker and invite posting the job again.
   async function reliably(read) {
@@ -4291,6 +4309,18 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
         if (claimant) { overturned++; claimant = null; unput('sd-claimed'); }
         stepTo('claimed');
         $('runFinalize').hidden = true;
+        // nobody claimed it for four windows: the poster may take the fee back (and a cancelled job takes no more claims)
+        const [opened, cancelled] = await reliably(async () => [num(await call(NET.overclock, SEL.openedAt + word(jobId)), 0), num(await call(NET.overclock, SEL.cancelled + word(jobId)), 0) === 1]);
+        if (cancelled) {
+          $('runCancel').hidden = true;
+          put('sd-window', () => T('cancelled: the fee went back to the poster'));
+          setStatus(() => T('Cancelled. Your fee of {fee} OKB is back with you (or waiting under withdraw if your wallet refuses payments).', { fee: okb(j.fee) }));
+          return;
+        }
+        const waited = opened + CANCEL_WINDOWS * win - await reliably(chainNow);
+        const mine = !!account && j.poster.toLowerCase() === account.toLowerCase();
+        $('runCancel').hidden = !(mine && waited <= 0);
+        if (mine && waited <= 0 && !overturned) { put('sd-window', () => ''); setStatus(() => T('No operator claimed this job in {n} windows. You can take your fee back.', { n: CANCEL_WINDOWS })); await sleep(4000); continue; }
         put('sd-window', () => overturned ? T('a watcher proved the claim wrong: the job is open again for an honest claim') : '');
         setStatus(() => overturned ? T('The claim was wrong and a watcher proved it: the operator lost its bond. Waiting for a new claim…') : T('Waiting for an operator to run it and claim the result…'));
         await sleep(4000);
@@ -4310,6 +4340,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
       await sleep(3000);
     }
     $('runFinalize').hidden = true;
+    $('runCancel').hidden = true;
     put('sd-window', () => T('closed without a valid challenge'));
     stepTo('checked');
     const cut = j.fee * (TERMS ? TERMS.feeBps : 0n) / 10000n;
@@ -4350,6 +4381,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   for (const id of ['runPattern', 'runGens', 'runPasses', 'runFee']) $(id).addEventListener('input', preview);
   $('runPost').addEventListener('click', post);
   $('runFinalize').addEventListener('click', finalizeNow);
+  $('runCancel').addEventListener('click', cancelNow);
   // The hosted operator sleeps when idle; wake it as soon as someone opens this view.
   const wake = () => { if (NET.operatorUrl && location.hash.startsWith('#run')) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); };
   addEventListener('hashchange', wake);
