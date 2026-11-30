@@ -190,8 +190,8 @@ export function previewMapping(order, processor, startId = 1n) {
 /// `circuits` and `transistors` are the TapeOutLocal contracts from src/tapeout.js (createCPU),
 /// connected to the funded signer that pays the tapeout fees. Returns the source/target identity,
 /// one mapping entry per circuit, and the rewritten netlists.
-export async function mirrorCircuit({ provider, processor, id, circuits, transistors, mint = true, log = () => {} }) {
-  const graph = await collectCircuits(provider, processor, id);
+export async function mirrorCircuit({ provider, processor, id, circuits, transistors, mint = true, fetch = null, log = () => {} }) {
+  const graph = await collectCircuits(provider, processor, id, { fetch });
   const sourceNet = await withRetry(() => provider.getNetwork());
   const signer = circuits.runner;
   if (!signer || typeof signer.getAddress !== 'function') throw new Error('circuits must be connected to a signer');

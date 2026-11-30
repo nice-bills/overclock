@@ -475,9 +475,11 @@ export async function scanProcessor({ provider, processor, mc = null, log = () =
   const minerCalls = keys.map((k) => k && ({ target: POD_MINING, allowFailure: true, callData: MINING_ABI.getFunction('getMiner').selector + k.slice(2) }));
   const minerRes = await multicall(multicall3, minerCalls);
   const claims = new Map();
+  let registered = 0;
   for (let i = 0; i < ids.length; i++) {
     if (!keys[i] || !minerRes[i]?.[0]) continue;
     const m = MINING_ABI.decodeFunctionResult('getMiner', minerRes[i][1])[0];
+    if (m.circuits !== ZERO) registered++;
     if (m.circuits === ZERO || Number(m.taskId) === 0) continue;
     claims.set(ids[i], { taskId: Number(m.taskId), status: Number(m.status), registrant: m.registrant });
   }
@@ -506,6 +508,7 @@ export async function scanProcessor({ provider, processor, mc = null, log = () =
     processor: processor.toLowerCase(),
     nextId,
     circuits: ids.length,
+    registered,
     miners: records.length,
     groups,
     records,
@@ -761,12 +764,12 @@ export async function certifyMiner({
 
   // ---- mirror the design and the official reference into the destination processor
   const designMirror = await mirrorCircuit({
-    provider: source.provider, processor, id,
+    provider: source.provider, processor, id, fetch: source.circuit,
     circuits: dest.circuits, transistors: dest.transistors,
     log: (line) => log(`  ${line}`),
   });
   const refMirror = await mirrorCircuit({
-    provider: source.provider, processor: task.refCircuits, id: refId,
+    provider: source.provider, processor: task.refCircuits, id: refId, fetch: source.circuit,
     circuits: dest.circuits, transistors: dest.transistors,
     log: (line) => log(`  ${line}`),
   });
