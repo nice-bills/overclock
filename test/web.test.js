@@ -145,12 +145,19 @@ const certFiles = readdirSync(new URL('../docs/certificates/', import.meta.url))
 const CERTS = certFiles.map((f) => read(`docs/certificates/${f}`));
 const META = read('docs/certificate-meta.json').circuits;
 // census circuits a bundled certificate covers: the Floor draws them by verdict, not as queued
-const UNSOUND_ON_FLOOR = (() => {
+const FLOOR = (() => {
   const cen = read('docs/census.json'), keys = new Set([...cen.tooBig, ...cen.heldBack].map((x) => `${x.processor.toLowerCase()}:${x.id}`));
-  const covered = new Set();
-  for (const c of CERTS) for (const x of c.shape.covers) if (keys.has(`${x.processor.toLowerCase()}:${x.id}`) && c.verdict === 'unsound-reference') covered.add(`${x.processor.toLowerCase()}:${x.id}`);
-  return covered.size;
+  const by = new Map();
+  for (const c of CERTS) for (const x of c.shape.covers) { const k = `${x.processor.toLowerCase()}:${x.id}`; if (keys.has(k)) by.set(k, [...(by.get(k) || []), c.verdict]); }
+  const n = { certified: 0, failed: 0, unsound: 0 };
+  for (const v of by.values()) { if (v.includes('certified')) n.certified++; else if (v.includes('failed')) n.failed++; else n.unsound++; }
+  return { ...n, covered: by.size };
 })();
+// a certificate covers every miner with its netlist: the page counts miners
+const MINERS = CERTS.reduce((t, c) => t + Math.max(1, c.shape.covers.length), 0);
+const FAIL_MINERS = CERTS.filter((c) => c.verdict === 'failed' && c.design.status === 1).reduce((t, c) => t + Math.max(1, c.shape.covers.length), 0);
+const n = (v) => v.toLocaleString('en');
+const OWNERS = (() => { const m = new Map(), d = read('docs/owners-196.json'); for (const [p, v] of Object.entries(d.processors)) for (const [o, ids] of Object.entries(v.owners)) for (const id of ids) m.set(`${p.toLowerCase()}:${id}`, o); return m; })();
 const RUN_CIRCUIT = '#c/0xb00E17789f905234F1890C22E6C01015c10d2f54/11';
 
 async function open(hash, { width = 1280, height = 900, wallet = false, url = null, rpc = null, before = null } = {}) {
@@ -169,8 +176,8 @@ async function open(hash, { width = 1280, height = 900, wallet = false, url = nu
 test('e2e: landing says the new thing and shows live counters', e2e, async () => {
   const page = await open('');
   assert.match(await page.textContent('#home h1'), /Every machine on X Layer, running\.\s*Every design, proven\./);
-  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '42,003×', '1 in 1.6M', '1 gate']);
-  assert.equal(await page.textContent('#cCerts'), '8');
+  assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '1 in 1.6M', '1 gate']);
+  assert.equal(await page.textContent('#cCerts'), n(MINERS));
   assert.doesNotMatch(await page.textContent('.proof'), /0 certificates|of 1,022/);
   assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Certificates', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
   assert.deepEqual(page.errors, []);
@@ -181,9 +188,10 @@ test('e2e: the Floor draws every circuit by status and links to its page', e2e, 
   const page = await open('#floor');
   assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
   assert.equal(await page.locator('.cell.s-final').count(), 3);
-  assert.equal(await page.locator('.cell.s-queued').count(), 1019 - UNSOUND_ON_FLOOR);
-  assert.equal(await page.locator('.cell.s-unsound').count(), UNSOUND_ON_FLOOR);
-  assert.equal(await page.locator('.cell.s-certified').count(), 0);
+  assert.equal(await page.locator('.cell.s-queued').count(), 1019 - FLOOR.covered);
+  assert.equal(await page.locator('.cell.s-unsound').count(), FLOOR.unsound);
+  assert.equal(await page.locator('.cell.s-failed').count(), FLOOR.failed);
+  assert.equal(await page.locator('.cell.s-certified').count(), FLOOR.certified);
   await page.click('#floorFilters [data-f=miner]');
   assert.equal(await page.locator('#floorGrid .cell').count(), 996);
   await page.click('#floorFilters [data-f=machine]');
@@ -262,10 +270,10 @@ test('e2e: a fresh runs.json served next to the page updates the counters and th
   try {
     const page = await open('#floor', { url: `http://127.0.0.1:${server.address().port}/` });
     await page.waitForFunction(() => document.querySelectorAll('.cell.s-certified').length > 0);
-    assert.equal(await page.locator('.cell.s-certified').count(), 2, 'the certificate covers a second circuit');
+    assert.equal(await page.locator('.cell.s-certified').count(), FLOOR.certified + 2, 'the certificate covers a second circuit');
     assert.equal(await page.locator('.cell.s-running').count(), 1);
     assert.equal(await page.locator('#floorGrid .cell').count(), 1023, 'a run on a circuit outside the census adds a cell');
-    assert.equal(await page.textContent('#cCerts'), '9', '8 bundled certificates and the runner\'s one');
+    assert.equal(await page.textContent('#cCerts'), n(MINERS), 'the miners the bundled certificates cover (the runner\'s own certificate is not counted here)');
     await page.goto(`http://127.0.0.1:${server.address().port}/#c/0x00586A4C37039aCbFC6aC135cAdd49367ABf390A/1`);
     await page.waitForFunction(() => document.querySelector('#circuitBody .titlerow .tag')?.textContent === 'Certified');
     assert.match(await page.textContent('#circuitBody'), /all 262,144 inputs/);
@@ -304,7 +312,7 @@ const englishLeft = (page, sel) => page.evaluate(([sel, ok]) => {
   const root = document.querySelector(sel), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const p = n.parentElement;
-    if (p.closest('script,style,pre,code,noscript') || p.closest('.cells,.dim,.rung .where,#tryList b,#ownerRows b,.trylist a.ev,.certtable a.ev,.titlerow h1,.txs span')) continue;
+    if (p.closest('script,style,pre,code,noscript') || p.closest('.cells,.dim,.tname,.rung .where,#tryList b,#ownerRows b,.trylist a.ev,.certtable a.ev,.titlerow h1,.txs span')) continue;
     const t = strip(n.nodeValue);
     if (/[A-Za-z]{3,}/.test(t)) out.push(n.nodeValue.trim());
   }
@@ -325,8 +333,8 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   // nav and hero
   assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
   assert.match(await page.textContent('#home h1'), /X Layer 上的每台机器，都在运行。\s*每个设计，都经过证明。/);
-  assert.deepEqual(await page.locator('.proof b').allTextContents(), ['3', '42,003×', '160 万分之 1', '1 个逻辑门']);
-  assert.match(await page.textContent('.proof'), /已签发的证书共\s*8/);
+  assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '160 万分之 1', '1 个逻辑门']);
+  assert.match(await page.textContent('.proof'), new RegExp(`已核查的矿机共\\s*${n(MINERS)}`));
   assert.match(await page.title(), /^Overclock$/);
   assert.deepEqual(await englishLeft(page, 'nav'), []);
   assert.deepEqual(await englishLeft(page, '#home'), []);
@@ -343,7 +351,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
   assert.match(await page.title(), /车间/);
   assert.deepEqual(await page.locator('#floorFilters button').allTextContents(), ['全部', '机器', '矿机']);
-  assert.match(await page.textContent('#floorLegend'), new RegExp(`排队中 ${1019 - UNSOUND_ON_FLOOR}[\\s\\S]*已最终确认 3`));
+  assert.match(await page.textContent('#floorLegend'), new RegExp(`排队中 ${n(1019 - FLOOR.covered)}[\\s\\S]*已最终确认 3`));
   assert.match(await page.textContent('#floorSpecs'), /台机器已运行，共 1,022 台[\s\S]*已签发的证书[\s\S]*排队中：还没有运行过它们/);
   assert.match(await page.getAttribute('.cell.s-final >> nth=0', 'title'), /个逻辑门 · 已最终确认$/);
   assert.match(await page.textContent('#floorGrid'), /矿机，按形状分组/);
@@ -752,15 +760,24 @@ test('web: the certificate bundle is every file in docs/certificates, owners mat
     assert.equal(row.verdict, c.verdict);
     assert.equal(row.mismatches, c.mismatches);
     assert.deepEqual(row.covers, c.shape.covers.map((x) => x.id));
+    assert.equal(row.settled, !!c.job);
     const meta = META[`${c.design.processor.toLowerCase()}:${c.design.id}`];
-    assert.ok(meta && meta.title && /^0x[0-9a-fA-F]{40}$/.test(meta.owner), `${row.id} has an owner and an English title`);
-    assert.equal(row.owner, meta.owner);
-    // the outreach file lists the same wallet for the same miner
-    const outreach = readFileSync(new URL('../docs/outreach/READY-TO-SEND.md', import.meta.url), 'utf8');
-    const sec = outreach.split(/\n### 3\.\d+ Miner #/).slice(1).find((t) => t.startsWith(`${row.id}:`));
-    assert.ok(sec && sec.includes(meta.owner), `READY-TO-SEND.md lists ${meta.owner} for #${row.id}`);
+    if (meta) {
+      // the first certificates carry a hand-written owner and English title, which the outreach file repeats
+      assert.ok(meta.title && /^0x[0-9a-fA-F]{40}$/.test(meta.owner), `${row.id} has an owner and an English title`);
+      assert.equal(row.owner, meta.owner);
+      const outreach = readFileSync(new URL('../docs/outreach/READY-TO-SEND.md', import.meta.url), 'utf8');
+      const sec = outreach.split(/\n### 3\.\d+ Miner #/).slice(1).find((t) => t.startsWith(`${row.id}:`));
+      assert.ok(sec && sec.includes(meta.owner), `READY-TO-SEND.md lists ${meta.owner} for #${row.id}`);
+    } else {
+      // every other owner is read from the chain (docs/owners-196.json), or empty when the snapshot predates the miner
+      const o = OWNERS.get(`${c.design.processor.toLowerCase()}:${c.design.id}`) ?? '';
+      assert.equal(row.owner, o);
+    }
   }
-  assert.ok(FAILING.length >= 3 && FAILING.every((c) => c.design.status === 1 && c.firstFailingInput), 'the failing miners are marked verified on-chain and have a failing input');
+  assert.equal(bundle.reduce((t, r) => t + r.covers.length, 0), 7027, 'the certificates cover every claimed miner exactly once');
+  assert.equal(new Set(bundle.flatMap((r) => r.covers.map((id) => `${r.proc}:${id}`))).size, 7027);
+  assert.ok(FAILING.length >= 3 && FAILING.filter((c) => c.officialVectors.firstFailure).length >= 3 && FAILING.every((c) => c.design.status === 1 && c.firstFailingInput), 'the failing miners are marked verified on-chain and have a failing input');
   // the numbers the landing page leads with
   const cpu = read('web/cpu-live-run.json'), live = read('web/live-run.json');
   assert.equal(Math.round(34277810000 / 816083), 42003);
@@ -775,13 +792,16 @@ test('web: the certificate bundle is every file in docs/certificates, owners mat
 
 test('e2e: the Certificates page lists every certificate, failing miners first with the input they fail on', e2e, async () => {
   const page = await open('#certs');
+  assert.equal(await page.locator('#certsBody tbody tr').count(), Math.min(100, CERTS.length), 'the first 100, then "show all"');
+  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`^${n(FAIL_MINERS)} miners that FabX marks “verified” fail FabX's own test vectors`));
+  assert.equal(await page.locator('#certsBody .finding .fails .card').count(), Math.min(6, FAILING.length));
+  assert.match(await page.textContent('#certsBody .specs'), new RegExp(`${n(CERTS.length)}[\\s\\S]*certificates[\\s\\S]*${n(MINERS)}[\\s\\S]*miners covered`));
+  await page.click('#certAll');
   assert.equal(await page.locator('#certsBody tbody tr').count(), CERTS.length);
-  assert.match(await page.textContent('#certsBody .finding h2'), /^3 miners that FabX marks “verified” fail FabX's own test vectors/);
-  assert.equal(await page.locator('#certsBody .finding .fails .card').count(), FAILING.length);
   const first = await page.textContent('#certsBody tbody tr:first-child');
   assert.match(first, /Fails its tests/);
-  for (const c of FAILING) {
-    const row = page.locator('#certsBody tbody tr', { hasText: `#${c.design.id}` });
+  for (const c of FAILING.filter((x) => x.officialVectors.firstFailure && META[`${x.design.processor.toLowerCase()}:${x.design.id}`])) {
+    const row = page.locator('#certsBody tbody tr').filter({ has: page.locator(`a.ev[href$="/${c.design.id}"]`) });
     assert.match(await row.textContent(), new RegExp(`Fails on input ${c.firstFailingInput}`));
     assert.equal(await row.locator('a[href$="JSON"], a:has-text("JSON")').getAttribute('href'), `https://github.com/nice-bills/overclock/blob/main/docs/certificates/${basename(certFiles.find((f) => f.endsWith(`-${c.design.id}.json`)))}`);
     assert.equal(await row.locator('a[href^="#owner?addr="]').getAttribute('href'), `#owner?addr=${META[`${c.design.processor.toLowerCase()}:${c.design.id}`].owner}`);
@@ -789,6 +809,10 @@ test('e2e: the Certificates page lists every certificate, failing miners first w
   assert.match(await page.textContent('#certsBody .finding .fails'), /Fails on input 0x0302000200 at clock cycle 4/);
   assert.equal(await page.locator('#certsBody tbody .tag.ok').count(), CERTS.filter((c) => c.verdict === 'certified').length);
   assert.equal(await page.locator('#certsBody tbody .tag.warn').count(), CERTS.filter((c) => c.verdict === 'unsound-reference').length);
+  // a sweep-only failure says what it is, and the filter narrows the table
+  assert.match(await page.textContent('#certsBody tbody'), /Passes every official vector but differs from the reference on input 0x/);
+  await page.click('#certFilters [data-cf=failed]');
+  assert.equal(await page.locator('#certsBody tbody tr').count(), Math.min(100, FAILING.length));
   assert.match(await page.textContent('#certsBody'), /Issued on a local test chain/);
   assert.equal(await page.getAttribute('#tab-certs', 'aria-current'), 'page');
   assert.deepEqual(page.errors, []);
@@ -834,8 +858,8 @@ test('e2e: the owner lookup has real example owners, and a click fills and runs 
   const buttons = page.locator('#ownerExamples button');
   assert.ok(await buttons.count() >= 3);
   const census = read('docs/census.json');
-  const owners = new Set([...Object.values(META).map((m) => m.owner), ...census.featured.map((c) => c.owner)]);
-  for (const a of await buttons.evaluateAll((bs) => bs.map((b) => b.dataset.addr))) assert.ok(owners.has(a), `${a} is a real owner`);
+  const owners = new Set([...Object.values(META).map((m) => m.owner), ...census.featured.map((c) => c.owner), ...OWNERS.values()].map((a) => a.toLowerCase()));
+  for (const a of await buttons.evaluateAll((bs) => bs.map((b) => b.dataset.addr))) assert.ok(owners.has(a.toLowerCase()), `${a} is a real owner`);
   const failed = page.locator('#ownerExamples button:has-text("fails")');
   await failed.click();
   assert.equal((await page.inputValue('#ownerInput')).toLowerCase(), META[`0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:4890`].owner.toLowerCase());
@@ -852,7 +876,7 @@ test('e2e: the owner lookup has real example owners, and a click fills and runs 
 test('e2e: 中文 translates the Certificates page, a verdict page and the owner examples', e2e, async () => {
   const page = await open('#certs');
   await page.click('.lang [data-lang=zh]');
-  assert.match(await page.textContent('#certsBody .finding h2'), /3 个被 FabX 标记为“已验证”的矿机没通过 FabX 自己的测试向量/);
+  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`${n(FAIL_MINERS)} 个被 FabX 标记为“已验证”的矿机没通过 FabX 自己的测试向量`));
   assert.match(await page.textContent('#certsBody .finding .fails'), /在输入 0x0302000200、第 4 个时钟周期出错/);
   assert.match(await page.textContent('#certsBody'), /官方测试向量[\s\S]*未通过测试[\s\S]*参考电路不可靠/);
   assert.deepEqual(await englishLeft(page, '#certs'), []);
@@ -868,7 +892,7 @@ test('e2e: 中文 translates the Certificates page, a verdict page and the owner
   assert.deepEqual(await englishLeft(page, '#home'), []);
   await page.click('.lang [data-lang=en]');
   await page.goto(circuitUrl('#certs'));
-  assert.match(await page.textContent('#certsBody .finding h2'), /^3 miners/);
+  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`^${n(FAIL_MINERS)} miners`));
   assert.deepEqual(page.errors, []);
   await page.close();
 });

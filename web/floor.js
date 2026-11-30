@@ -166,12 +166,12 @@
     const el = $('certsBody');
     if (!bundle.length) { el.innerHTML = `<p class="muted">${T('No certificates are bundled with this page.')}</p>`; return; }
     const rank = { failed: 0, certified: 1, 'unsound-reference': 2 };
-    const sorted = [...bundle].sort((a, b) => rank[a.verdict] - rank[b.verdict] || b.covers.length - a.covers.length || a.id - b.id);
+    const sorted = [...bundle].sort((a, b) => rank[a.verdict] - rank[b.verdict] || (b.fail ? 1 : 0) - (a.fail ? 1 : 0) || b.covers.length - a.covers.length || a.id - b.id);
     const n = (v) => bundle.filter((x) => x.verdict === v).length;
     const nm = (v) => minersOf(bundle.filter((x) => x.verdict === v));
     const fails = failedFabx(), same = minersOf(fails);
     const own = (x) => (x.owner ? `<a href="#owner?addr=${x.owner}">${short(x.owner)}</a>` : `<span class="muted">?</span>`);
-    const shown = fails.slice().sort((a, b) => b.covers.length - a.covers.length || a.id - b.id).slice(0, 6);
+    const shown = fails.slice().sort((a, b) => (b.fail ? 1 : 0) - (a.fail ? 1 : 0) || b.covers.length - a.covers.length || a.id - b.id).slice(0, 6); // published-vector failures first
     const finding = fails.length ? `<section><div class="card finding"><div class="top"><span class="tag bad">${T('The finding')}</span></div>
         <h2>${T('{n} miners that FabX marks “verified” fail FabX\'s own test vectors', { n: fmt(same) })}</h2>
         <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We ran every input. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p>
@@ -184,7 +184,7 @@
       <p class="label">${T('Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).', { a: fmt(n('certified')), b: fmt(n('failed')), c: fmt(n('unsound-reference')) })}</p>`;
     const list = certFilter === 'all' ? sorted : sorted.filter((x) => x.verdict === certFilter);
     const rows = list.slice(0, certLimit).map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a>${x.covers.length > 1 ? `<small>${T('{n} miners', { n: fmt(x.covers.length) })}</small>` : ''}</td>
-      <td>${esc(x.task)}<small>${taskName(x)}</small></td>
+      <td>${esc(x.task)}<small class="tname">${taskName(x)}</small></td>
       <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small></td>
       <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a></td></tr>`).join('');
     const btn = (f, label) => `<button type="button" data-cf="${f}" aria-pressed="${certFilter === f}">${label}</button>`;
