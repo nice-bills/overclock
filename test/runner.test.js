@@ -33,7 +33,7 @@ describe('selection', () => {
   const machines = queue.filter((q) => q.kind === 'machine'), miners = queue.filter((q) => q.kind === 'miner');
 
   test('stuck machines come first, biggest first, then miner shapes biggest first', () => {
-    assert.equal(machines.length, 25, '7 AlephTape nets + 18 other stuck machines');
+    assert.equal(machines.length, 42, '7 AlephTape nets + 35 other stuck machines (census of 30 Nov 2026)');
     assert.ok(machines.every((m) => !m.name.startsWith('FAB')));
     assert.deepEqual(queue.slice(0, machines.length).map((q) => q.kind), machines.map(() => 'machine'), 'no miner before a machine');
     assert.equal(machines[0].name + machines[0].id, 'AlephTape21');
@@ -45,7 +45,7 @@ describe('selection', () => {
     const shapes = miners.map((m) => m.shape);
     assert.equal(new Set(shapes).size, shapes.length);
     const big = miners.find((m) => m.shape === '463/18/17/51');
-    assert.equal(big.members.length, 204, '205 identical circuits, one representative');
+    assert.equal(big.members.length, 211, '212 identical circuits, one representative (census of 30 Nov 2026)');
     assert.equal(miners.reduce((s, m) => s + 1 + m.members.length, 0), census.heldBack.filter((c) => c.processorName.startsWith('FAB')).length);
   });
 
