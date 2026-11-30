@@ -131,7 +131,7 @@ by optimization". Decide by 19 Nov.
 
 | # | Task | Done when |
 |---|---|---|
-| E1 | **Landing reframed** around the goal: "Every machine on X Layer, running. Every design, proven." Live counters: machines run, certificates issued, steps settled | Hero and stats reflect live data |
+| E1 | **Landing reframed** around the goal: "Any machine on X Layer, run in full. Any wrong gate, provable." Live counters: machines run, certificates issued, steps settled | Hero and stats reflect live data |
 | E2 | **The Floor:** a live grid of every stuck machine and miner shape, coloured by status (queued, running, final, certified), each linking to its page | Renders all of them from on-chain data plus the runner's index |
 | E3 | **A page per circuit** (`#c/<processor>/<id>`): what it is, its owner, beats run, current state, certificate, direct cost vs Overclock cost, every transaction, and a share link | Every census circuit has one |
 | E4 | **Owner lookup.** Paste an address or connect OKX Wallet and see your circuits, their runs and certificates. This is the page outreach links to | Works for any of the 213 holders |

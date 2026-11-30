@@ -175,7 +175,7 @@ async function open(hash, { width = 1280, height = 900, wallet = false, url = nu
 
 test('e2e: landing says the new thing and shows live counters', e2e, async () => {
   const page = await open('');
-  assert.match(await page.textContent('#home h1'), /Every machine on X Layer, running\.\s*Every design, proven\./);
+  assert.match(await page.textContent('#home h1'), /Any machine on X Layer, run in full\.\s*Any wrong gate, provable\./);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '1 in 1.6M', '1 gate']);
   assert.equal(await page.textContent('#cCerts'), n(MINERS));
   assert.doesNotMatch(await page.textContent('.proof'), /0 certificates|of 1,022/);
@@ -332,7 +332,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.getAttribute('.lang [data-lang=zh]', 'aria-pressed'), 'true');
   // nav and hero
   assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
-  assert.match(await page.textContent('#home h1'), /X Layer 上的每台机器，都在运行。\s*每个设计，都经过证明。/);
+  assert.match(await page.textContent('#home h1'), /X Layer 上的任何机器，都能完整运行。\s*任何出错的逻辑门，都可证明。/);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '160 万分之 1', '1 个逻辑门']);
   assert.match(await page.textContent('.proof'), new RegExp(`已核查的矿机共\\s*${n(MINERS)}`));
   assert.match(await page.title(), /^Overclock$/);

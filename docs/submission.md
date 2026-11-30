@@ -15,7 +15,7 @@ the v1 contract is to be retired when it is. Everything below says which one it 
 
 **Name:** Overclock
 
-**One line:** Every machine on X Layer, running. Every design, proven. Overclock runs TapeOut circuits too
+**One line:** Any machine on X Layer, run in full. Any wrong gate, provable. Overclock runs TapeOut circuits too
 big for a block, and checks FabX miners on every input instead of a sample, with a one-gate check on
 X Layer that catches anyone who lies.
 

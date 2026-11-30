@@ -75,7 +75,7 @@ Draft only, nothing has been posted. Updated 29 Nov 2026 (first written 17 Nov).
 > Code: github.com/nice-bills/overclock
 > Site: https://overclock-board.onrender.com
 >
-> Every machine on X Layer, running. @XLayerOfficial @TapeOutWorld @Fabx_global
+> Any machine on X Layer, run in full. @XLayerOfficial @TapeOutWorld @Fabx_global
 
 > 全部开源。AI agent 也能用（MCP 服务器 + Claude Code 插件）。测试网免费试用。
 >

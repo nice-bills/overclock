@@ -1,6 +1,6 @@
 # Overclock
 
-**Every machine on X Layer, running. Every design, proven.**
+**Any machine on X Layer, run in full. Any wrong gate, provable.**
 
 Overclock is optimistic execution for TapeOut circuits. TapeOut runs a circuit gate by gate inside one transaction, so anything much past 80,000 gates, or anything that needs many beats, can't run on-chain at all. Overclock runs it off-chain, posts the result with a bond, and lets anyone catch a lie with a one-gate check on X Layer.
 
