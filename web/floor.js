@@ -54,6 +54,8 @@
   const bundleOf = (c) => coverBy.get(c.key) || [];
   const isOwn = (x, c) => c.key === keyOf(x.proc, x.id);
   const failedFabx = () => bundle.filter((x) => x.verdict === 'failed' && x.fabx);
+  // a certificate covers every miner with the same challenge and netlist: count miners, not certificates
+  const minersOf = (list) => list.reduce((t, x) => t + Math.max(1, x.covers.length), 0);
 
   let runsBy = new Map(), certsBy = new Map(), stats = { run: 0, certs: 0, steps: 0, runs: 0, issued: bundle.length };
   function index() {
@@ -94,8 +96,8 @@
   function counters() {
     const total = onFloor().length;
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-    set('cCerts', fmt(stats.issued));
-    set('cFail', fmt(failedFabx().length));
+    set('cCerts', fmt(minersOf(bundle)));
+    set('cFail', fmt(minersOf(failedFabx())));
     const q = onFloor().reduce((n, c) => n + (statusOf(c) === 'queued'), 0);
     $('floorSpecs').innerHTML = [
       [stats.valid ? fmt(stats.run) : '—', T('of {n} machines run', { n: fmt(total) })],
@@ -159,30 +161,43 @@
       ${certKv(x)}
       <div class="row"><a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
   }
+  let certFilter = 'all', certLimit = 100;
   function renderCerts() {
     const el = $('certsBody');
     if (!bundle.length) { el.innerHTML = `<p class="muted">${T('No certificates are bundled with this page.')}</p>`; return; }
     const rank = { failed: 0, certified: 1, 'unsound-reference': 2 };
-    const list = [...bundle].sort((a, b) => rank[a.verdict] - rank[b.verdict] || a.id - b.id);
+    const sorted = [...bundle].sort((a, b) => rank[a.verdict] - rank[b.verdict] || b.covers.length - a.covers.length || a.id - b.id);
     const n = (v) => bundle.filter((x) => x.verdict === v).length;
-    const fails = failedFabx(), same = fails.reduce((t, x) => t + x.covers.length, 0);
+    const nm = (v) => minersOf(bundle.filter((x) => x.verdict === v));
+    const fails = failedFabx(), same = minersOf(fails);
     const own = (x) => (x.owner ? `<a href="#owner?addr=${x.owner}">${short(x.owner)}</a>` : `<span class="muted">?</span>`);
+    const shown = fails.slice().sort((a, b) => b.covers.length - a.covers.length || a.id - b.id).slice(0, 6);
     const finding = fails.length ? `<section><div class="card finding"><div class="top"><span class="tag bad">${T('The finding')}</span></div>
-        <h2>${T('{n} miners that FabX marks “verified” fail FabX\'s own test vectors', { n: fmt(fails.length) })}</h2>
-        <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We ran every input. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })}</p>
-        <div class="fails">${fails.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
+        <h2>${T('{n} miners that FabX marks “verified” fail FabX\'s own test vectors', { n: fmt(same) })}</h2>
+        <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We ran every input. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p>
+        <div class="fails">${shown.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
           <p class="what"><b>${failAt(x)}.</b> ${expectedGot(x)}</p>
-          <p class="muted">${T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) })} ${T('Owner')} ${own(x)}</p>
+          <p class="muted">${T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) })} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
           <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a><a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
-    const specs = `<div class="specs"><div class="spec"><span class="v">${fmt(bundle.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(n('certified'))}</span><span class="label">${T('certified')}</span></div><div class="spec"><span class="v">${fmt(n('failed'))}</span><span class="label">${T('fail their tests')}</span></div><div class="spec"><span class="v">${fmt(n('unsound-reference'))}</span><span class="label">${T('unsound reference')}</span></div></div>`;
-    const rows = list.map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a></td>
+    const spec = (v, l) => `<div class="spec"><span class="v">${fmt(v)}</span><span class="label">${l}</span></div>`;
+    const specs = `<div class="specs">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
+      <p class="label">${T('Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).', { a: fmt(n('certified')), b: fmt(n('failed')), c: fmt(n('unsound-reference')) })}</p>`;
+    const list = certFilter === 'all' ? sorted : sorted.filter((x) => x.verdict === certFilter);
+    const rows = list.slice(0, certLimit).map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a>${x.covers.length > 1 ? `<small>${T('{n} miners', { n: fmt(x.covers.length) })}</small>` : ''}</td>
       <td>${esc(x.task)}<small>${taskName(x)}</small></td>
       <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small></td>
       <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a></td></tr>`).join('');
+    const btn = (f, label) => `<button type="button" data-cf="${f}" aria-pressed="${certFilter === f}">${label}</button>`;
     el.innerHTML = `${finding}${specs}
       <section><div class="sec-head"><h2>${T('Every certificate')}</h2><p class="label">${T('Issued on a local test chain: they are computed off-chain and cost nothing.')}</p></div>
+        <div class="filters" id="certFilters">${btn('all', T('All'))}${btn('failed', T('Fail'))}${btn('certified', T('Certified'))}${btn('unsound-reference', T('Unsound reference'))}</div>
         <div class="log"><table class="certtable"><thead><tr><th>${T('Miner')}</th><th>${T('Challenge')}</th><th>${T('Verdict')}</th><th>${T('Checked')}</th><th>${T('Owner')}</th><th>${T('Issued')}</th><th>${T('File')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${list.length > certLimit ? `<div class="row"><button type="button" class="btn" id="certMore">${T('Show {n} more', { n: fmt(Math.min(100, list.length - certLimit)) })}</button><button type="button" class="btn" id="certAll">${T('Show all {n}', { n: fmt(list.length) })}</button></div>` : ''}
         <p class="label">${T('Unsound reference: FabX\'s own reference gives the same output on every test, so no verdict can be trusted. Each file holds every number behind its verdict.')}</p></section>`;
+    for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => { certFilter = b.dataset.cf; certLimit = 100; renderCerts(); };
+    const more = $('certMore'), all = $('certAll');
+    if (more) more.onclick = () => { certLimit += 100; renderCerts(); };
+    if (all) all.onclick = () => { certLimit = Infinity; renderCerts(); };
   }
 
   // ------------------------------------------------------------ a circuit

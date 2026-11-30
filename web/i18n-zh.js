@@ -8,6 +8,15 @@
 window.OC_ZH = {
   // certificates, the new hero numbers, plain words, owner examples
   "“verified” FabX miners fail FabX's own tests, of": "个“已验证”的 FabX 矿机没通过 FabX 自己的测试，已签发的证书共",
+  "miners checked": "个矿机已核查",
+  "miners covered": "个矿机已覆盖",
+  "{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.": "共有 {n} 种不同的网表没通过；这里只列出最大的几个，全部列在下表最前面。",
+  "{n} miners share this netlist": "{n} 个矿机的网表与它相同",
+  "{n} miners": "{n} 个矿机",
+  "Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).": "这里数的是矿机；一张证书覆盖同一挑战下网表相同的所有矿机（{a} 张认证通过，{b} 张未通过，{c} 张参考电路不可靠）。",
+  "Fail": "未通过",
+  "Show {n} more": "再显示 {n} 条",
+  "Show all {n}": "显示全部 {n} 条",
   "1 in 1.6M": "160 万分之 1",
   "steps was wrong. A liar was caught on X Layer testnet and lost its bond": "的步骤是错的。X Layer 测试网上有个说谎者被抓住，丢掉了保证金",
   "1 gate": "1 个逻辑门",

@@ -40,6 +40,12 @@ const census = existsSync('docs/census.json')
 const certBundle = (() => {
   if (!existsSync('docs/certificates')) return 'null';
   const meta = existsSync('docs/certificate-meta.json') ? JSON.parse(readFileSync('docs/certificate-meta.json', 'utf8')).circuits : {};
+  // owner wallets of every miner (docs/owners-196.json, read from the chain): the certificate-meta file names the first eight by hand
+  const ownerOf = new Map();
+  if (existsSync('docs/owners-196.json')) {
+    const doc = JSON.parse(readFileSync('docs/owners-196.json', 'utf8'));
+    for (const [proc, p] of Object.entries(doc.processors || {})) for (const [o, ids] of Object.entries(p.owners)) for (const id of ids) ownerOf.set(`${proc.toLowerCase()}:${id}`, o);
+  }
   const rows = readdirSync('docs/certificates').filter((f) => f.endsWith('.json')).sort().map((file) => {
     const c = JSON.parse(readFileSync(`docs/certificates/${file}`, 'utf8'));
     const d = c.design, ch = c.challenge, ov = c.officialVectors || {};
@@ -50,7 +56,7 @@ const certBundle = (() => {
     const div = (c.findings || []).find((x) => x.code === 'divergence');
     return {
       file, proc: d.processor, id: d.id, task: (ch.name.match(/^GC-\d+/) || [''])[0], title: m.title || '', zh: ch.name.replace(/^GC-\d+\s*/, ''),
-      owner: m.owner || '', verdict: c.verdict, fabx: d.status === 1, gates: d.gates, nIn: d.nIn, nOut: d.nOut, nState: d.nState, kind: ch.kind,
+      owner: m.owner || ownerOf.get(`${d.processor.toLowerCase()}:${d.id}`) || '', verdict: c.verdict, fabx: d.status === 1, gates: d.gates, nIn: d.nIn, nOut: d.nOut, nState: d.nState, kind: ch.kind,
       allInputs: all ? Number(all[1]) : 0, sweep: sweep ? Number(sweep[1]) : 0, mismatches: c.mismatches, first: c.firstFailingInput || '',
       official: { passed: ov.passed ?? 0, failed: ov.failed ?? 0, total: ov.total ?? 0, constant: !!ov.referenceConstant },
       fail: f && { index: f.index, cycle: f.cycle, input: f.input, expected: f.expected, got: f.got },
