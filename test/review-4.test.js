@@ -128,3 +128,13 @@ test('the runner waits for the confirmations it was given before it counts a tra
   await mk(undefined).send({ key: 'k' }, 'posts', 'postJob');
   assert.deepEqual(seen, [2, 1], 'two on a real chain, one by default (a local chain with automine would never see a second block)');
 });
+
+// P1-7. The deploy rehearsal talks to a local fork only: it refuses a real RPC before it does anything.
+test('npm run rehearse refuses an RPC that is not on this machine', async () => {
+  const { spawnSync } = await import('node:child_process');
+  for (const url of ['https://rpc.xlayer.tech', 'http://rpc.xlayer.tech:8545', 'http://127.0.0.1.evil.example/']) {
+    const r = spawnSync(process.execPath, ['scripts/rehearse-deploy.js', '--rpc', url], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8', timeout: 20000 });
+    assert.equal(r.status, 1, url);
+    assert.match(r.stderr, /not on this machine/);
+  }
+});
