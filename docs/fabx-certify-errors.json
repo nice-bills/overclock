@@ -8,60 +8,6 @@
    "gates": 3,
    "error": "Error: bench needs 1..24 design inputs |     at benchCircuit (file:///home/bills/.t3/worktrees/overclock/t3-079c1d56-d42bcf39a1d288d1/src/bench.js:70:35) |     at certifyMiner (file:///home/bills/.t3/worktrees/overclock/t3-079c1d56-d42bcf39a1d288d1/src/certify.js:808:14) |     at async process.<anonymous> (file:///home/bills/.t3/worktrees/overclock/t3-079c1d56-d42bcf39a1d288d1/scripts/certify-all.js:151:20)",
    "at": "2026-11-30T05:19:07.100Z"
-  },
-  "60:2/1/1:0xd59df697af8f2cccbc95e231a008ea837c8c91f25d7454d7a8d7d580a9ffac9e": {
-   "challenge": "GC-060",
-   "taskId": 60,
-   "rep": 517,
-   "miners": 3,
-   "gates": 7,
-   "error": "worker exited (null); likely out of memory",
-   "at": "2026-11-30T05:34:06.230Z"
-  },
-  "60:2/1/1:0x0c27e476e48bd5c37ba7d75b9069925e3b73decf8e0ba8ac69ead22a3979b26b": {
-   "challenge": "GC-060",
-   "taskId": 60,
-   "rep": 504,
-   "miners": 2,
-   "gates": 7,
-   "error": "worker exited (null); likely out of memory",
-   "at": "2026-11-30T05:35:36.635Z"
-  },
-  "60:2/1/1:0x3df7e6e2cbac733a47056783686ae2e785ea8377c80e108c5acc2502c23efccc": {
-   "challenge": "GC-060",
-   "taskId": 60,
-   "rep": 433,
-   "miners": 2,
-   "gates": 7,
-   "error": "worker exited (null); likely out of memory",
-   "at": "2026-11-30T05:35:37.641Z"
-  },
-  "60:2/1/1:0x4e604fe05bf6a0fb2fd2390cf4bdaf61bf22ab2384e269e4fe9aae25a8bade61": {
-   "challenge": "GC-060",
-   "taskId": 60,
-   "rep": 286,
-   "miners": 1,
-   "gates": 7,
-   "error": "worker exited (null); likely out of memory",
-   "at": "2026-11-30T05:35:58.427Z"
-  },
-  "60:2/1/1:0x1fc87c8f36d1da91e3517ac32aa2b678192dc38030e03fb8475ca04769f42195": {
-   "challenge": "GC-060",
-   "taskId": 60,
-   "rep": 448,
-   "miners": 1,
-   "gates": 7,
-   "error": "worker exited (null); likely out of memory",
-   "at": "2026-11-30T05:37:32.481Z"
-  },
-  "60:2/1/1:0xa7f2835040a15225455bde110c75149e874326cf7084cafda641482c4a87ab85": {
-   "challenge": "GC-060",
-   "taskId": 60,
-   "rep": 1946,
-   "miners": 1,
-   "gates": 7,
-   "error": "worker exited (null); likely out of memory",
-   "at": "2026-11-30T05:37:33.554Z"
   }
  }
 }

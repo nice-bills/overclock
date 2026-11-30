@@ -1,0 +1,198 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:3609",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 98,
+  "label": "GC-098 GC-098 四路4位数三段流水排序网络",
+  "name": "GC-098 四路4位数三段流水排序网络",
+  "kind": 1,
+  "cycles": 2,
+  "nIn": 18,
+  "nOut": 17,
+  "vectorCount": 256,
+  "vectorsRoot": "0xfe6fa91f4e58e09a4398ef7ca659be2b8e9aee98e73e1bace60c3300d7fb6d26",
+  "certificateSource": "degenerate"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 3609,
+  "status": 1,
+  "nIn": 18,
+  "nOut": 17,
+  "nState": 0,
+  "gates": 70,
+  "netlistBytes": 490,
+  "netlistHash": "0x67f975f6d9c738355b19b240d188df6057ae85348389d0974022db30bb0ce114",
+  "structHash": "0x67f975f6d9c738355b19b240d188df6057ae85348389d0974022db30bb0ce114",
+  "topoHash": "0x55a72ae2225aa3fe5a108fbc72395c2c396009c28dac5ee1f957730e171b2731",
+  "nand": 70,
+  "latch": 0,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 98,
+  "nIn": 18,
+  "nOut": 17,
+  "nState": 51,
+  "gates": 463,
+  "netlistBytes": 3088,
+  "netlistHash": "0xaea4d6ce2344c60af0dea9a27a0dcf25dd9f16a5c54505162307c6d61229e8c6",
+  "structHash": "0xaea4d6ce2344c60af0dea9a27a0dcf25dd9f16a5c54505162307c6d61229e8c6",
+  "topoHash": "0xd5b82f9f2fdc93089ebe85ab2b8f1b932cfc30ba716f9bc53d0c86756cef3ea7",
+  "nand": 412,
+  "latch": 51,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0xa62c3fbcba9c9efae735dfa87f146e70b8aa5b04",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "official-vectors",
+  "mode": "frames",
+  "beats": 512,
+  "nOut": 11,
+  "gatesPerBeat": 17081,
+  "stateBits": 582,
+  "netlistHash": "0x927a2cc9a9384096d6d967d3d5b9c20eca92625eecc1b0c75aab7ac5825c3172",
+  "vectors": 256,
+  "vectorBits": 8,
+  "cycleBits": 1
+ },
+ "inputs": 4608,
+ "inputsCovered": "256 official vectors (512 frames from reset) + 4096 LFSR inputs from reset (the first 4096 of 262143 non-zero 18-bit inputs; sweep capped)",
+ "coverage": "256 official vectors (512 frames from reset) + 4096 LFSR inputs from reset (the first 4096 of 262143 non-zero 18-bit inputs; sweep capped)",
+ "mismatches": 585,
+ "firstFailingInput": "0x100000",
+ "settled": {
+  "inputs": 512,
+  "mismatches": 0,
+  "kind": "official-vectors",
+  "vectors": 256
+ },
+ "sweeps": [
+  {
+   "kind": "official-vectors",
+   "mode": "frames",
+   "beats": 512,
+   "vectors": 256,
+   "mismatches": 0,
+   "outputs": "0x0004",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  },
+  {
+   "kind": "lfsr",
+   "mode": "lfsr",
+   "beats": 4096,
+   "mismatches": 585,
+   "firstInput": "0x100000",
+   "outputs": "0x210008",
+   "job": {
+    "runId": "31337:1",
+    "jobId": 1,
+    "benchId": 4
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 256,
+  "exhaustive": false,
+  "degenerate": true,
+  "constantOutput": "0x000000000000",
+  "referenceConstant": true,
+  "referenceOutput": "00000000000000000",
+  "firstFailure": null
+ },
+ "verdict": "unsound-reference",
+ "caveat": "The official reference or vectors are constant; equivalence to them is not evidence for the advertised function. Verdict withheld as unsound-reference.",
+ "findings": [
+  {
+   "code": "degenerate-reference",
+   "output": "00000000000000000",
+   "detail": "The official reference or its published vectors produce a constant output. Equivalence to that reference can never establish the advertised function, so the verdict is withheld."
+  },
+  {
+   "code": "divergence",
+   "bench": "lfsr",
+   "mode": "lfsr",
+   "mismatches": 585,
+   "firstInput": "0x100000",
+   "detail": "The design diverges from the official reference under the swept inputs. This is reported as a finding; it is not a passing certificate."
+  }
+ ],
+ "job": {
+  "chainId": 31337,
+  "processor": "0xa62c3fbcba9c9efae735dfa87f146e70b8aa5b04",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xa5881097e3fe3e897f47e13ea0ef0b4b94596141",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0xe2c2546d86c0968ea01e738f8e79687e2d9b4ca5d026d9b706098a890f77871f",
+    "gas": 5935962
+   },
+   {
+    "what": "claim",
+    "tx": "0x69a37b83f01e8eb1b6f67cc8a89f0b8391087dd28c9655fe873bf24032aa83d9",
+    "gas": 199468
+   },
+   {
+    "what": "finalize",
+    "tx": "0xc286003c989ad66b6298450c91a18471822ceb87cf18559c3f5cf45dd16edfe7",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 5935962,
+   "claim": 199468,
+   "finalize": 54313,
+   "honestPath": 6189743
+  },
+  "outputs": "0x0004",
+  "newState": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff0000000000000000",
+  "traceLeaves": 9044480,
+  "traceRoot": "0xb11103ae30958b2375910a4f531a55fcd963bea0aaaba282928fe3215f3b775b",
+  "beats": 512,
+  "postedAt": "2026-11-30T06:17:15.413Z",
+  "finalizedAt": "2026-11-30T06:17:15.654Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "Verdict withheld (unsound-reference): 256/256 official vectors pass over a constant reference; no sound certificate is possible from the published data."
+ },
+ "shape": {
+  "key": "98:18/17/0:0x67f975f6d9c738355b19b240d188df6057ae85348389d0974022db30bb0ce114",
+  "taskId": 98,
+  "structHash": "0x67f975f6d9c738355b19b240d188df6057ae85348389d0974022db30bb0ce114",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 3609
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T06:17:37.918Z"
+}

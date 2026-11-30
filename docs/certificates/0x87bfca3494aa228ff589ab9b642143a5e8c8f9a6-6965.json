@@ -3,7 +3,11 @@
  "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:6965",
  "chain": {
   "source": 196,
-  "settlement": 31337
+  "settlement": null
+ },
+ "settlement": {
+  "kind": "none",
+  "reason": "Replayed off-chain by the TAP-02 evaluator; no Overclock job was posted (the stateful official-vector bench is quadratic in frames)."
  },
  "challenge": {
   "taskId": 94,
@@ -48,67 +52,24 @@
   "latch": 24,
   "ref": 0
  },
- "mirror": {
-  "chainId": 31337,
-  "processor": "0x23dee95f0460c517af78fe44050c2338e0d26115",
-  "design": {
-   "id": 1
-  },
-  "reference": {
-   "id": 2
-  },
-  "bench": {
-   "id": 3
-  }
- },
- "bench": {
-  "kind": "official-vectors",
-  "mode": "frames",
-  "beats": 1280,
-  "nOut": 13,
-  "gatesPerBeat": 7423,
-  "stateBits": 1330,
-  "netlistHash": "0xca65996bae3abe535b12a270868d2640b4487036ad4f878776daaf308307717f",
-  "vectors": 256,
-  "vectorBits": 8,
-  "cycleBits": 3
- },
- "inputs": 1283,
- "inputsCovered": "256 official vectors (1280 frames from reset) + 3 LFSR inputs from reset (every non-zero 2-bit input once)",
- "coverage": "256 official vectors (1280 frames from reset) + 3 LFSR inputs from reset (every non-zero 2-bit input once)",
- "mismatches": 0,
- "firstFailingInput": null,
- "settled": {
-  "inputs": 1280,
-  "mismatches": 0,
-  "kind": "official-vectors",
-  "vectors": 256
- },
+ "mirror": null,
+ "bench": null,
+ "inputs": 1024,
+ "inputsCovered": "256 official vectors replayed off-chain + all 1024 input sequences of 5 cycles from reset",
+ "coverage": "256 official vectors replayed off-chain + all 1024 input sequences of 5 cycles from reset",
+ "mismatches": 16,
+ "firstFailingInput": "0x0002000200",
+ "settled": null,
  "sweeps": [
   {
-   "kind": "official-vectors",
-   "mode": "frames",
-   "beats": 1280,
-   "vectors": 256,
-   "mismatches": 0,
-   "outputs": "0x0010",
-   "job": {
-    "runId": "31337:0",
-    "jobId": 0,
-    "benchId": 3
-   }
-  },
-  {
-   "kind": "lfsr",
-   "mode": "lfsr",
-   "beats": 3,
-   "mismatches": 0,
-   "outputs": "0x08",
-   "job": {
-    "runId": "31337:1",
-    "jobId": 1,
-    "benchId": 4
-   }
+   "kind": "reset-sequences",
+   "mode": "sequences",
+   "cycles": 5,
+   "beats": 1024,
+   "exhaustive": true,
+   "mismatches": 16,
+   "firstInput": "0x0002000200",
+   "firstCycle": 4
   }
  ],
  "officialVectors": {
@@ -123,48 +84,9 @@
   "referenceOutput": null,
   "firstFailure": null
  },
- "verdict": "certified",
- "job": {
-  "chainId": 31337,
-  "processor": "0x23dee95f0460c517af78fe44050c2338e0d26115",
-  "benchId": 3,
-  "jobId": 0,
-  "runId": "31337:0",
-  "overclock": "0x8049cd70bbe406a1fbd79e815e02ebc12c9cd24f",
-  "txs": [
-   {
-    "what": "post job",
-    "tx": "0x4bac8f4a027717acfd5bc383e5ae1cb28e46ecff2ee0fdca1ecd1afc1e362831",
-    "gas": 2748084
-   },
-   {
-    "what": "claim",
-    "tx": "0xb1ede9ff88a4b305f1eded422505e0d6da3befcf782fdea682ba37404abc8f28",
-    "gas": 206713
-   },
-   {
-    "what": "finalize",
-    "tx": "0x30e303ac8f9df578891c97114f0eac8ab982ff0b0517363fab8888dcc8d3367b",
-    "gas": 54313
-   }
-  ],
-  "gas": {
-   "post": 2748084,
-   "claim": 206713,
-   "finalize": 54313,
-   "honestPath": 3009110
-  },
-  "outputs": "0x0010",
-  "newState": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff050000000000",
-  "traceLeaves": 11206400,
-  "traceRoot": "0x8df45e71c5a48de06455f3c8999a31be9593b6c7066a72996d303a6e265778d0",
-  "beats": 1280,
-  "postedAt": "2026-11-30T05:12:03.097Z",
-  "finalizedAt": "2026-11-30T05:12:03.250Z",
-  "fee": "0.0",
-  "bond": "1.0",
-  "outcome": "0 mismatches over 1283 settled inputs (256 official vectors (1280 frames from reset) + 3 LFSR inputs from reset (every non-zero 2-bit input once)); 256/256 official vectors pass."
- },
+ "verdict": "failed",
+ "job": null,
+ "outcome": "16 mismatches; first failing input 0x0002000200.",
  "shape": {
   "key": "94:2/11/3:0x1b784a25feb2bbe7885054a4e084c448e49f7af436df1eb0edb3fd5e4ede50d6",
   "taskId": 94,
@@ -177,5 +99,5 @@
    }
   ]
  },
- "issuedAt": "2026-11-30T05:12:05.173Z"
+ "issuedAt": "2026-11-30T06:18:14.694Z"
 }

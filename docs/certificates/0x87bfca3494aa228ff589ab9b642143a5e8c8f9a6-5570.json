@@ -54,18 +54,22 @@
  },
  "mirror": null,
  "bench": null,
- "inputs": 511,
- "inputsCovered": "256 official vectors replayed off-chain + 511 LFSR inputs from reset (every non-zero 9-bit input once)",
- "coverage": "256 official vectors replayed off-chain + 511 LFSR inputs from reset (every non-zero 9-bit input once)",
- "mismatches": 0,
- "firstFailingInput": null,
+ "inputs": 4096,
+ "inputsCovered": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 8 cycles from reset (of 4503599627370496 possible; sampled)",
+ "coverage": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 8 cycles from reset (of 4503599627370496 possible; sampled)",
+ "mismatches": 20,
+ "firstFailingInput": "0x98007500aa007800fa01a60112014a01",
  "settled": null,
  "sweeps": [
   {
-   "kind": "lfsr",
-   "mode": "lfsr",
-   "beats": 511,
-   "mismatches": 0
+   "kind": "reset-sequences",
+   "mode": "sequences",
+   "cycles": 8,
+   "beats": 4096,
+   "exhaustive": false,
+   "mismatches": 20,
+   "firstInput": "0x98007500aa007800fa01a60112014a01",
+   "firstCycle": 7
   }
  ],
  "officialVectors": {
@@ -80,9 +84,9 @@
   "referenceOutput": null,
   "firstFailure": null
  },
- "verdict": "certified",
+ "verdict": "failed",
  "job": null,
- "outcome": "0 mismatches over 256 official vectors replayed off-chain + 511 LFSR inputs from reset (every non-zero 9-bit input once); 256/256 official vectors pass.",
+ "outcome": "20 mismatches; first failing input 0x98007500aa007800fa01a60112014a01.",
  "shape": {
   "key": "96:9/4/4:0x8e44a76f542d49d37e77f3bfc02485ffe0892d8c7ec897b7377b0cabffb88058",
   "taskId": 96,
@@ -95,5 +99,5 @@
    }
   ]
  },
- "issuedAt": "2026-11-30T05:58:22.936Z"
+ "issuedAt": "2026-11-30T06:18:52.234Z"
 }

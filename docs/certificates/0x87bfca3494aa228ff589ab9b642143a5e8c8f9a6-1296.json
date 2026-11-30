@@ -54,17 +54,19 @@
  },
  "mirror": null,
  "bench": null,
- "inputs": 127,
- "inputsCovered": "256 official vectors replayed off-chain + 127 LFSR inputs from reset (every non-zero 7-bit input once)",
- "coverage": "256 official vectors replayed off-chain + 127 LFSR inputs from reset (every non-zero 7-bit input once)",
+ "inputs": 4096,
+ "inputsCovered": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 7 cycles from reset (of 562949953421312 possible; sampled)",
+ "coverage": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 7 cycles from reset (of 562949953421312 possible; sampled)",
  "mismatches": 0,
  "firstFailingInput": null,
  "settled": null,
  "sweeps": [
   {
-   "kind": "lfsr",
-   "mode": "lfsr",
-   "beats": 127,
+   "kind": "reset-sequences",
+   "mode": "sequences",
+   "cycles": 7,
+   "beats": 4096,
+   "exhaustive": false,
    "mismatches": 0
   }
  ],
@@ -82,7 +84,7 @@
  },
  "verdict": "certified",
  "job": null,
- "outcome": "0 mismatches over 256 official vectors replayed off-chain + 127 LFSR inputs from reset (every non-zero 7-bit input once); 256/256 official vectors pass.",
+ "outcome": "0 mismatches over 256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 7 cycles from reset (of 562949953421312 possible; sampled); 256/256 official vectors pass.",
  "shape": {
   "key": "95:7/10/13:0x81f97d87d1913a4cde794444960e42d26ab1cbfb1c754d57f14c849a4e936c35",
   "taskId": 95,
@@ -95,5 +97,5 @@
    }
   ]
  },
- "issuedAt": "2026-11-30T06:02:49.999Z"
+ "issuedAt": "2026-11-30T06:21:10.057Z"
 }

@@ -3,7 +3,11 @@
  "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:1866",
  "chain": {
   "source": 196,
-  "settlement": 31337
+  "settlement": null
+ },
+ "settlement": {
+  "kind": "none",
+  "reason": "Replayed off-chain by the TAP-02 evaluator; no Overclock job was posted (the stateful official-vector bench is quadratic in frames)."
  },
  "challenge": {
   "taskId": 82,
@@ -48,68 +52,22 @@
   "latch": 24,
   "ref": 0
  },
- "mirror": {
-  "chainId": 31337,
-  "processor": "0x92a60fbb87afd93229cfbb37b2213cfa9f5d1310",
-  "design": {
-   "id": 1
-  },
-  "reference": {
-   "id": 2
-  },
-  "bench": {
-   "id": 3
-  }
- },
- "bench": {
-  "kind": "official-vectors",
-  "mode": "frames",
-  "beats": 768,
-  "nOut": 12,
-  "gatesPerBeat": 14412,
-  "stateBits": 814,
-  "netlistHash": "0x3613d13b53b216ffc9d4ea80c3de220106d5190c2215bae429054a447ed9250b",
-  "vectors": 256,
-  "vectorBits": 8,
-  "cycleBits": 2
- },
- "inputs": 1791,
- "inputsCovered": "256 official vectors (768 frames from reset) + 1023 LFSR inputs from reset (every non-zero 10-bit input once)",
- "coverage": "256 official vectors (768 frames from reset) + 1023 LFSR inputs from reset (every non-zero 10-bit input once)",
- "mismatches": 30,
- "firstFailingInput": "0x4000",
- "settled": {
-  "inputs": 768,
-  "mismatches": 0,
-  "kind": "official-vectors",
-  "vectors": 256
- },
+ "mirror": null,
+ "bench": null,
+ "inputs": 4096,
+ "inputsCovered": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 3 cycles from reset (of 1073741824 possible; sampled)",
+ "coverage": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 3 cycles from reset (of 1073741824 possible; sampled)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": null,
  "sweeps": [
   {
-   "kind": "official-vectors",
-   "mode": "frames",
-   "beats": 768,
-   "vectors": 256,
-   "mismatches": 0,
-   "outputs": "0x0008",
-   "job": {
-    "runId": "31337:0",
-    "jobId": 0,
-    "benchId": 3
-   }
-  },
-  {
-   "kind": "lfsr",
-   "mode": "lfsr",
-   "beats": 1023,
-   "mismatches": 30,
-   "firstInput": "0x4000",
-   "outputs": "0x8108",
-   "job": {
-    "runId": "31337:1",
-    "jobId": 1,
-    "benchId": 4
-   }
+   "kind": "reset-sequences",
+   "mode": "sequences",
+   "cycles": 3,
+   "beats": 4096,
+   "exhaustive": false,
+   "mismatches": 0
   }
  ],
  "officialVectors": {
@@ -124,48 +82,9 @@
   "referenceOutput": null,
   "firstFailure": null
  },
- "verdict": "failed",
- "job": {
-  "chainId": 31337,
-  "processor": "0x92a60fbb87afd93229cfbb37b2213cfa9f5d1310",
-  "benchId": 3,
-  "jobId": 0,
-  "runId": "31337:0",
-  "overclock": "0xa5e9cbfe355f7c49268774f5deeda6aea832faf5",
-  "txs": [
-   {
-    "what": "post job",
-    "tx": "0x2c6d657f4abcc48187bd125e57ccc5894b6b7eb26f95dd8de67cec6a2ca49ebd",
-    "gas": 5045153
-   },
-   {
-    "what": "claim",
-    "tx": "0x6de6b6e24a68c6ddeadc1aaeee2b2e227a0af408872bd207767aa1d4e9a67582",
-    "gas": 201915
-   },
-   {
-    "what": "finalize",
-    "tx": "0xcadca8653f802a7ec3ea9304195575fa9045f822072aa51b5bb477be5691bcef",
-    "gas": 54313
-   }
-  ],
-  "gas": {
-   "post": 5045153,
-   "claim": 201915,
-   "finalize": 54313,
-   "honestPath": 5301381
-  },
-  "outputs": "0x0008",
-  "newState": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff0360000e0c",
-  "traceLeaves": 11695104,
-  "traceRoot": "0xcc7131847bd6cb69eb006f2dca6b60bc2a557eef0442201e27886bf24db5d9d8",
-  "beats": 768,
-  "postedAt": "2026-11-30T05:23:36.337Z",
-  "finalizedAt": "2026-11-30T05:23:36.586Z",
-  "fee": "0.0",
-  "bond": "1.0",
-  "outcome": "30 mismatches; first failing input 0x4000."
- },
+ "verdict": "certified",
+ "job": null,
+ "outcome": "0 mismatches over 256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 3 cycles from reset (of 1073741824 possible; sampled); 256/256 official vectors pass.",
  "shape": {
   "key": "82:10/11/1:0x0be2941b22ca99632a9b66a3bbf755a0d7ca56e70b54ee3654e426eedcf4150d",
   "taskId": 82,
@@ -178,5 +97,5 @@
    }
   ]
  },
- "issuedAt": "2026-11-30T05:23:46.605Z"
+ "issuedAt": "2026-11-30T06:18:16.007Z"
 }

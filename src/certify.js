@@ -1067,37 +1067,61 @@ export async function certifyOffchain({
   const constant = constantReference(reference, task, vectors);
   const degenerate = official.degenerate || constant.constant;
 
-  // the sweep: both machines from reset, every input of the schedule, outputs compared each beat
-  const n = design.nIn;
+  // the sweep against the reference.
+  //  - a stateless design: every input (or the first `maxSweepBeats` of an LFSR order), outputs compared each beat;
+  //  - a stateful design: input SEQUENCES of the challenge's own length (`cycles` frames) from reset, both machines reset for
+  //    each sequence and compared every cycle, exactly the form the official vectors take. Exhaustive when the space is small,
+  //    otherwise `maxSweepBeats` pseudo-random sequences (mulberry32, seed 1). Behaviour past `cycles` frames is not part of the
+  //    challenge, so a free-running comparison is deliberately not used here.
+  const n = design.nIn, cycles = Math.max(1, Number(task.cycles ?? 1));
   const stateful = (design.nState ?? 0) > 0 || (reference.nState ?? 0) > 0;
-  const mode = stateful || 2 ** n > maxSweepBeats ? 'lfsr' : 'count';
-  const beats = n === 0 ? 0 : Math.min(maxSweepBeats, mode === 'count' ? 2 ** n : 2 ** n - 1);
   const d = load(asBytes(design.netlist), design.nIn, design.nOut), r = load(asBytes(reference.netlist), reference.nIn, reference.nOut);
-  let ds = new Array(d.nState).fill(0), rs = new Array(r.nState).fill(0);
-  let mismatches = 0, firstInput = null, x = mode === 'count' ? 0 : 1;
-  for (let k = 0; k < beats; k++) {
-    const ins = inputBits(x, n);
-    const [dn, dOut] = beat(d, ds, ins), [rn, rOut] = beat(r, rs, ins);
-    ds = dn; rs = rn;
-    if (dOut.some((v, i) => v !== rOut[i])) { if (!mismatches) firstInput = x; mismatches++; }
-    x = mode === 'count' ? x + 1 : lfsrNext(x, n);
+  let swept = null, mismatches = 0, firstFailing = null, sweepText = 'no sweep (the design has no inputs)';
+  if (n > 0 && !stateful) {
+    const mode = 2 ** n > maxSweepBeats ? 'lfsr' : 'count';
+    const beats = Math.min(maxSweepBeats, mode === 'count' ? 2 ** n : 2 ** n - 1);
+    let x = mode === 'count' ? 0 : 1, firstInput = null;
+    for (let k = 0; k < beats; k++) {
+      const ins = inputBits(x, n);
+      const [, dOut] = beat(d, [], ins), [, rOut] = beat(r, [], ins);
+      if (dOut.some((v, i) => v !== rOut[i])) { if (!mismatches) firstInput = x; mismatches++; }
+      x = mode === 'count' ? x + 1 : lfsrNext(x, n);
+    }
+    if (mismatches) firstFailing = { input: inputHex(firstInput, n), cycle: 0 };
+    swept = { kind: mode === 'count' ? 'truth-table' : 'lfsr', mode, beats, mismatches, ...(mismatches ? { firstInput: firstFailing.input } : {}) };
+    sweepText = mode === 'count' ? `all ${beats} inputs (0..${beats - 1})`
+      : `${beats} LFSR inputs from reset (the first ${beats} of ${2 ** n - 1} non-zero ${n}-bit inputs; sweep capped)`;
+  } else if (n > 0) {
+    const space = n * cycles, exhaustive = space <= 14;
+    const count = exhaustive ? 2 ** space : maxSweepBeats;
+    let seed = 1;
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let q = 0; q < count; q++) {
+      const frames = Array.from({ length: cycles }, (_, k) => Array.from({ length: n }, (_, i) => (exhaustive ? (q >> (k * n + i)) & 1 : rnd() < 0.5 ? 0 : 1)));
+      let ds = new Array(d.nState).fill(0), rs = new Array(r.nState).fill(0), bad = -1;
+      for (let k = 0; k < cycles; k++) {
+        const [dn, dOut] = beat(d, ds, frames[k]), [rn, rOut] = beat(r, rs, frames[k]);
+        ds = dn; rs = rn;
+        if (bad < 0 && dOut.some((v, i) => v !== rOut[i])) { bad = k; break; }
+      }
+      if (bad >= 0) { if (!mismatches) firstFailing = { input: bytesToHex(Uint8Array.from(frames.flatMap((f) => [...pack(f)]))), cycle: bad }; mismatches++; }
+    }
+    swept = { kind: 'reset-sequences', mode: 'sequences', cycles, beats: count, exhaustive, mismatches, ...(mismatches ? { firstInput: firstFailing.input, firstCycle: firstFailing.cycle } : {}) };
+    sweepText = exhaustive ? `all ${count} input sequences of ${cycles} cycle${cycles === 1 ? '' : 's'} from reset`
+      : `${count} pseudo-random input sequences of ${cycles} cycles from reset (of ${2 ** Math.min(space, 52)} possible; sampled)`;
   }
-  const swept = beats > 0 ? { kind: mode === 'count' ? 'truth-table' : 'lfsr', mode, beats, mismatches, ...(mismatches ? { firstInput: inputHex(firstInput, n) } : {}) } : null;
+  const beats = swept ? swept.beats : 0;
 
   const failed = official.failed > 0 || mismatches > 0;
   const verdictName = degenerate ? 'unsound-reference' : failed ? 'failed' : 'certified';
   const totalMismatches = official.failed > 0 ? official.failed : mismatches;
   const inputs = official.failed > 0 ? official.total : beats;
-  const firstFailingInput = official.failed > 0 ? String(official.firstFailure.input).toLowerCase() : mismatches ? inputHex(firstInput, n) : null;
-  const sweepText = !swept ? 'no sweep (the design has no inputs)'
-    : mode === 'count' ? `all ${beats} inputs (0..${beats - 1})`
-      : beats < 2 ** n - 1 ? `${beats} LFSR inputs from reset (the first ${beats} of ${2 ** n - 1} non-zero ${n}-bit inputs; sweep capped)`
-        : `${beats} LFSR inputs from reset (every non-zero ${n}-bit input once)`;
+  const firstFailingInput = official.failed > 0 ? String(official.firstFailure.input).toLowerCase() : firstFailing ? firstFailing.input : null;
   const coverage = `${official.total} official vectors replayed off-chain${swept ? ` + ${sweepText}` : ''}`;
   const findings = [];
   if (degenerate) {
     findings.push({ code: 'degenerate-reference', output: constant.constant ? constant.output : official.constantOutput, detail: 'The official reference or its published vectors produce a constant output. Equivalence to that reference can never establish the advertised function, so the verdict is withheld.' });
-    if (mismatches) findings.push({ code: 'divergence', bench: swept.kind, mode, mismatches, firstInput: inputHex(firstInput, n), detail: 'The design diverges from the official reference under the swept inputs. This is reported as a finding; it is not a passing certificate.' });
+    if (mismatches) findings.push({ code: 'divergence', bench: swept.kind, mode: swept.mode, mismatches, firstInput: firstFailing.input, detail: 'The design diverges from the official reference under the swept inputs. This is reported as a finding; it is not a passing certificate.' });
   }
   const failureAt = official.firstFailure ? ` at vector ${official.firstFailure.index} cycle ${official.firstFailure.cycle}` : '';
   const outcome = verdictName === 'certified' ? `0 mismatches over ${coverage}; ${official.passed}/${official.total} official vectors pass.`

@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:6955",
+ "chain": {
+  "source": 196,
+  "settlement": null
+ },
+ "settlement": {
+  "kind": "none",
+  "reason": "Replayed off-chain by the TAP-02 evaluator; no Overclock job was posted (the stateful official-vector bench is quadratic in frames)."
+ },
+ "challenge": {
+  "taskId": 86,
+  "label": "GC-086 GC-086 字节并行CRC-8校验累加器",
+  "name": "GC-086 字节并行CRC-8校验累加器",
+  "kind": 1,
+  "cycles": 7,
+  "nIn": 10,
+  "nOut": 8,
+  "vectorCount": 256,
+  "vectorsRoot": "0xab0b70cc8f9a223dc29ee4082f67ce1c31422250c43027e0cf69349c1d91d4b7",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 6955,
+  "status": 1,
+  "nIn": 10,
+  "nOut": 8,
+  "nState": 9,
+  "gates": 162,
+  "netlistBytes": 1107,
+  "netlistHash": "0x308ad0949fea6360eff831507533b851c8edd04a8db83340294185a0910b3d81",
+  "structHash": "0x308ad0949fea6360eff831507533b851c8edd04a8db83340294185a0910b3d81",
+  "topoHash": "0x39599ccd5768fd3f16305ef267e299479052c05384bceeb014de7caf4f54bb49",
+  "nand": 153,
+  "latch": 9,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 86,
+  "nIn": 10,
+  "nOut": 8,
+  "nState": 8,
+  "gates": 162,
+  "netlistBytes": 1110,
+  "netlistHash": "0x0c9ac1aa277f612c3cb8a86305516eb001bc7871152c21e07c370e39e4a2cdfa",
+  "structHash": "0x0c9ac1aa277f612c3cb8a86305516eb001bc7871152c21e07c370e39e4a2cdfa",
+  "topoHash": "0x699bcebcacf77d77d83baf57008fd474953532d1e800c430eb8804aa8fc4aee6",
+  "nand": 154,
+  "latch": 8,
+  "ref": 0
+ },
+ "mirror": null,
+ "bench": null,
+ "inputs": 4096,
+ "inputsCovered": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 7 cycles from reset (of 4503599627370496 possible; sampled)",
+ "coverage": "256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 7 cycles from reset (of 4503599627370496 possible; sampled)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": null,
+ "sweeps": [
+  {
+   "kind": "reset-sequences",
+   "mode": "sequences",
+   "cycles": 7,
+   "beats": 4096,
+   "exhaustive": false,
+   "mismatches": 0
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 256,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "certified",
+ "job": null,
+ "outcome": "0 mismatches over 256 official vectors replayed off-chain + 4096 pseudo-random input sequences of 7 cycles from reset (of 4503599627370496 possible; sampled); 256/256 official vectors pass.",
+ "shape": {
+  "key": "86:10/8/9:0x308ad0949fea6360eff831507533b851c8edd04a8db83340294185a0910b3d81",
+  "taskId": 86,
+  "structHash": "0x308ad0949fea6360eff831507533b851c8edd04a8db83340294185a0910b3d81",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6955
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T06:23:21.383Z"
+}

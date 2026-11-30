@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:6266",
+ "chain": {
+  "source": 196,
+  "settlement": null
+ },
+ "settlement": {
+  "kind": "none",
+  "reason": "Replayed off-chain by the TAP-02 evaluator; no Overclock job was posted (the stateful official-vector bench is quadratic in frames)."
+ },
+ "challenge": {
+  "taskId": 30,
+  "label": "GC-030 GC-030 自主翻转二分频状态位",
+  "name": "GC-030 自主翻转二分频状态位",
+  "kind": 1,
+  "cycles": 32,
+  "nIn": 0,
+  "nOut": 1,
+  "vectorCount": 256,
+  "vectorsRoot": "0x5a12c08c136592618062c6005241151749da834ca1417eda6563f4ae4aa6dcd1",
+  "certificateSource": "degenerate"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 6266,
+  "status": 1,
+  "nIn": 0,
+  "nOut": 1,
+  "nState": 100,
+  "gates": 104,
+  "netlistBytes": 428,
+  "netlistHash": "0xd8203186f298aff66b510ba829a4d6fdeff97a51901747c253e4ce25260e65f6",
+  "structHash": "0xd8203186f298aff66b510ba829a4d6fdeff97a51901747c253e4ce25260e65f6",
+  "topoHash": "0x0d3f2262037ea88c7affd25d077767fdbd677fe7e71b724c2acec9fc1e978356",
+  "nand": 4,
+  "latch": 100,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 30,
+  "nIn": 0,
+  "nOut": 1,
+  "nState": 1,
+  "gates": 4,
+  "netlistBytes": 25,
+  "netlistHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "structHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "topoHash": "0x08ce09ff8ff9808a5abc96921d3f18015032f824c5e6e7607c9cafdabeeeae0b",
+  "nand": 3,
+  "latch": 1,
+  "ref": 0
+ },
+ "mirror": null,
+ "bench": null,
+ "inputs": 0,
+ "inputsCovered": "256 official vectors replayed off-chain",
+ "coverage": "256 official vectors replayed off-chain",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": null,
+ "sweeps": [],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 1,
+  "exhaustive": false,
+  "degenerate": true,
+  "constantOutput": "0x0001000100010001000100010001000100010001000100010001000100010001",
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "unsound-reference",
+ "caveat": "The official reference or vectors are constant; equivalence to them is not evidence for the advertised function. Verdict withheld as unsound-reference.",
+ "findings": [
+  {
+   "code": "degenerate-reference",
+   "output": "0x0001000100010001000100010001000100010001000100010001000100010001",
+   "detail": "The official reference or its published vectors produce a constant output. Equivalence to that reference can never establish the advertised function, so the verdict is withheld."
+  }
+ ],
+ "job": null,
+ "outcome": "Verdict withheld (unsound-reference): 256/256 official vectors pass over a constant reference; no sound certificate is possible from the published data.",
+ "shape": {
+  "key": "30:0/1/100:0xd8203186f298aff66b510ba829a4d6fdeff97a51901747c253e4ce25260e65f6",
+  "taskId": 30,
+  "structHash": "0xd8203186f298aff66b510ba829a4d6fdeff97a51901747c253e4ce25260e65f6",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6266
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T06:23:56.572Z"
+}

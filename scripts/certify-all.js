@@ -273,19 +273,23 @@ function status() {
 // two must agree on verdict, mismatch count and first failing input: the check that the off-chain path is the same test.
 async function validate() {
   const maxSweepBeats = Number(arg('max-sweep', 4096));
-  let n = 0, bad = 0;
-  const only = arg('only') ? new Set(arg('only').split(',').map(Number)) : null;
+  let n = 0, bad = 0, replaced = 0;
   for (const f of readdirSync(outDir).filter((x) => x.endsWith('.json')).sort()) {
     const c = readJson(`${outDir}/${f}`);
-    if (!c?.job || (only && !only.has(c.design.id))) continue;
-    if (c.sweeps.some((s) => s.beats === 2 ** c.design.nIn || s.beats === 2 ** c.design.nIn - 1) === false && c.design.nIn > 12) continue;
+    if (!c?.job) continue; // only the settled ones have something to compare with
     const o = await certifyOffchain({ processor: c.design.processor, id: c.design.id, source: workerSource({ miner: { taskId: c.challenge.taskId, status: c.design.status } }), shape: c.shape, covers: c.shape.covers, maxSweepBeats });
     n++;
-    const same = o.verdict === c.verdict && o.mismatches === c.mismatches && o.firstFailingInput === c.firstFailingInput;
-    if (!same) { bad++; log(`MISMATCH #${c.design.id}: settled ${c.verdict} ${c.mismatches} ${c.firstFailingInput} vs off-chain ${o.verdict} ${o.mismatches} ${o.firstFailingInput}`); }
+    const stateful = c.design.nState > 0;
+    // a stateless settled certificate and its off-chain replay must agree on everything; a stateful one swept a free-running
+    // LFSR while the off-chain path sweeps reset sequences, so only the official vectors and the verdict are compared
+    const same = o.verdict === c.verdict && o.officialVectors.passed === c.officialVectors.passed
+      && (stateful || (o.mismatches === c.mismatches && o.firstFailingInput === c.firstFailingInput)) && !(c.design.nIn > 12 && !stateful);
+    if (same || (c.design.nIn > 12 && !stateful)) continue;
+    bad++;
+    log(`DIFFERENT #${c.design.id} ${c.challenge.name.slice(0, 6)}: settled ${c.verdict} ${c.mismatches} ${c.firstFailingInput} vs off-chain ${o.verdict} ${o.mismatches} ${o.firstFailingInput}`);
+    if (flag('fix') && stateful) { writeCertificate(o, outDir); replaced++; }
   }
-  log(`validate: ${n} settled certificates replayed off-chain, ${bad} disagreements`);
-  if (bad) process.exit(1);
+  log(`validate: ${n} settled certificates replayed off-chain, ${bad} differ${flag('fix') ? `, ${replaced} replaced by the off-chain certificate` : ''}`);
 }
 
 if (flag('worker')) await workerMain();

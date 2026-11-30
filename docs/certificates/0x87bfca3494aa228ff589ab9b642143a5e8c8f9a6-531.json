@@ -1,0 +1,164 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:531",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 52,
+  "label": "GC-052 GC-052 四路四位多路选择器",
+  "name": "GC-052 四路四位多路选择器",
+  "kind": 0,
+  "cycles": 1,
+  "nIn": 18,
+  "nOut": 4,
+  "vectorCount": 256,
+  "vectorsRoot": "0x1b59535577ebe261e5fdbe2bb7f10233df98b6be3a42aa5e04f126bfc6be80b5",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 531,
+  "status": 1,
+  "nIn": 18,
+  "nOut": 4,
+  "nState": 0,
+  "gates": 46,
+  "netlistBytes": 322,
+  "netlistHash": "0x61173ee881692855f7b5dab7a8e282f280dbe767c1d22cbc4fea66e086c2ee7e",
+  "structHash": "0x61173ee881692855f7b5dab7a8e282f280dbe767c1d22cbc4fea66e086c2ee7e",
+  "topoHash": "0xd47f514a91adfe21d16f0cbeb275835d2a49b6ff0a1b5ecce249c979560a0153",
+  "nand": 46,
+  "latch": 0,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 52,
+  "nIn": 18,
+  "nOut": 4,
+  "nState": 0,
+  "gates": 52,
+  "netlistBytes": 364,
+  "netlistHash": "0xd72a17400c4d1141d157675f10fb228608160fc37e53b38f214ce122b7b63f2f",
+  "structHash": "0xd72a17400c4d1141d157675f10fb228608160fc37e53b38f214ce122b7b63f2f",
+  "topoHash": "0x580e8a2b811ef1571f246755521be755a2067d9bbab41aa09e3b4f2d31e8d3ac",
+  "nand": 52,
+  "latch": 0,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0x5f48464b1c6afc335c1e0dd3e534c0b94754e1f0",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "lfsr",
+  "mode": "lfsr",
+  "beats": 4096,
+  "nOut": 20,
+  "gatesPerBeat": 322,
+  "stateBits": 37,
+  "netlistHash": "0xfd88f426dda4f7f237136b79f3b84d308c9e0cf70c73b286cb1dd039afc60b99"
+ },
+ "inputs": 4096,
+ "inputsCovered": "4096 LFSR inputs from reset (the first 4096 of 262143 non-zero 18-bit inputs; sweep capped)",
+ "coverage": "4096 LFSR inputs from reset (the first 4096 of 262143 non-zero 18-bit inputs; sweep capped)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": {
+  "inputs": 4096,
+  "mismatches": 0,
+  "kind": "lfsr"
+ },
+ "sweeps": [
+  {
+   "kind": "lfsr",
+   "mode": "lfsr",
+   "beats": 4096,
+   "mismatches": 0,
+   "outputs": "0x000008",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 256,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "certified",
+ "job": {
+  "chainId": 31337,
+  "processor": "0x5f48464b1c6afc335c1e0dd3e534c0b94754e1f0",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xcbf2ad4ea08c9616da3bf8128ed83fa7f70b038e",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0xaafe98894fb31e5afef5109a648bbea9ce2bcffde3ee977270321cc5f5b75d13",
+    "gas": 652713
+   },
+   {
+    "what": "claim",
+    "tx": "0xb6e753ac2498b2af9426516092ab295b5749f8804df5f57179a19c36198529fc",
+    "gas": 172463
+   },
+   {
+    "what": "finalize",
+    "tx": "0x918bcd5c471b00e54c77b286ed925edd3df802fde1b73bbb169fcee73b33be6f",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 652713,
+   "claim": 172463,
+   "finalize": 54313,
+   "honestPath": 879489
+  },
+  "outputs": "0x000008",
+  "newState": "0x56f5030000",
+  "traceLeaves": 1675264,
+  "traceRoot": "0xc63f9341033b63cf9f9ba82af6b51745c1a11676c4647f254c8bff4440d53571",
+  "beats": 4096,
+  "postedAt": "2026-11-30T06:12:54.793Z",
+  "finalizedAt": "2026-11-30T06:12:55.292Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "0 mismatches over 4096 settled inputs (4096 LFSR inputs from reset (the first 4096 of 262143 non-zero 18-bit inputs; sweep capped)); 256/256 official vectors pass."
+ },
+ "shape": {
+  "key": "52:18/4/0:0x61173ee881692855f7b5dab7a8e282f280dbe767c1d22cbc4fea66e086c2ee7e",
+  "taskId": 52,
+  "structHash": "0x61173ee881692855f7b5dab7a8e282f280dbe767c1d22cbc4fea66e086c2ee7e",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 531
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T06:12:55.321Z"
+}
