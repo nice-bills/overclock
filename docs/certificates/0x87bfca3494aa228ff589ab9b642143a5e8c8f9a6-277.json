@@ -1,0 +1,261 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:277",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 30,
+  "label": "GC-030 GC-030 自主翻转二分频状态位",
+  "name": "GC-030 自主翻转二分频状态位",
+  "kind": 1,
+  "cycles": 32,
+  "nIn": 0,
+  "nOut": 1,
+  "vectorCount": 256,
+  "vectorsRoot": "0x5a12c08c136592618062c6005241151749da834ca1417eda6563f4ae4aa6dcd1",
+  "certificateSource": "degenerate"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 277,
+  "status": 1,
+  "nIn": 0,
+  "nOut": 1,
+  "nState": 1,
+  "gates": 4,
+  "netlistBytes": 25,
+  "netlistHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "structHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "topoHash": "0x08ce09ff8ff9808a5abc96921d3f18015032f824c5e6e7607c9cafdabeeeae0b",
+  "nand": 3,
+  "latch": 1,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 30,
+  "nIn": 0,
+  "nOut": 1,
+  "nState": 1,
+  "gates": 4,
+  "netlistBytes": 25,
+  "netlistHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "structHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "topoHash": "0x08ce09ff8ff9808a5abc96921d3f18015032f824c5e6e7607c9cafdabeeeae0b",
+  "nand": 3,
+  "latch": 1,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0x0e8f2721fe3da6619917c9dbefabf187b073703a",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "official-vectors",
+  "mode": "frames",
+  "beats": 8192,
+  "nOut": 15,
+  "gatesPerBeat": 10006,
+  "stateBits": 8221,
+  "netlistHash": "0x6c3f077320d5040299158a88fc31d8362296cf95e8624840a48a143cbb54696a",
+  "vectors": 256,
+  "vectorBits": 8,
+  "cycleBits": 5
+ },
+ "inputs": 8192,
+ "inputsCovered": "256 official vectors (8192 frames from reset)",
+ "coverage": "256 official vectors (8192 frames from reset)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": {
+  "inputs": 8192,
+  "mismatches": 0,
+  "kind": "official-vectors",
+  "vectors": 256
+ },
+ "sweeps": [
+  {
+   "kind": "official-vectors",
+   "mode": "frames",
+   "beats": 8192,
+   "vectors": 256,
+   "mismatches": 0,
+   "outputs": "0x0040",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 1,
+  "exhaustive": false,
+  "degenerate": true,
+  "constantOutput": "0x0001000100010001000100010001000100010001000100010001000100010001",
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "unsound-reference",
+ "caveat": "The official reference or vectors are constant; equivalence to them is not evidence for the advertised function. Verdict withheld as unsound-reference.",
+ "findings": [
+  {
+   "code": "degenerate-reference",
+   "output": "0x0001000100010001000100010001000100010001000100010001000100010001",
+   "detail": "The official reference or its published vectors produce a constant output. Equivalence to that reference can never establish the advertised function, so the verdict is withheld."
+  }
+ ],
+ "job": {
+  "chainId": 31337,
+  "processor": "0x0e8f2721fe3da6619917c9dbefabf187b073703a",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xe5d51fb15445be9fbaf8d1e31ee494785b18b82b",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0xa9b0a9f8bf2effae87e0878d0c68a32bb33e263cf15c62f56bea654e67e7e9da",
+    "gas": 3743696
+   },
+   {
+    "what": "claim",
+    "tx": "0x65ac2b6fa5e3709037251dbec6cc66c006c7d3e0a76cf2896772bd27296db3d8",
+    "gas": 271810
+   },
+   {
+    "what": "finalize",
+    "tx": "0x5c7d8421d18a3779ffa25de1e82cf172d98386888a91c90769157f4901ab29a3",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 3743696,
+   "claim": 271810,
+   "finalize": 54313,
+   "honestPath": 4069819
+  },
+  "outputs": "0x0040",
+  "newState": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000",
+  "traceLeaves": 149331968,
+  "traceRoot": "0xbdf73c601fa175a74dd56f53b718a08e8c3a550cdef160521a4cc7a263c4a068",
+  "beats": 8192,
+  "postedAt": "2026-11-30T05:30:37.989Z",
+  "finalizedAt": "2026-11-30T05:30:38.166Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "Verdict withheld (unsound-reference): 256/256 official vectors pass over a constant reference; no sound certificate is possible from the published data."
+ },
+ "shape": {
+  "key": "30:0/1/1:0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "taskId": 30,
+  "structHash": "0xaf4c8781ed26c8078b1b5de62b6a9beecc3e476c25a25ef0ce7c3d700b56b40a",
+  "count": 22,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 277
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 321
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 366
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 524
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 1522
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 4849
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 5423
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 5429
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 5490
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 5930
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6252
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6538
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6539
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6549
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6551
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6552
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6553
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6555
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6702
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6703
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6704
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6825
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T05:30:38.198Z"
+}

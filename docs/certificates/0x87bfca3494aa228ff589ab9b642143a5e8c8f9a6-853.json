@@ -1,0 +1,165 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:853",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 42,
+  "label": "GC-042 GC-042 三个三位数的升序排序器",
+  "name": "GC-042 三个三位数的升序排序器",
+  "kind": 0,
+  "cycles": 1,
+  "nIn": 9,
+  "nOut": 9,
+  "vectorCount": 256,
+  "vectorsRoot": "0x58551ca88a0827e666d95b06f164d4ba1bea9730db5345485a9698b9a5efd147",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 853,
+  "status": 1,
+  "nIn": 9,
+  "nOut": 9,
+  "nState": 0,
+  "gates": 68,
+  "netlistBytes": 476,
+  "netlistHash": "0xf621d5faea50726e3abe0314eae5e71ec81066a76a9d55a4b3f7916bff76d3f0",
+  "structHash": "0xf621d5faea50726e3abe0314eae5e71ec81066a76a9d55a4b3f7916bff76d3f0",
+  "topoHash": "0x58164e18fd6375ea6b1e916efdbae6de68ad98045154ed2f4a3ab0654797be28",
+  "nand": 68,
+  "latch": 0,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 42,
+  "nIn": 9,
+  "nOut": 9,
+  "nState": 0,
+  "gates": 157,
+  "netlistBytes": 1099,
+  "netlistHash": "0x131acb4b268873920ac967da938ca025f0c8cdfda26590c32cbe41884ab2ef88",
+  "structHash": "0x131acb4b268873920ac967da938ca025f0c8cdfda26590c32cbe41884ab2ef88",
+  "topoHash": "0x85ea7e356454483fbfbb2c412d7a8cc0c321dc7e942598405f6b4d0ba8adbe56",
+  "nand": 157,
+  "latch": 0,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0xd2194349a317b147b6f7bf433485378449d75c0a",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "truth-table",
+  "mode": "count",
+  "beats": 512,
+  "nOut": 11,
+  "gatesPerBeat": 429,
+  "stateBits": 19,
+  "netlistHash": "0xd77ebd75279f046b410459aef95d6597a86ddb336ee671370f1418bfb25cd837"
+ },
+ "inputs": 512,
+ "inputsCovered": "all 512 inputs (0..511)",
+ "coverage": "all 512 inputs (0..511)",
+ "mismatches": 10,
+ "firstFailingInput": "0x9b00",
+ "settled": {
+  "inputs": 512,
+  "mismatches": 10,
+  "kind": "truth-table"
+ },
+ "sweeps": [
+  {
+   "kind": "truth-table",
+   "mode": "count",
+   "beats": 512,
+   "mismatches": 10,
+   "firstInput": "0x9b00",
+   "outputs": "0x3705",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 202,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "failed",
+ "job": {
+  "chainId": 31337,
+  "processor": "0xd2194349a317b147b6f7bf433485378449d75c0a",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xde44b030c04ae34963ff884a7faccab2d5ebb1c1",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0x4eb46c258c782a02c7384061ef6f0d6bab6b372dbbaa762a5f2bece6ab345391",
+    "gas": 685484
+   },
+   {
+    "what": "claim",
+    "tx": "0xdd7f54411f08e63b6f418c969d774835aa0c721419799620d3a33e781045d9f6",
+    "gas": 172463
+   },
+   {
+    "what": "finalize",
+    "tx": "0xbabea26176dd800c90fc8413c162c0de59ff3d97f7b5b095b7a7236339057b2f",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 685484,
+   "claim": 172463,
+   "finalize": 54313,
+   "honestPath": 912260
+  },
+  "outputs": "0x3705",
+  "newState": "0x006e02",
+  "traceLeaves": 250880,
+  "traceRoot": "0x88f521b7c8438e4f2b90694a140f0fd085a3a988d280d1a659633ada997e91c2",
+  "beats": 512,
+  "postedAt": "2026-11-30T05:26:09.195Z",
+  "finalizedAt": "2026-11-30T05:26:09.337Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "10 mismatches; first failing input 0x9b00."
+ },
+ "shape": {
+  "key": "42:9/9/0:0xf621d5faea50726e3abe0314eae5e71ec81066a76a9d55a4b3f7916bff76d3f0",
+  "taskId": 42,
+  "structHash": "0xf621d5faea50726e3abe0314eae5e71ec81066a76a9d55a4b3f7916bff76d3f0",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 853
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T05:26:09.356Z"
+}

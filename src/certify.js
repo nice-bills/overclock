@@ -807,7 +807,8 @@ export async function certifyMiner({
       kind: 'official-vectors',
       bench: benchCircuit(dDesc, rDesc, { mode: 'frames', vectors: officialFrames(vectors, task, design.nIn) }),
     });
-    plans.push({ kind: 'lfsr', bench: benchCircuit(dDesc, rDesc, { mode: 'lfsr', maxBeats: maxSweepBeats }) });
+    // a design with no inputs has nothing to sweep: the official vectors are its whole behaviour
+    if (design.nIn > 0) plans.push({ kind: 'lfsr', bench: benchCircuit(dDesc, rDesc, { mode: 'lfsr', maxBeats: maxSweepBeats }) });
   } else {
     const complete = Number(task.kind) === 0 && Math.max(1, Number(task.cycles)) === 1;
     // a truth table over more inputs than the cap becomes a pseudo-random (LFSR) sample of that size

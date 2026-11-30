@@ -67,7 +67,9 @@ export function inputAt(mode, n, k) {
 // state can be reset between vectors. Other modes use the REF (cpu, id).
 export function benchCircuit(design, reference, { mode, vectors, maxBeats = Infinity } = {}) {
   const n = design.nIn;
-  if (!(n >= 1 && n <= 24)) throw new Error('bench needs 1..24 design inputs');
+  // a design with no inputs (a free-running counter) can only be replayed from official vectors, in frames mode
+  const framed = mode === 'frames' || (vectors && !mode);
+  if (!(n >= (framed ? 0 : 1) && n <= 24)) throw new Error('bench needs 1..24 design inputs');
   if (reference.nIn !== n || reference.nOut !== design.nOut) throw new Error('design and reference must have the same inputs and outputs');
   const dState = design.nState ?? 0, rState = reference.nState ?? 0;
   mode ??= vectors ? 'frames' : dState || rState ? 'lfsr' : 'count';
@@ -140,7 +142,7 @@ const mux = (b, sel, a, c) => b.nand(b.nand(a, sel), b.nand(c, b.not(sel))); // 
 // vector carries expected outputs those are the oracle instead (the reference is then not run).
 function framesBenchCircuit(design, reference, vectors) {
   const n = design.nIn, nOut = design.nOut;
-  if (!(n >= 1 && n <= 24)) throw new Error('bench needs 1..24 design inputs');
+  if (!(n >= 0 && n <= 24)) throw new Error('bench needs 0..24 design inputs');
   if (!Array.isArray(vectors) || vectors.length === 0) throw new Error('frames mode needs at least one vector');
   const norm = vectors.map((v, i) => {
     const frames = Array.isArray(v) ? v : v?.frames;

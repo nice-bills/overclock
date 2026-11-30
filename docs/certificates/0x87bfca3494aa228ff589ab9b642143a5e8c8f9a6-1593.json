@@ -1,0 +1,182 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:1593",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 84,
+  "label": "GC-084 GC-084 8位整数平方根迭代器",
+  "name": "GC-084 8位整数平方根迭代器",
+  "kind": 1,
+  "cycles": 3,
+  "nIn": 10,
+  "nOut": 13,
+  "vectorCount": 256,
+  "vectorsRoot": "0x7928bf01d01e763fd3f8aed623820c5d61756bfb9bae5200976071c17ccd2083",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 1593,
+  "status": 1,
+  "nIn": 10,
+  "nOut": 13,
+  "nState": 1,
+  "gates": 21,
+  "netlistBytes": 144,
+  "netlistHash": "0xbd38e6befafd1e756fbbe5c2c45f9bb5a9294de8348a186df5e1a579bb121556",
+  "structHash": "0xbd38e6befafd1e756fbbe5c2c45f9bb5a9294de8348a186df5e1a579bb121556",
+  "topoHash": "0x98234cf65c23fedfc72a0608739a620854a660cbb834673ff5e6c96eb2847578",
+  "nand": 20,
+  "latch": 1,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 84,
+  "nIn": 10,
+  "nOut": 13,
+  "nState": 22,
+  "gates": 330,
+  "netlistBytes": 2244,
+  "netlistHash": "0x12b327787c7d28a8460d1045ba4887987fdb50ddc678261fd34ce75c6eeedf5d",
+  "structHash": "0x12b327787c7d28a8460d1045ba4887987fdb50ddc678261fd34ce75c6eeedf5d",
+  "topoHash": "0xe48128d57a3a9593c01c25978b270a62545357c2bd47070acac2e4bf70b1a749",
+  "nand": 308,
+  "latch": 22,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0x779b6150eb59246a24c6a43711a2a2ddeca8ffee",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "official-vectors",
+  "mode": "frames",
+  "beats": 768,
+  "nOut": 12,
+  "gatesPerBeat": 14529,
+  "stateBits": 812,
+  "netlistHash": "0x7d92d7a7637d495b9b2af335240b3911dfbc93a4d9bd63b4cf93a842109863f6",
+  "vectors": 256,
+  "vectorBits": 8,
+  "cycleBits": 2
+ },
+ "inputs": 1791,
+ "inputsCovered": "256 official vectors (768 frames from reset) + 1023 LFSR inputs from reset (every non-zero 10-bit input once)",
+ "coverage": "256 official vectors (768 frames from reset) + 1023 LFSR inputs from reset (every non-zero 10-bit input once)",
+ "mismatches": 30,
+ "firstFailingInput": "0x4000",
+ "settled": {
+  "inputs": 768,
+  "mismatches": 0,
+  "kind": "official-vectors",
+  "vectors": 256
+ },
+ "sweeps": [
+  {
+   "kind": "official-vectors",
+   "mode": "frames",
+   "beats": 768,
+   "vectors": 256,
+   "mismatches": 0,
+   "outputs": "0x0008",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  },
+  {
+   "kind": "lfsr",
+   "mode": "lfsr",
+   "beats": 1023,
+   "mismatches": 30,
+   "firstInput": "0x4000",
+   "outputs": "0x8108",
+   "job": {
+    "runId": "31337:1",
+    "jobId": 1,
+    "benchId": 4
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 256,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "failed",
+ "job": {
+  "chainId": 31337,
+  "processor": "0x779b6150eb59246a24c6a43711a2a2ddeca8ffee",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xbf079b4b505b44dc709ec1eb2ad97580a005d2bb",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0xb85dae76c0b80a777ec3f63944ac0c2b8a3853870ab64166b7a69bb3219645ca",
+    "gas": 5084211
+   },
+   {
+    "what": "claim",
+    "tx": "0xc1d8a75f6aea2c108142e1bd2e88194866d81269703a1f6a3da793c6df7e1b29",
+    "gas": 201891
+   },
+   {
+    "what": "finalize",
+    "tx": "0xe8da363a9ed53ec65b27484d5ac3b9dacff890c9e82cf9f89d74ec250e03f291",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 5084211,
+   "claim": 201891,
+   "finalize": 54313,
+   "honestPath": 5340415
+  },
+  "outputs": "0x0008",
+  "newState": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff0300000000",
+  "traceLeaves": 11783424,
+  "traceRoot": "0x4eb362a8eac192ebceca1d7ceef53547fb5bf7a9f5a89fc348a42535eac326d7",
+  "beats": 768,
+  "postedAt": "2026-11-30T05:31:56.513Z",
+  "finalizedAt": "2026-11-30T05:31:56.615Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "30 mismatches; first failing input 0x4000."
+ },
+ "shape": {
+  "key": "84:10/13/1:0xbd38e6befafd1e756fbbe5c2c45f9bb5a9294de8348a186df5e1a579bb121556",
+  "taskId": 84,
+  "structHash": "0xbd38e6befafd1e756fbbe5c2c45f9bb5a9294de8348a186df5e1a579bb121556",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 1593
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T05:31:59.919Z"
+}
