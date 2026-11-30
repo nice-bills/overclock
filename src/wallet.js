@@ -222,13 +222,18 @@ class BridgeSigner extends AbstractSigner {
     return sent;
   }
 
+  // The user already approved: a failed read (a 502 page, a reset, a timeout) is retried, not reported as a
+  // failed transaction, which would invite sending it again.
   async #find(hash) {
+    let err = null;
     for (let i = 0; i < 120; i++) {
-      const t = await this.provider.getTransaction(hash);
-      if (t) return t;
+      try {
+        const t = await this.provider.getTransaction(hash);
+        if (t) return t;
+      } catch (e) { err = e; }
       await new Promise((r) => setTimeout(r, 1000));
     }
-    throw new Error(`The wallet reported ${hash} but the network does not know it.`);
+    throw new Error(`The wallet reported ${hash} but the network does not know it${err ? ` (last error: ${err.shortMessage ?? err.message})` : ''}. Check it in the wallet before sending it again.`);
   }
 
   signTransaction() { throw new Error('This wallet signs in the browser; use sendTransaction.'); }
@@ -314,16 +319,24 @@ async function connect(d){
   }catch(e){$('conn').insertAdjacentHTML('beforeend','<p class="bad">'+esc(e.message||e)+'</p>');}
 }
 async function disconnect(){account=null;await post('/connect',{address:null});drawWallets();}
+// Report a result, retrying while the server cannot be reached (it may be restarting): until it hears the
+// answer, the tool is still waiting.
+async function report(body){for(let i=0;i<30;i++){try{const r=await post('/result',body);if(r.ok||r.status===404||r.status===409)return;}catch{}await new Promise((ok)=>setTimeout(ok,1000));}}
 async function approve(r){
   busy=true;current=r.id;drawReqs([r]);
-  // claim it first: if another window (or this page before a reload) has it, leave it to that one
-  let claim=null;try{claim=await post('/picked',{id:r.id,page:PAGE});}catch{}
-  if(!claim||!claim.ok){busy=false;current=null;return;}
-  try{await ensureChain();const hash=await wallet.request({method:'eth_sendTransaction',params:[{from:r.tx.from,to:r.tx.to,data:r.tx.data,value:r.tx.value,gas:r.tx.gas,chainId:r.tx.chainId}]});
-    done.add(r.id);await post('/result',{id:r.id,page:PAGE,hash});hist.unshift({label:r.label,hash});
-    $('doneMsg').hidden=false;$('doneMsg').textContent='Approved. Go back to Claude to see the result.';}
-  catch(e){done.add(r.id);await post('/result',{id:r.id,page:PAGE,error:e.message||String(e)});hist.unshift({label:r.label,error:e.message||String(e)});}
-  busy=false;drawHist();drawReqs([]);
+  try{
+    // claim it first: if another window (or this page before a reload) has it, leave it to that one
+    let claim=null;try{claim=await post('/picked',{id:r.id,page:PAGE});}catch{}
+    if(!claim||!claim.ok)return;
+    let hash=null,error=null;
+    try{await ensureChain();hash=await wallet.request({method:'eth_sendTransaction',params:[{from:r.tx.from,to:r.tx.to,data:r.tx.data,value:r.tx.value,gas:r.tx.gas,chainId:r.tx.chainId}]});}
+    catch(e){error=e.message||String(e);}
+    done.add(r.id);
+    // sent or refused in the wallet, never both: a lost report of a sent transaction must not read as a refusal
+    hist.unshift(hash?{label:r.label,hash}:{label:r.label,error});
+    if(hash){$('doneMsg').hidden=false;$('doneMsg').textContent='Approved. Go back to Claude to see the result.';}
+    await report(hash?{id:r.id,page:PAGE,hash}:{id:r.id,page:PAGE,error});
+  }finally{busy=false;current=null;drawHist();drawReqs([]);}
 }
 const elsewhere=(r)=>r.picked&&r.pickedBy!==PAGE;
 function drawReqs(open){$('reqs').innerHTML=open.length?open.map((r)=>'<li>'+esc(r.label)+(r.id===current?' <span class="mute">· waiting for you in the wallet</span>':elsewhere(r)?' <span class="mute">· open in another window: approve it there</span>':'')+'</li>').join(''):'<li class="mute">Nothing waiting.</li>';}

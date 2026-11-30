@@ -16,6 +16,7 @@ import { load, pack, hexToBytes, bytesToHex } from '../src/tap02.js';
 import { Operator, Challenger } from '../src/agents.js';
 import { artifact, readGame, Turn, CLOSED } from '../src/chain.js';
 import { chaosProxy, mulberry32 } from './helpers/chaos-proxy.js';
+import { WalletBridge } from '../src/wallet.js';
 
 process.env.OVERCLOCK_CACHE_DIR = mkdtempSync(join(tmpdir(), 'chaos-cache-'));
 
@@ -205,6 +206,34 @@ test('chaos: a watcher whose pending() read lags behind its games() read does no
     const resolved = (await events('Resolved')).find((e) => Number(e.args.gameId) === games0);
     assert.ok(proxy.stats.lag > 0, 'pending() was read from a lagging node');
     assert.equal(resolved?.args.winner, new Wallet(keys[5]).address, `the watcher won (${resolved?.args.reason})`);
+  } finally { await proxy.close(); }
+});
+
+test('chaos: a wallet-approved transaction whose lookup gets a 502 page is still found, not reported as failed (a retry would send it twice)', async () => {
+  const proxy = await chaosProxy(url, { p: { html502: 1 }, only: { html502: ['eth_getTransactionByHash'] } });
+  try {
+    const p = providerFor(proxy.url, 3000);
+    const from = new Wallet(keys[5], direct);
+    const bridge = new WalletBridge({ provider: p, chainId, rpcUrl: proxy.url });
+    const link = await bridge.listen(0);
+    const postTo = (path, body) => fetch(link + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    await postTo('/connect', { address: from.address, wallet: 'stub' });
+    const sent = bridge.signer.sendTransaction({ to: from.address, value: 1n });
+    let hash;
+    for (let i = 0; i < 100 && !hash; i++) {
+      const st = await (await fetch(link + '/state')).json();
+      if (st.pending.length) {
+        const r = st.pending[0];
+        await postTo('/picked', { id: r.id, page: 'p' });
+        hash = await direct.send('eth_sendTransaction', [{ from: r.tx.from, to: r.tx.to, data: r.tx.data, value: r.tx.value }]);
+        await postTo('/result', { id: r.id, page: 'p', hash });
+      } else await new Promise((r) => setTimeout(r, 50));
+    }
+    await new Promise((r) => setTimeout(r, 400)); // the first lookups get the 502 page
+    assert.ok(proxy.stats.html502 > 0, 'the lookup was answered with a 502 page');
+    proxy.calm();
+    assert.equal((await sent).hash, hash);
+    bridge.close();
   } finally { await proxy.close(); }
 });
 
