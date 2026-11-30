@@ -205,6 +205,21 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 .axis { position: relative; height: 18px; border-top: 1px solid var(--line); }
 .axis span { position: absolute; top: 6px; transform: translateX(-50%); font: 400 11px/1 var(--mono); color: var(--faint); }
 
+/* the story: the recorded run, one real transaction at a time */
+.story { display: grid; gap: 16px; }
+.story .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.story ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.story li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); transition: opacity .35s; }
+.story li.wait { opacity: .28; }
+.story li > span { font: 500 12px/1.6 var(--mono); color: var(--faint); }
+.story li b { font-weight: 600; }
+.story li p { grid-column: 2; color: var(--muted); font-size: 14px; }
+.story li a { font: 400 12px/1.6 var(--mono); white-space: nowrap; }
+.story li.now > span { color: var(--accent); }
+.story li.bad b, .story li.bad > span { color: var(--lie); }
+.story li.good b { color: var(--accent); }
+@media (max-width: 560px) { .story li { grid-template-columns: 22px minmax(0, 1fr); } .story li a { grid-column: 2; } }
+
 /* landing view */
 #home { padding-top: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
 .view > * { min-width: 0; }
@@ -563,9 +578,9 @@ footer a:hover { color: var(--ink); }
         <h1 class="rise" style="--d:.08s"><span class="l">Every machine on X Layer, running.</span><span class="hl">Every design, proven.</span></h1>
         <p class="lede rise" style="--d:.16s">Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
         <div class="cta rise" style="--d:.24s">
-          <a class="btn primary" href="#floor">See the Floor <span class="arr">→</span></a>
+          <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work, no wallet needed <span class="arr">→</span></a>
+          <a class="btn" href="#floor">See the Floor</a>
           <a class="btn" href="#owner">Find your circuits</a>
-          <a class="btn" href="#replay">Watch a cheat get caught</a>
         </div>
       </div>
       <figure class="chipwrap rise" style="margin:0;--d:.3s">
@@ -725,6 +740,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       <h1>How a cheat gets caught</h1>
       <p id="replayIntro">A recorded run of Conway's Game of Life built from TapeOut circuits. A cheating operator flips one NAND in one cell and computes everything after it faithfully. One transaction proves it.</p>
     </div>
+
+    <section class="card story" id="story">
+      <div class="sec-head"><h2>Watch it work: the real run, step by step</h2></div>
+      <p class="label" id="storyNote">A replay of a recorded run. No wallet needed. Every step links to its real transaction on the explorer.</p>
+      <div class="row"><button type="button" class="btn primary" id="storyPlay">Play the run</button><span class="label" id="storyState" role="status"></span></div>
+      <ol id="storySteps"></ol>
+      <p class="label" id="storyMore"></p>
+    </section>
 
     <div class="specs" id="specs"></div>
 
@@ -1427,9 +1450,61 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     const who = { poster: T('poster'), cheat: T('cheat'), operator: T('operator'), watcher: T('watcher'), circuit: T('circuit') };
     const txs = run.log.filter((e) => e.gas);
     $('logSummary').textContent = T('Every transaction in the run ({n})', { n: txs.length });
-    $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
+    $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${EXP && e.tx ? `<a href="${EXP}/tx/${e.tx}">${TD(e.what)}</a>` : TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
     $('foot').textContent = T('Final board read from Overclock.result() matches an independent Life simulation: {yes}.', { yes: run.matches ? T('yes') : T('no') });
+    story();
   }
+
+  // The story: the recorded run told one real transaction at a time (#replay?play starts it). Nothing here is
+  // simulated: each step is an entry of run.log, linked to its transaction on the explorer when the run was on X Layer.
+  const EXP = run.mode === 'live' && { 196: 'https://www.oklink.com/x-layer', 1952: 'https://www.oklink.com/x-layer-testnet' }[run.chainId] || null;
+  const L = run.log;
+  const at = (fn, who) => L.find((e) => e.fn === fn && (!who || e.who === who));
+  const moves = L.filter((e) => /^(reveal|pick)/.test(e.fn || ''));
+  const STORY = [
+    { e: at('postJob'), gen: 0, head: () => T('A job is posted'), body: () => T('Someone asks for {beats} generations of Game of Life on TapeOut circuit #{board}: {steps} gate steps, too many for one block. Fee {fee} OKB.', { beats: run.beats, board: run.addresses ? run.addresses.boardId : '', steps: fmt(run.trace.leaves), fee: run.fee }) },
+    { e: at('claim', 'cheat'), gen: run.lie.beat + 1, cls: 'bad', head: () => T('A cheat claims a wrong answer'), body: () => T('An operator runs it off-chain, flips one gate in generation {g}, and claims the wrong board with a {bond} OKB bond.', { g: run.lie.generation, bond: run.bond }) },
+    { e: at('challenge'), head: () => T('A watcher challenges'), body: () => T('Anyone can re-run the job for free. A watcher does, gets a different board, and challenges.') },
+    { e: moves[0], n: moves.length, head: () => T('They narrow it to one step'), body: () => T('In {n} transactions the two sides split the {steps} steps again and again until one is left: step {leaf}.', { n: moves.length, steps: fmt(run.trace.leaves), leaf: fmt(run.lie.leaf) }) },
+    { e: at('resolveLeaf'), gen: run.lie.beat + 1, cls: 'bad', head: () => T('The chain checks one gate: caught'), body: () => T('The contract recomputes that one gate from the circuit on-chain, for {gas} gas. The claim was wrong: the cheat loses its {bond} OKB bond.', { gas: fmt(g.resolveLeaf), bond: run.bond }) },
+    { e: at('claim', 'operator'), head: () => T('An honest operator claims'), body: () => T('The job reopens. An honest operator claims the right board.') },
+    { e: at('finalize'), gen: total, cls: 'good', head: () => T('Final on-chain'), body: () => T('Nobody challenges in the window. The result is final and the operator is paid. The final board matches an independent simulation: {yes}.', { yes: run.matches ? T('yes') : T('no') }) },
+  ].filter((x) => x.e);
+  let storyAt = -1, storyTimer = null;
+  function story() {
+    $('storyNote').textContent = EXP
+      ? T('A replay of the recorded run on X Layer mainnet (chain {chain}), on real TapeOut contracts. No wallet needed. Every step links to its real transaction on OKLink.', { chain: run.chainId })
+      : T('A replay of a run recorded on a local chain. No wallet needed.');
+    $('storySteps').innerHTML = STORY.map((x, k) => {
+      const tx = EXP && x.e.tx ? `<a href="${EXP}/tx/${x.e.tx}">${x.n ? T('first of {n} txs', { n: x.n }) : x.e.tx.slice(0, 10) + '…'} ↗</a>` : '';
+      const st = storyAt < 0 ? '' : k < storyAt ? '' : k === storyAt ? ' now' : ' wait';
+      return `<li class="${x.cls || ''}${st}"><span>${k + 1}</span><b>${x.head()}</b>${tx}<p>${x.body()}</p></li>`;
+    }).join('');
+    $('storyPlay').textContent = storyTimer ? T('Playing…') : storyAt >= STORY.length - 1 ? T('Play again') : T('Play the run');
+    $('storyState').textContent = storyAt < 0 ? T('{n} steps, about 20 seconds', { n: STORY.length }) : T('Step {k} of {n}', { k: storyAt + 1, n: STORY.length });
+    $('storyMore').innerHTML = T('The same catch on X Layer testnet with v2, which splits 16 ways a move: a liar was caught at step 777,777 of 1,644,000 and lost its bond, then an honest result finalized. <a href="{proof}">The proof transaction</a> · <a href="{all}">every transaction of that run</a>.', { proof: 'https://www.oklink.com/x-layer-testnet/tx/0xf6ae8766fb1e2de06216944a6489ff5be9f11777337d4e009fa79e0699ddf14c', all: 'https://github.com/nice-bills/overclock/blob/main/docs/testnet-run.md' });
+  }
+  function storyStep() {
+    storyAt++;
+    const x = STORY[storyAt];
+    if (x.gen != null) { stop(); show(x.gen); }
+    if (storyAt >= STORY.length - 1) { clearInterval(storyTimer); storyTimer = null; }
+    story();
+    const li = $('storySteps').children[storyAt];
+    if (li && !reduce) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function playStory() {
+    if (storyTimer) return;
+    stop();
+    storyAt = -1;
+    if (reduce) { storyAt = STORY.length - 2; storyStep(); return; }
+    storyStep();
+    storyTimer = setInterval(storyStep, 2800);
+  }
+  $('storyPlay').addEventListener('click', playStory);
+  const autoplay = () => { if (/^#replay\?play\b/.test(location.hash)) { $('story').scrollIntoView({ block: 'start' }); playStory(); } };
+  addEventListener('hashchange', autoplay);
+  setTimeout(autoplay, 0);
   paint();
   addEventListener('oc:lang', paint);
 })();

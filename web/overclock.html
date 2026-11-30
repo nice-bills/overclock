@@ -205,6 +205,21 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 .axis { position: relative; height: 18px; border-top: 1px solid var(--line); }
 .axis span { position: absolute; top: 6px; transform: translateX(-50%); font: 400 11px/1 var(--mono); color: var(--faint); }
 
+/* the story: the recorded run, one real transaction at a time */
+.story { display: grid; gap: 16px; }
+.story .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.story ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.story li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); transition: opacity .35s; }
+.story li.wait { opacity: .28; }
+.story li > span { font: 500 12px/1.6 var(--mono); color: var(--faint); }
+.story li b { font-weight: 600; }
+.story li p { grid-column: 2; color: var(--muted); font-size: 14px; }
+.story li a { font: 400 12px/1.6 var(--mono); white-space: nowrap; }
+.story li.now > span { color: var(--accent); }
+.story li.bad b, .story li.bad > span { color: var(--lie); }
+.story li.good b { color: var(--accent); }
+@media (max-width: 560px) { .story li { grid-template-columns: 22px minmax(0, 1fr); } .story li a { grid-column: 2; } }
+
 /* landing view */
 #home { padding-top: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
 .view > * { min-width: 0; }
@@ -563,9 +578,9 @@ footer a:hover { color: var(--ink); }
         <h1 class="rise" style="--d:.08s"><span class="l">Every machine on X Layer, running.</span><span class="hl">Every design, proven.</span></h1>
         <p class="lede rise" style="--d:.16s">Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
         <div class="cta rise" style="--d:.24s">
-          <a class="btn primary" href="#floor">See the Floor <span class="arr">→</span></a>
+          <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work, no wallet needed <span class="arr">→</span></a>
+          <a class="btn" href="#floor">See the Floor</a>
           <a class="btn" href="#owner">Find your circuits</a>
-          <a class="btn" href="#replay">Watch a cheat get caught</a>
         </div>
       </div>
       <figure class="chipwrap rise" style="margin:0;--d:.3s">
@@ -725,6 +740,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       <h1>How a cheat gets caught</h1>
       <p id="replayIntro">A recorded run of Conway's Game of Life built from TapeOut circuits. A cheating operator flips one NAND in one cell and computes everything after it faithfully. One transaction proves it.</p>
     </div>
+
+    <section class="card story" id="story">
+      <div class="sec-head"><h2>Watch it work: the real run, step by step</h2></div>
+      <p class="label" id="storyNote">A replay of a recorded run. No wallet needed. Every step links to its real transaction on the explorer.</p>
+      <div class="row"><button type="button" class="btn primary" id="storyPlay">Play the run</button><span class="label" id="storyState" role="status"></span></div>
+      <ol id="storySteps"></ol>
+      <p class="label" id="storyMore"></p>
+    </section>
 
     <div class="specs" id="specs"></div>
 
@@ -942,6 +965,35 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 //   Entries from "Overclock · The Floor" on are page titles; the last block is text that arrives as data (contract
 //   reasons, run descriptions), looked up by TD() with the patterns in OC_ZH_RE below.
 window.OC_ZH = {
+  // the one-click replay (#replay?play) and the no-wallet ways into it
+  "See the Floor": "查看车间",
+  "Watch it work, no wallet needed <span class=\"arr\">→</span>": "看它如何运行，无需钱包 <span class=\"arr\">→</span>",
+  "No wallet? Watch a recorded run": "没有钱包？看一次录制的运行",
+  "Meanwhile, <a href=\"#replay?play\">watch a recorded run</a>, every step linked to its transaction.": "同时，可以<a href=\"#replay?play\">观看一次录制的运行</a>，每一步都链接到它的真实交易。",
+  "Watch it work: the real run, step by step": "看它如何运行：真实的一次运行，逐步回放",
+  "A replay of a recorded run. No wallet needed. Every step links to its real transaction on the explorer.": "这是一次录制运行的回放。无需钱包。每一步都链接到浏览器上的真实交易。",
+  "Play the run": "播放这次运行",
+  "Playing…": "播放中…",
+  "Play again": "再播放一次",
+  "{n} steps, about 20 seconds": "{n} 步，约 20 秒",
+  "Step {k} of {n}": "第 {k} 步，共 {n} 步",
+  "first of {n} txs": "{n} 笔交易中的第一笔",
+  "A job is posted": "发布一个任务",
+  "Someone asks for {beats} generations of Game of Life on TapeOut circuit #{board}: {steps} gate steps, too many for one block. Fee {fee} OKB.": "有人请求在 TapeOut 电路 #{board} 上运行 {beats} 代生命游戏：共 {steps} 个门步骤，一个区块装不下。费用 {fee} OKB。",
+  "A cheat claims a wrong answer": "作弊者提交错误答案",
+  "An operator runs it off-chain, flips one gate in generation {g}, and claims the wrong board with a {bond} OKB bond.": "一个运行者在链下运行它，在第 {g} 代翻转了一个门，并押上 {bond} OKB 保证金提交了错误的棋盘。",
+  "A watcher challenges": "监督者发起挑战",
+  "Anyone can re-run the job for free. A watcher does, gets a different board, and challenges.": "任何人都可以免费重跑这个任务。一个监督者重跑后得到不同的棋盘，于是发起挑战。",
+  "They narrow it to one step": "双方把争议缩小到一步",
+  "In {n} transactions the two sides split the {steps} steps again and again until one is left: step {leaf}.": "双方用 {n} 笔交易把 {steps} 个步骤反复对半拆分，直到只剩一步：第 {leaf} 步。",
+  "The chain checks one gate: caught": "链上只检查一个门：抓住了",
+  "The contract recomputes that one gate from the circuit on-chain, for {gas} gas. The claim was wrong: the cheat loses its {bond} OKB bond.": "合约根据链上的电路重新计算这一个门，花费 {gas} gas。结果是错的：作弊者失去 {bond} OKB 保证金。",
+  "An honest operator claims": "诚实的运行者提交结果",
+  "The job reopens. An honest operator claims the right board.": "任务重新开放。一个诚实的运行者提交了正确的棋盘。",
+  "Nobody challenges in the window. The result is final and the operator is paid. The final board matches an independent simulation: {yes}.": "挑战窗口内无人挑战。结果最终确定，运行者获得报酬。最终棋盘与独立模拟一致：{yes}。",
+  "A replay of the recorded run on X Layer mainnet (chain {chain}), on real TapeOut contracts. No wallet needed. Every step links to its real transaction on OKLink.": "这是 X Layer 主网（链 {chain}）上一次录制运行的回放，使用真实的 TapeOut 合约。无需钱包。每一步都链接到 OKLink 上的真实交易。",
+  "A replay of a run recorded on a local chain. No wallet needed.": "这是在本地链上录制的一次运行的回放。无需钱包。",
+  "The same catch on X Layer testnet with v2, which splits 16 ways a move: a liar was caught at step 777,777 of 1,644,000 and lost its bond, then an honest result finalized. <a href=\"{proof}\">The proof transaction</a> · <a href=\"{all}\">every transaction of that run</a>.": "在 X Layer 测试网上用 v2（每一步拆成 16 份）也抓到过同样的作弊：在 1,644,000 步中的第 777,777 步抓住了说谎者，它失去了保证金，随后诚实的结果被最终确定。<a href=\"{proof}\">证明交易</a> · <a href=\"{all}\">那次运行的全部交易</a>。",
   // certificates, the new hero numbers, plain words, owner examples
   "“verified” FabX miners fail FabX's own tests, of": "个“已验证”的 FabX 矿机没通过 FabX 自己的测试，已核查的矿机共",
   "miners checked": "个",
@@ -3494,7 +3546,7 @@ window.OC_ZH_RE = [
   // The status line is said by a function, so it can be said again in another language.
   let statusFn = null;
   const setLive = (dot, fn, title) => { $('liveDot').className = dot; statusFn = fn; $('liveStatus').textContent = fn(); if (title !== undefined) $('liveStatus').title = title; };
-  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
+  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) }) + ' ' + T('Meanwhile, <a href="#replay?play">watch a recorded run</a>, every step linked to its transaction.')}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -3542,7 +3594,7 @@ window.OC_ZH_RE = [
     } catch (e) {
       const wasLast = !!last;
       setLive('dot err', () => (wasLast ? T('X Layer nodes stopped answering. Showing the last data read; retrying.') : T('X Layer nodes are not answering right now. Retrying every 20 seconds.')), e && e.message ? e.message : String(e));
-      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; }
+      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) }) + ' ' + T('Meanwhile, <a href="#replay?play">watch a recorded run</a>, every step linked to its transaction.')}</p>`; }
     } finally {
       busy = false;
       $('liveRefresh').disabled = false;
@@ -4076,7 +4128,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     if (!found.size) {
       const u = location.href;
       const okx = 'https://www.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(u));
-      el.innerHTML = `<p class="muted">${T('No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.')}</p><div class="row"><a class="btn" href="${okx}">${T('Open in OKX Wallet')}</a></div>`;
+      el.innerHTML = `<p class="muted">${T('No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.')}</p><div class="row"><a class="btn" href="${okx}">${T('Open in OKX Wallet')}</a><a class="btn" href="#replay?play">${T('No wallet? Watch a recorded run')}</a></div>`;
       return;
     }
     el.innerHTML = '<div class="row"></div>';
@@ -5049,9 +5101,61 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const who = { poster: T('poster'), cheat: T('cheat'), operator: T('operator'), watcher: T('watcher'), circuit: T('circuit') };
     const txs = run.log.filter((e) => e.gas);
     $('logSummary').textContent = T('Every transaction in the run ({n})', { n: txs.length });
-    $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
+    $('logBody').innerHTML = txs.map((e) => `<tr class="${e.who}"><td>${who[e.who] ?? e.who}</td><td>${EXP && e.tx ? `<a href="${EXP}/tx/${e.tx}">${TD(e.what)}</a>` : TD(e.what)}</td><td class="n">${fmt(e.gas)}</td></tr>`).join('');
     $('foot').textContent = T('Final board read from Overclock.result() matches an independent Life simulation: {yes}.', { yes: run.matches ? T('yes') : T('no') });
+    story();
   }
+
+  // The story: the recorded run told one real transaction at a time (#replay?play starts it). Nothing here is
+  // simulated: each step is an entry of run.log, linked to its transaction on the explorer when the run was on X Layer.
+  const EXP = run.mode === 'live' && { 196: 'https://www.oklink.com/x-layer', 1952: 'https://www.oklink.com/x-layer-testnet' }[run.chainId] || null;
+  const L = run.log;
+  const at = (fn, who) => L.find((e) => e.fn === fn && (!who || e.who === who));
+  const moves = L.filter((e) => /^(reveal|pick)/.test(e.fn || ''));
+  const STORY = [
+    { e: at('postJob'), gen: 0, head: () => T('A job is posted'), body: () => T('Someone asks for {beats} generations of Game of Life on TapeOut circuit #{board}: {steps} gate steps, too many for one block. Fee {fee} OKB.', { beats: run.beats, board: run.addresses ? run.addresses.boardId : '', steps: fmt(run.trace.leaves), fee: run.fee }) },
+    { e: at('claim', 'cheat'), gen: run.lie.beat + 1, cls: 'bad', head: () => T('A cheat claims a wrong answer'), body: () => T('An operator runs it off-chain, flips one gate in generation {g}, and claims the wrong board with a {bond} OKB bond.', { g: run.lie.generation, bond: run.bond }) },
+    { e: at('challenge'), head: () => T('A watcher challenges'), body: () => T('Anyone can re-run the job for free. A watcher does, gets a different board, and challenges.') },
+    { e: moves[0], n: moves.length, head: () => T('They narrow it to one step'), body: () => T('In {n} transactions the two sides split the {steps} steps again and again until one is left: step {leaf}.', { n: moves.length, steps: fmt(run.trace.leaves), leaf: fmt(run.lie.leaf) }) },
+    { e: at('resolveLeaf'), gen: run.lie.beat + 1, cls: 'bad', head: () => T('The chain checks one gate: caught'), body: () => T('The contract recomputes that one gate from the circuit on-chain, for {gas} gas. The claim was wrong: the cheat loses its {bond} OKB bond.', { gas: fmt(g.resolveLeaf), bond: run.bond }) },
+    { e: at('claim', 'operator'), head: () => T('An honest operator claims'), body: () => T('The job reopens. An honest operator claims the right board.') },
+    { e: at('finalize'), gen: total, cls: 'good', head: () => T('Final on-chain'), body: () => T('Nobody challenges in the window. The result is final and the operator is paid. The final board matches an independent simulation: {yes}.', { yes: run.matches ? T('yes') : T('no') }) },
+  ].filter((x) => x.e);
+  let storyAt = -1, storyTimer = null;
+  function story() {
+    $('storyNote').textContent = EXP
+      ? T('A replay of the recorded run on X Layer mainnet (chain {chain}), on real TapeOut contracts. No wallet needed. Every step links to its real transaction on OKLink.', { chain: run.chainId })
+      : T('A replay of a run recorded on a local chain. No wallet needed.');
+    $('storySteps').innerHTML = STORY.map((x, k) => {
+      const tx = EXP && x.e.tx ? `<a href="${EXP}/tx/${x.e.tx}">${x.n ? T('first of {n} txs', { n: x.n }) : x.e.tx.slice(0, 10) + '…'} ↗</a>` : '';
+      const st = storyAt < 0 ? '' : k < storyAt ? '' : k === storyAt ? ' now' : ' wait';
+      return `<li class="${x.cls || ''}${st}"><span>${k + 1}</span><b>${x.head()}</b>${tx}<p>${x.body()}</p></li>`;
+    }).join('');
+    $('storyPlay').textContent = storyTimer ? T('Playing…') : storyAt >= STORY.length - 1 ? T('Play again') : T('Play the run');
+    $('storyState').textContent = storyAt < 0 ? T('{n} steps, about 20 seconds', { n: STORY.length }) : T('Step {k} of {n}', { k: storyAt + 1, n: STORY.length });
+    $('storyMore').innerHTML = T('The same catch on X Layer testnet with v2, which splits 16 ways a move: a liar was caught at step 777,777 of 1,644,000 and lost its bond, then an honest result finalized. <a href="{proof}">The proof transaction</a> · <a href="{all}">every transaction of that run</a>.', { proof: 'https://www.oklink.com/x-layer-testnet/tx/0xf6ae8766fb1e2de06216944a6489ff5be9f11777337d4e009fa79e0699ddf14c', all: 'https://github.com/nice-bills/overclock/blob/main/docs/testnet-run.md' });
+  }
+  function storyStep() {
+    storyAt++;
+    const x = STORY[storyAt];
+    if (x.gen != null) { stop(); show(x.gen); }
+    if (storyAt >= STORY.length - 1) { clearInterval(storyTimer); storyTimer = null; }
+    story();
+    const li = $('storySteps').children[storyAt];
+    if (li && !reduce) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function playStory() {
+    if (storyTimer) return;
+    stop();
+    storyAt = -1;
+    if (reduce) { storyAt = STORY.length - 2; storyStep(); return; }
+    storyStep();
+    storyTimer = setInterval(storyStep, 2800);
+  }
+  $('storyPlay').addEventListener('click', playStory);
+  const autoplay = () => { if (/^#replay\?play\b/.test(location.hash)) { $('story').scrollIntoView({ block: 'start' }); playStory(); } };
+  addEventListener('hashchange', autoplay);
+  setTimeout(autoplay, 0);
   paint();
   addEventListener('oc:lang', paint);
 })();

@@ -400,7 +400,7 @@
   // The status line is said by a function, so it can be said again in another language.
   let statusFn = null;
   const setLive = (dot, fn, title) => { $('liveDot').className = dot; statusFn = fn; $('liveStatus').textContent = fn(); if (title !== undefined) $('liveStatus').title = title; };
-  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
+  addEventListener('oc:lang', () => { redraw(); if (jobsDown && !last) $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) }) + ' ' + T('Meanwhile, <a href="#replay?play">watch a recorded run</a>, every step linked to its transaction.')}</p>`; if (statusFn) $('liveStatus').textContent = statusFn(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -448,7 +448,7 @@
     } catch (e) {
       const wasLast = !!last;
       setLive('dot err', () => (wasLast ? T('X Layer nodes stopped answering. Showing the last data read; retrying.') : T('X Layer nodes are not answering right now. Retrying every 20 seconds.')), e && e.message ? e.message : String(e));
-      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) })}</p>`; }
+      if (!last) { jobsDown = true; $('jobs').innerHTML = `<p class="empty">${T('Jobs will appear here as soon as an X Layer node answers. Every job is also listed on <a href="{href}">OKLink</a>.', { href: esc(EXPLORER + '/address/' + CONTRACT) }) + ' ' + T('Meanwhile, <a href="#replay?play">watch a recorded run</a>, every step linked to its transaction.')}</p>`; }
     } finally {
       busy = false;
       $('liveRefresh').disabled = false;
