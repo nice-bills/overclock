@@ -1,0 +1,1917 @@
+{
+ "schema": 1,
+ "builtFrom": {
+  "block": 77244700,
+  "enumeratedAt": "2026-11-30T04:45:21.121Z"
+ },
+ "totals": {
+  "circuitsScanned": 7211,
+  "registeredMiners": 7154,
+  "claimedMiners": 7027,
+  "shapes": 1317,
+  "tasks": 100
+ },
+ "byVerdict": {
+  "certified": {
+   "shapes": 1204,
+   "miners": 6341
+  },
+  "failed": {
+   "shapes": 71,
+   "miners": 80
+  },
+  "unsound-reference": {
+   "shapes": 42,
+   "miners": 606
+  },
+  "error": {
+   "shapes": 0,
+   "miners": 0
+  },
+  "pending": {
+   "shapes": 0,
+   "miners": 0
+  }
+ },
+ "failing": [
+  {
+   "taskId": 13,
+   "challenge": "GC-013",
+   "representative": 4890,
+   "miners": 7,
+   "ids": [
+    4890,
+    4891,
+    4892,
+    4893,
+    4894,
+    4895,
+    4896
+   ],
+   "owners": [
+    "0x72404fd83e6cad26d3a4c56b93a34679e5273ecd",
+    "0x53a0337521d3547f9481a319a9586ca74af8b926",
+    "0x2efc27ffd62087c0fe1fd561606e8219be914132",
+    "0x705360d5fb4194dfb8dacaba18a20c980f8fb573",
+    "0xa53553adbb0f200298bd0cffc748c952da8a61df",
+    "0x06c80d9d4b5f57f474fccfaafaec29833441882f"
+   ],
+   "netlistHash": "0xadb3ef016304d5e33e3a7e4443c579da6729380a7a1432e21007bd9c70cbaf76",
+   "firstFailure": {
+    "index": 0,
+    "cycle": 0,
+    "input": "0x00",
+    "expected": "0x01",
+    "got": "0"
+   },
+   "liveCheck": {
+    "shape": "13:8/1/0:0xadb3ef016304d5e33e3a7e4443c579da6729380a7a1432e21007bd9c70cbaf76",
+    "status": "confirmed-fail",
+    "class": "A",
+    "cycle": 0,
+    "liveOutput": "0",
+    "expectedOutput": "1",
+    "ourOutput": "0",
+    "agreesWithOurEvaluator": true,
+    "call": "eval(4890, 0x00) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-4890.json"
+  },
+  {
+   "taskId": 14,
+   "challenge": "GC-014",
+   "representative": 4897,
+   "miners": 2,
+   "ids": [
+    4897,
+    4898
+   ],
+   "owners": [
+    "0xe934f23af3b9bebb599f8e165bcf8c20198e0ed2"
+   ],
+   "netlistHash": "0xadb3ef016304d5e33e3a7e4443c579da6729380a7a1432e21007bd9c70cbaf76",
+   "firstFailure": {
+    "index": 0,
+    "cycle": 0,
+    "input": "0x00",
+    "expected": "0x01",
+    "got": "0"
+   },
+   "liveCheck": {
+    "shape": "14:4/1/0:0xadb3ef016304d5e33e3a7e4443c579da6729380a7a1432e21007bd9c70cbaf76",
+    "status": "confirmed-fail",
+    "class": "A",
+    "cycle": 0,
+    "liveOutput": "0",
+    "expectedOutput": "1",
+    "ourOutput": "0",
+    "agreesWithOurEvaluator": true,
+    "call": "eval(4897, 0x00) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-4897.json"
+  },
+  {
+   "taskId": 41,
+   "challenge": "GC-041",
+   "representative": 979,
+   "miners": 1,
+   "ids": [
+    979
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0xddefab7e43f630ab6f58be670e8fab7c3a8cc85b99ea240203ea93ecfd86e5d2",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "41:9/3/0:0xddefab7e43f630ab6f58be670e8fab7c3a8cc85b99ea240203ea93ecfd86e5d2",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "100",
+    "referenceOutput": "000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0100",
+    "call": "eval(979, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 41 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0100"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-979.json"
+  },
+  {
+   "taskId": 41,
+   "challenge": "GC-041",
+   "representative": 1271,
+   "miners": 1,
+   "ids": [
+    1271
+   ],
+   "owners": [
+    "0xff5c331039b57700ee089091b726dc42c24e6dba"
+   ],
+   "netlistHash": "0x430176d0f0ba3425fdd22fc108dfe847b491fc050bd0923dd19003a82d24f5d4",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "41:9/3/0:0x430176d0f0ba3425fdd22fc108dfe847b491fc050bd0923dd19003a82d24f5d4",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "100",
+    "referenceOutput": "000",
+    "sameCycleAsCertificate": true,
+    "input": "0x4000",
+    "call": "eval(1271, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 41 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x4000"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1271.json"
+  },
+  {
+   "taskId": 42,
+   "challenge": "GC-042",
+   "representative": 853,
+   "miners": 1,
+   "ids": [
+    853
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0xf621d5faea50726e3abe0314eae5e71ec81066a76a9d55a4b3f7916bff76d3f0",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "42:9/9/0:0xf621d5faea50726e3abe0314eae5e71ec81066a76a9d55a4b3f7916bff76d3f0",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "110010110",
+    "referenceOutput": "010110110",
+    "sameCycleAsCertificate": true,
+    "input": "0x9b00",
+    "call": "eval(853, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 42 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x9b00"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-853.json"
+  },
+  {
+   "taskId": 42,
+   "challenge": "GC-042",
+   "representative": 1266,
+   "miners": 1,
+   "ids": [
+    1266
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0xe1cddfce0281e2d99ccc6c71b6411d556a467297eb5e8a81cd616f460c7dc976",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "42:9/9/0:0xe1cddfce0281e2d99ccc6c71b6411d556a467297eb5e8a81cd616f460c7dc976",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "110010110",
+    "referenceOutput": "010110110",
+    "sameCycleAsCertificate": true,
+    "input": "0x9b00",
+    "call": "eval(1266, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 42 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x9b00"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1266.json"
+  },
+  {
+   "taskId": 58,
+   "challenge": "GC-058",
+   "representative": 1613,
+   "miners": 1,
+   "ids": [
+    1613
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0x730952ac3e1a7376f5beb5ca06a2b1e0c6db26c448187a2aa98e5ef8b918e2e5",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "58:7/5/8:0x730952ac3e1a7376f5beb5ca06a2b1e0c6db26c448187a2aa98e5ef8b918e2e5",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 8,
+    "minerOutput": "11100",
+    "referenceOutput": "00000",
+    "sameCycleAsCertificate": true,
+    "input": "0x6a7b0a047c201c1448066a46",
+    "call": "step(1613, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 58 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x6a7b0a047c201c1448066a46"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1613.json"
+  },
+  {
+   "taskId": 58,
+   "challenge": "GC-058",
+   "representative": 3096,
+   "miners": 1,
+   "ids": [
+    3096
+   ],
+   "owners": [
+    "0x2d2d4e9c5d0cc3bafbc420f927f57d3db3d76c6b"
+   ],
+   "netlistHash": "0xe28bcbf4ffb3f61fb3bd61fc217df38b08f5af48aa6f82a04829871dba95390a",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "58:7/5/12:0xe28bcbf4ffb3f61fb3bd61fc217df38b08f5af48aa6f82a04829871dba95390a",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "11100",
+    "referenceOutput": "01100",
+    "sameCycleAsCertificate": true,
+    "input": "0x6e36543c647b401133471016",
+    "call": "step(3096, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 58 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x6e36543c647b401133471016"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3096.json"
+  },
+  {
+   "taskId": 59,
+   "challenge": "GC-059",
+   "representative": 1274,
+   "miners": 1,
+   "ids": [
+    1274
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0xee77fd2f13b9efd21a8b4bc186521bcce51b0d7e1e38d7d84557296ea80c8b74",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "59:5/4/9:0xee77fd2f13b9efd21a8b4bc186521bcce51b0d7e1e38d7d84557296ea80c8b74",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 17,
+    "minerOutput": "1000",
+    "referenceOutput": "1010",
+    "sameCycleAsCertificate": true,
+    "input": "0x1409150c1c1508131e1b080f0e0810160e051f1f",
+    "call": "step(1274, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 59 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x1409150c1c1508131e1b080f0e0810160e051f1f"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1274.json"
+  },
+  {
+   "taskId": 66,
+   "challenge": "GC-066",
+   "representative": 823,
+   "miners": 1,
+   "ids": [
+    823
+   ],
+   "owners": [
+    "0x61e6baeabaf0d6c06cc5cc4f9c2cd72f734bb343"
+   ],
+   "netlistHash": "0x38b67cbbd84bf35b71b49809a0b0df7f4ce7b280473e8d8eba4e569b5a693e81",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "66:4/4/5:0x38b67cbbd84bf35b71b49809a0b0df7f4ce7b280473e8d8eba4e569b5a693e81",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "1100",
+    "referenceOutput": "0100",
+    "sameCycleAsCertificate": true,
+    "input": "0x010a030c0e020a0002060609",
+    "call": "step(823, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 66 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x010a030c0e020a0002060609"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-823.json"
+  },
+  {
+   "taskId": 67,
+   "challenge": "GC-067",
+   "representative": 822,
+   "miners": 1,
+   "ids": [
+    822
+   ],
+   "owners": [
+    "0x61e6baeabaf0d6c06cc5cc4f9c2cd72f734bb343"
+   ],
+   "netlistHash": "0xa7f6878868359f516242fd773dc3b250323203825ef8c6c3307f68fe9c1b9520",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "67:2/5/7:0xa7f6878868359f516242fd773dc3b250323203825ef8c6c3307f68fe9c1b9520",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 12,
+    "minerOutput": "00100",
+    "referenceOutput": "00010",
+    "sameCycleAsCertificate": true,
+    "input": "0x0101030202020202020002020001",
+    "call": "step(822, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 67 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0101030202020202020002020001"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-822.json"
+  },
+  {
+   "taskId": 68,
+   "challenge": "GC-068",
+   "representative": 830,
+   "miners": 1,
+   "ids": [
+    830
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0xbb5d34a3377c9fe1f93399590c4e1e43cb364bd95000c843504336fdcfc013e4",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "68:2/5/8:0xbb5d34a3377c9fe1f93399590c4e1e43cb364bd95000c843504336fdcfc013e4",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 12,
+    "minerOutput": "10000",
+    "referenceOutput": "10010",
+    "sameCycleAsCertificate": true,
+    "input": "0x0202020202000202000002020000000003",
+    "call": "step(830, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 68 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0202020202000202000002020000000003"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-830.json"
+  },
+  {
+   "taskId": 69,
+   "challenge": "GC-069",
+   "representative": 859,
+   "miners": 1,
+   "ids": [
+    859
+   ],
+   "owners": [
+    "0x159fe3ea59e6c8f1a695c7a8d586f4cac52dd7be"
+   ],
+   "netlistHash": "0x758f4aa3c5ad0c118c3d7dcc080f5fa1f6a20d46d2a4f0e2739326aa15cceb1b",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "69:3/4/17:0x758f4aa3c5ad0c118c3d7dcc080f5fa1f6a20d46d2a4f0e2739326aa15cceb1b",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 12,
+    "minerOutput": "1100",
+    "referenceOutput": "1101",
+    "sameCycleAsCertificate": true,
+    "input": "0x00060301000404060404040003",
+    "call": "step(859, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 69 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x00060301000404060404040003"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-859.json"
+  },
+  {
+   "taskId": 69,
+   "challenge": "GC-069",
+   "representative": 980,
+   "miners": 1,
+   "ids": [
+    980
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0x4c9a56bfe8deb3bd8999f015f89e2f03903d98a7199247a78e604f7cc56ee31b",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "69:3/4/11:0x4c9a56bfe8deb3bd8999f015f89e2f03903d98a7199247a78e604f7cc56ee31b",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 6,
+    "minerOutput": "1000",
+    "referenceOutput": "1011",
+    "sameCycleAsCertificate": true,
+    "input": "0x06010400040407040504050701",
+    "call": "step(980, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 69 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x06010400040407040504050701"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-980.json"
+  },
+  {
+   "taskId": 69,
+   "challenge": "GC-069",
+   "representative": 5566,
+   "miners": 1,
+   "ids": [
+    5566
+   ],
+   "owners": [
+    "0x091fc6539bc72d3a72c2cda75dced9dfc5686468"
+   ],
+   "netlistHash": "0xe8e652920846b4b21ff8402a153dcb75a9bee7b94839f548a94839e7449de351",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "69:3/4/8:0xe8e652920846b4b21ff8402a153dcb75a9bee7b94839f548a94839e7449de351",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "0000",
+    "referenceOutput": "0010",
+    "sameCycleAsCertificate": true,
+    "input": "0x06020202020506040002020504",
+    "call": "step(5566, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 69 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x06020202020506040002020504"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5566.json"
+  },
+  {
+   "taskId": 69,
+   "challenge": "GC-069",
+   "representative": 6956,
+   "miners": 1,
+   "ids": [
+    6956
+   ],
+   "owners": [
+    "0xaafd54e5549d38edb97ffe70a10d404e41e53967"
+   ],
+   "netlistHash": "0x452e182555d2e0a4680d2d4dae56e8b42c832955a4cf6a1de943b10144e2b9d8",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "69:3/4/10:0x452e182555d2e0a4680d2d4dae56e8b42c832955a4cf6a1de943b10144e2b9d8",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 11,
+    "minerOutput": "0011",
+    "referenceOutput": "0010",
+    "sameCycleAsCertificate": true,
+    "input": "0x07030003060102020202000503",
+    "call": "step(6956, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 69 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x07030003060102020202000503"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6956.json"
+  },
+  {
+   "taskId": 69,
+   "challenge": "GC-069",
+   "representative": 6957,
+   "miners": 1,
+   "ids": [
+    6957
+   ],
+   "owners": [
+    "0x3840951fa874127deb15971801cf49678ac03a3c"
+   ],
+   "netlistHash": "0x1faf3737e9988ffdd0ab096ca666d83bc5e2b997771b22649ff05c1dfb498f9c",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "69:3/4/11:0x1faf3737e9988ffdd0ab096ca666d83bc5e2b997771b22649ff05c1dfb498f9c",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 6,
+    "minerOutput": "1110",
+    "referenceOutput": "1100",
+    "sameCycleAsCertificate": true,
+    "input": "0x02000202020406050305000201",
+    "call": "step(6957, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 69 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x02000202020406050305000201"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6957.json"
+  },
+  {
+   "taskId": 71,
+   "challenge": "GC-071",
+   "representative": 1822,
+   "miners": 1,
+   "ids": [
+    1822
+   ],
+   "owners": [
+    "0x1b9122f922fb77a824d8d253840cc67c38a6e12a"
+   ],
+   "netlistHash": "0x19c64df93eb1bfc25676f0dc088f4996230d48067cd0f4da235f799044ff9743",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "71:6/5/3:0x19c64df93eb1bfc25676f0dc088f4996230d48067cd0f4da235f799044ff9743",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 10,
+    "minerOutput": "10110",
+    "referenceOutput": "00110",
+    "sameCycleAsCertificate": true,
+    "input": "0x1a1200041e2c14321e2214300c",
+    "call": "step(1822, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 71 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x1a1200041e2c14321e2214300c"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1822.json"
+  },
+  {
+   "taskId": 77,
+   "challenge": "GC-077",
+   "representative": 746,
+   "miners": 1,
+   "ids": [
+    746
+   ],
+   "owners": [
+    "0xd7d170561d259c46fb533aae96e22e4c1945a83a"
+   ],
+   "netlistHash": "0x35e052327e58961cb8e636f0d3779b2bf92b0b3ad4d937a55836f39fc691ba51",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "77:4/2/4:0x35e052327e58961cb8e636f0d3779b2bf92b0b3ad4d937a55836f39fc691ba51",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 17,
+    "minerOutput": "10",
+    "referenceOutput": "01",
+    "sameCycleAsCertificate": true,
+    "input": "0x0d09080a0a00040e0f0e090c07070c040c0a00020a08070f",
+    "call": "step(746, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 77 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0d09080a0a00040e0f0e090c07070c040c0a00020a08070f"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-746.json"
+  },
+  {
+   "taskId": 77,
+   "challenge": "GC-077",
+   "representative": 848,
+   "miners": 1,
+   "ids": [
+    848
+   ],
+   "owners": [
+    "0x61e6baeabaf0d6c06cc5cc4f9c2cd72f734bb343"
+   ],
+   "netlistHash": "0x059fed0ba555e73bb38e7ceea85694eba1df54c6458131135b6e35dd79856cd1",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "77:4/2/6:0x059fed0ba555e73bb38e7ceea85694eba1df54c6458131135b6e35dd79856cd1",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 17,
+    "minerOutput": "10",
+    "referenceOutput": "01",
+    "sameCycleAsCertificate": true,
+    "input": "0x0d09080a0a00040e0f0e090c07070c040c0a00020a08070f",
+    "call": "step(848, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 77 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0d09080a0a00040e0f0e090c07070c040c0a00020a08070f"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-848.json"
+  },
+  {
+   "taskId": 81,
+   "challenge": "GC-081",
+   "representative": 1267,
+   "miners": 1,
+   "ids": [
+    1267
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0x7295aed7d4f9726c7e5f63db555f1bc039230a29c0518467a8de05cdf9fc72b0",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "81:11/8/0:0x7295aed7d4f9726c7e5f63db555f1bc039230a29c0518467a8de05cdf9fc72b0",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "01001000",
+    "referenceOutput": "01000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0200",
+    "call": "eval(1267, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 81 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0200"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1267.json"
+  },
+  {
+   "taskId": 81,
+   "challenge": "GC-081",
+   "representative": 3506,
+   "miners": 1,
+   "ids": [
+    3506
+   ],
+   "owners": [
+    "0x8a8e4b14b4617f2941042020001db60d90ce55c0"
+   ],
+   "netlistHash": "0xda266f0e1dd596a7e8d62edcadc2b316fd7c68c269d3728812d2f39bfc8292e2",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "81:11/8/0:0xda266f0e1dd596a7e8d62edcadc2b316fd7c68c269d3728812d2f39bfc8292e2",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "11000000",
+    "referenceOutput": "10000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0100",
+    "call": "eval(3506, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 81 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0100"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3506.json"
+  },
+  {
+   "taskId": 81,
+   "challenge": "GC-081",
+   "representative": 3645,
+   "miners": 1,
+   "ids": [
+    3645
+   ],
+   "owners": [
+    "0x460ae057559c3e792798176fac504ab6cc96ebbf"
+   ],
+   "netlistHash": "0x56e06e70391e460352e361cbb35dab97fb98498ae78e269b6b70615db6885a02",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "81:11/8/0:0x56e06e70391e460352e361cbb35dab97fb98498ae78e269b6b70615db6885a02",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "00000000",
+    "referenceOutput": "00010101",
+    "sameCycleAsCertificate": true,
+    "input": "0x1700",
+    "call": "eval(3645, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 81 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x1700"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3645.json"
+  },
+  {
+   "taskId": 81,
+   "challenge": "GC-081",
+   "representative": 5973,
+   "miners": 1,
+   "ids": [
+    5973
+   ],
+   "owners": [
+    "0x92ffbccab5c63d8715ef10c52419558ca065d75b"
+   ],
+   "netlistHash": "0x2786f9b8883d0640b522c43ef12a20198860229c4a2a7f2a4daa668a17c2c005",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "81:11/8/0:0x2786f9b8883d0640b522c43ef12a20198860229c4a2a7f2a4daa668a17c2c005",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 0,
+    "minerOutput": "00000010",
+    "referenceOutput": "00001010",
+    "sameCycleAsCertificate": true,
+    "input": "0x4c00",
+    "call": "eval(5973, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 81 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x4c00"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5973.json"
+  },
+  {
+   "taskId": 83,
+   "challenge": "GC-083",
+   "representative": 1263,
+   "miners": 1,
+   "ids": [
+    1263
+   ],
+   "owners": [
+    "0xff5c331039b57700ee089091b726dc42c24e6dba"
+   ],
+   "netlistHash": "0x88448cbf2466bcc467b94517f460890c042cfadddfbfa6ab2509a2774b55ed59",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "83:10/12/9:0x88448cbf2466bcc467b94517f460890c042cfadddfbfa6ab2509a2774b55ed59",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "000111110001",
+    "referenceOutput": "000111111111",
+    "sameCycleAsCertificate": true,
+    "input": "0x3e00e0015f02b802",
+    "call": "step(1263, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 83 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x3e00e0015f02b802"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1263.json"
+  },
+  {
+   "taskId": 83,
+   "challenge": "GC-083",
+   "representative": 5573,
+   "miners": 1,
+   "ids": [
+    5573
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0x5fd1fc2fd4ddf76ecd5e4a111175335637764a06d32ab3081861a44e1ad21841",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "83:10/12/5:0x5fd1fc2fd4ddf76ecd5e4a111175335637764a06d32ab3081861a44e1ad21841",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "000111110111",
+    "referenceOutput": "000000000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x8600d901b1002b01",
+    "call": "step(5573, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 83 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x8600d901b1002b01"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5573.json"
+  },
+  {
+   "taskId": 85,
+   "challenge": "GC-085",
+   "representative": 827,
+   "miners": 1,
+   "ids": [
+    827
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0x24f3684c517000fcf41b5539a2864d57222a5ffcfd0f31c1ac29a1dee12fdf5d",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "85:10/7/11:0x24f3684c517000fcf41b5539a2864d57222a5ffcfd0f31c1ac29a1dee12fdf5d",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "0000000",
+    "referenceOutput": "0001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x4200ea006c01ff03",
+    "call": "step(827, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 85 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x4200ea006c01ff03"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-827.json"
+  },
+  {
+   "taskId": 85,
+   "challenge": "GC-085",
+   "representative": 1327,
+   "miners": 1,
+   "ids": [
+    1327
+   ],
+   "owners": [
+    "0x312dfd2a50de9837bea3405ac79078b06017f052"
+   ],
+   "netlistHash": "0x38eedeb08892de1aa1a00c89703c8530971237b6dd8a3d49708894d743c3fec6",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "85:10/7/18:0x38eedeb08892de1aa1a00c89703c8530971237b6dd8a3d49708894d743c3fec6",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "0000000",
+    "referenceOutput": "0001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x4200ea006c01ff03",
+    "call": "step(1327, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 85 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x4200ea006c01ff03"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1327.json"
+  },
+  {
+   "taskId": 85,
+   "challenge": "GC-085",
+   "representative": 2362,
+   "miners": 1,
+   "ids": [
+    2362
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0x1ef5d596ebda0092ce898488d439507399c8ee17f87cac1b64fba48fe33b8b8b",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "85:10/7/10:0x1ef5d596ebda0092ce898488d439507399c8ee17f87cac1b64fba48fe33b8b8b",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "1011100",
+    "referenceOutput": "1011000",
+    "sameCycleAsCertificate": true,
+    "input": "0x4200ea006c01ff03",
+    "call": "step(2362, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 85 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x4200ea006c01ff03"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2362.json"
+  },
+  {
+   "taskId": 85,
+   "challenge": "GC-085",
+   "representative": 2377,
+   "miners": 1,
+   "ids": [
+    2377
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0xb5772a81ac668737c48165fa0c4f67e1cc4fdaf851770e81aecdab58b03d7af2",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "85:10/7/11:0xb5772a81ac668737c48165fa0c4f67e1cc4fdaf851770e81aecdab58b03d7af2",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "1011011",
+    "referenceOutput": "1011111",
+    "sameCycleAsCertificate": true,
+    "input": "0xc20388021c028500",
+    "call": "step(2377, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 85 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xc20388021c028500"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2377.json"
+  },
+  {
+   "taskId": 85,
+   "challenge": "GC-085",
+   "representative": 5571,
+   "miners": 1,
+   "ids": [
+    5571
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0x321f1efb484bda289685a1ba704a21c067a2ab3cfdf0a8e148bc2da8c029154f",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "85:10/7/12:0x321f1efb484bda289685a1ba704a21c067a2ab3cfdf0a8e148bc2da8c029154f",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "0011110",
+    "referenceOutput": "0100000",
+    "sameCycleAsCertificate": true,
+    "input": "0x8c017a026a009501",
+    "call": "step(5571, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 85 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x8c017a026a009501"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5571.json"
+  },
+  {
+   "taskId": 89,
+   "challenge": "GC-089",
+   "representative": 820,
+   "miners": 1,
+   "ids": [
+    820
+   ],
+   "owners": [
+    "0x5a30e1a81cedea0fe80dd47b4fbf1ffb5ef0ce13"
+   ],
+   "netlistHash": "0x7aa210b5fa56bb0779a903001de774337138f654d1ed3b830f2fe63ade107991",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "89:7/11/11:0x7aa210b5fa56bb0779a903001de774337138f654d1ed3b830f2fe63ade107991",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "00000101010",
+    "referenceOutput": "00000001010",
+    "sameCycleAsCertificate": true,
+    "input": "0x7622016e",
+    "call": "step(820, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 89 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x7622016e"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-820.json"
+  },
+  {
+   "taskId": 89,
+   "challenge": "GC-089",
+   "representative": 1264,
+   "miners": 1,
+   "ids": [
+    1264
+   ],
+   "owners": [
+    "0x561d0a6ed89231857aac39bac3ec9e0c72d2e711"
+   ],
+   "netlistHash": "0xda1de7bbbc0ade48ee1f1fda8d1440ac9cd317b36742e7bfdeaf4e6e6355fe17",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "89:7/11/11:0xda1de7bbbc0ade48ee1f1fda8d1440ac9cd317b36742e7bfdeaf4e6e6355fe17",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "00000101010",
+    "referenceOutput": "00000001010",
+    "sameCycleAsCertificate": true,
+    "input": "0x7622016e",
+    "call": "step(1264, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 89 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x7622016e"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1264.json"
+  },
+  {
+   "taskId": 89,
+   "challenge": "GC-089",
+   "representative": 3188,
+   "miners": 1,
+   "ids": [
+    3188
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0x4f609cab539a1985e025b1f5abb3f6ff682e492ea79b03fc537c2f065c426400",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "89:7/11/7:0x4f609cab539a1985e025b1f5abb3f6ff682e492ea79b03fc537c2f065c426400",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "11011100001",
+    "referenceOutput": "00000001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x7e5a7563",
+    "call": "step(3188, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 89 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x7e5a7563"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3188.json"
+  },
+  {
+   "taskId": 89,
+   "challenge": "GC-089",
+   "representative": 7001,
+   "miners": 1,
+   "ids": [
+    7001
+   ],
+   "owners": [
+    "0x3840951fa874127deb15971801cf49678ac03a3c"
+   ],
+   "netlistHash": "0xb7c7365bc6fc6913f3bf8859e80c01ca25ce17c48dc479162750d183d7cfe243",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "89:7/11/7:0xb7c7365bc6fc6913f3bf8859e80c01ca25ce17c48dc479162750d183d7cfe243",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 3,
+    "minerOutput": "11011000000",
+    "referenceOutput": "01001000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x3f7a1638",
+    "call": "step(7001, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 89 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x3f7a1638"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-7001.json"
+  },
+  {
+   "taskId": 91,
+   "challenge": "GC-091",
+   "representative": 850,
+   "miners": 1,
+   "ids": [
+    850
+   ],
+   "owners": [
+    "0x548c4cbf537f0d96a017c8928b50e2c6e331b430"
+   ],
+   "netlistHash": "0x5d9ece4cc1d031826262e42b09550849616512660898d316c9d3e5d3a486886b",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "91:6/8/5:0x5d9ece4cc1d031826262e42b09550849616512660898d316c9d3e5d3a486886b",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 6,
+    "minerOutput": "11100111",
+    "referenceOutput": "11100011",
+    "sameCycleAsCertificate": true,
+    "input": "0x3731042b2028383d",
+    "call": "step(850, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 91 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x3731042b2028383d"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-850.json"
+  },
+  {
+   "taskId": 93,
+   "challenge": "GC-093",
+   "representative": 1262,
+   "miners": 1,
+   "ids": [
+    1262
+   ],
+   "owners": [
+    "0xff5c331039b57700ee089091b726dc42c24e6dba"
+   ],
+   "netlistHash": "0xc3eb8718ab3fac93f07c287630e8ec37f371606d84dff02e69b3514aae926998",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "93:10/4/3:0xc3eb8718ab3fac93f07c287630e8ec37f371606d84dff02e69b3514aae926998",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 4,
+    "minerOutput": "0100",
+    "referenceOutput": "0101",
+    "sameCycleAsCertificate": true,
+    "input": "0xf602b2036402080028008f02",
+    "call": "step(1262, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 93 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xf602b2036402080028008f02"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1262.json"
+  },
+  {
+   "taskId": 93,
+   "challenge": "GC-093",
+   "representative": 5574,
+   "miners": 1,
+   "ids": [
+    5574
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0xa349cd3519edacadb9cab73db332e660bd6ef788aae904b4f33a4a301242bcba",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "93:10/4/4:0xa349cd3519edacadb9cab73db332e660bd6ef788aae904b4f33a4a301242bcba",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "0100",
+    "referenceOutput": "0101",
+    "sameCycleAsCertificate": true,
+    "input": "0x9a0368000c03b602be01ba02",
+    "call": "step(5574, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 93 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x9a0368000c03b602be01ba02"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5574.json"
+  },
+  {
+   "taskId": 94,
+   "challenge": "GC-094",
+   "representative": 617,
+   "miners": 2,
+   "ids": [
+    617,
+    2180
+   ],
+   "owners": [
+    "0x79e2a629ad77a45b824cd9c3fd5afde9696601ce",
+    "0x42b342a13a4e517a3b55bc835dfa913c1bd45c67"
+   ],
+   "netlistHash": "0x796d2aa1d03566336c3e97e7a6d6ffcb985e09fd1ac9b8e0b7fdaccabd48676a",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "94:2/11/3:0x796d2aa1d03566336c3e97e7a6d6ffcb985e09fd1ac9b8e0b7fdaccabd48676a",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 4,
+    "minerOutput": "00000000001",
+    "referenceOutput": "00000000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0001020200",
+    "call": "step(617, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 94 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0001020200"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-617.json"
+  },
+  {
+   "taskId": 94,
+   "challenge": "GC-094",
+   "representative": 2346,
+   "miners": 1,
+   "ids": [
+    2346
+   ],
+   "owners": [
+    "0xf28f28fbac9f00e2fb1c99ae879fba40df183f26"
+   ],
+   "netlistHash": "0xd25b3900d1732697f4895ea4ee5ef2454c776e42f6664529db8c4dbd134cd85a",
+   "firstFailure": {
+    "index": 17,
+    "cycle": 4,
+    "input": "0x0302000200",
+    "expected": "0x00000000000001000004",
+    "got": "10000000000"
+   },
+   "liveCheck": {
+    "shape": "94:2/11/2:0xd25b3900d1732697f4895ea4ee5ef2454c776e42f6664529db8c4dbd134cd85a",
+    "status": "confirmed-fail",
+    "class": "A",
+    "cycle": 4,
+    "liveOutput": "10000000000",
+    "expectedOutput": "00000000001",
+    "ourOutput": "10000000000",
+    "agreesWithOurEvaluator": true,
+    "call": "step(2346, 0x0302000200) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2346.json"
+  },
+  {
+   "taskId": 94,
+   "challenge": "GC-094",
+   "representative": 2794,
+   "miners": 1,
+   "ids": [
+    2794
+   ],
+   "owners": [
+    "0x62ae0b5812db2a5bd1bd54428a699ec3f7271317"
+   ],
+   "netlistHash": "0x271690cf8c3af232f1a56b0cd3bdb25a3ac84124c8ae4ce2cf6c3020da925868",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "94:2/11/3:0x271690cf8c3af232f1a56b0cd3bdb25a3ac84124c8ae4ce2cf6c3020da925868",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 4,
+    "minerOutput": "00000000001",
+    "referenceOutput": "00000000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0002020200",
+    "call": "step(2794, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 94 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0002020200"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2794.json"
+  },
+  {
+   "taskId": 94,
+   "challenge": "GC-094",
+   "representative": 5576,
+   "miners": 1,
+   "ids": [
+    5576
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0x37c8ef52e5cd262db1c2b96893d4e78acdaa36915704e808d0aa683c59915fd8",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "94:2/11/3:0x37c8ef52e5cd262db1c2b96893d4e78acdaa36915704e808d0aa683c59915fd8",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 4,
+    "minerOutput": "10000000000",
+    "referenceOutput": "00000000001",
+    "sameCycleAsCertificate": true,
+    "input": "0x0002000200",
+    "call": "step(5576, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 94 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0002000200"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5576.json"
+  },
+  {
+   "taskId": 94,
+   "challenge": "GC-094",
+   "representative": 6032,
+   "miners": 1,
+   "ids": [
+    6032
+   ],
+   "owners": [
+    "0x7b653fe7bc46e8a199a25f2227dbcab1954b4150"
+   ],
+   "netlistHash": "0x6320b4ccf3d6354206b3ca412232ceddc982e912c5d30236879fe4adda12e72c",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "94:2/11/3:0x6320b4ccf3d6354206b3ca412232ceddc982e912c5d30236879fe4adda12e72c",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 4,
+    "minerOutput": "00000000001",
+    "referenceOutput": "00000000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0001020200",
+    "call": "step(6032, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 94 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0001020200"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6032.json"
+  },
+  {
+   "taskId": 94,
+   "challenge": "GC-094",
+   "representative": 6965,
+   "miners": 1,
+   "ids": [
+    6965
+   ],
+   "owners": [
+    "0x3840951fa874127deb15971801cf49678ac03a3c"
+   ],
+   "netlistHash": "0x1b784a25feb2bbe7885054a4e084c448e49f7af436df1eb0edb3fd5e4ede50d6",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "94:2/11/3:0x1b784a25feb2bbe7885054a4e084c448e49f7af436df1eb0edb3fd5e4ede50d6",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 4,
+    "minerOutput": "10000000000",
+    "referenceOutput": "00000000001",
+    "sameCycleAsCertificate": true,
+    "input": "0x0002000200",
+    "call": "step(6965, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 94 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0002000200"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6965.json"
+  },
+  {
+   "taskId": 95,
+   "challenge": "GC-095",
+   "representative": 2783,
+   "miners": 1,
+   "ids": [
+    2783
+   ],
+   "owners": [
+    "0x7bbc0a984a26a10e1bb5d4d106c27bc1cd45ee16"
+   ],
+   "netlistHash": "0xaf7d057d2595a3ddf5db041946a31cf31987daa1b4dc25c9b2e8c36927ad3bb4",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "95:7/10/5:0xaf7d057d2595a3ddf5db041946a31cf31987daa1b4dc25c9b2e8c36927ad3bb4",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "0100000000",
+    "referenceOutput": "0100000001",
+    "sameCycleAsCertificate": true,
+    "input": "0x2e2c56147c2a0f",
+    "call": "step(2783, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 95 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x2e2c56147c2a0f"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2783.json"
+  },
+  {
+   "taskId": 95,
+   "challenge": "GC-095",
+   "representative": 5575,
+   "miners": 1,
+   "ids": [
+    5575
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0x4b7435786c330cf2202e75214ef98fce72d7de4c4df1b1759481cba455393d3a",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "95:7/10/4:0x4b7435786c330cf2202e75214ef98fce72d7de4c4df1b1759481cba455393d3a",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "0100000000",
+    "referenceOutput": "0100000001",
+    "sameCycleAsCertificate": true,
+    "input": "0x2e2c56147c2a0f",
+    "call": "step(5575, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 95 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x2e2c56147c2a0f"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5575.json"
+  },
+  {
+   "taskId": 96,
+   "challenge": "GC-096",
+   "representative": 743,
+   "miners": 1,
+   "ids": [
+    743
+   ],
+   "owners": [
+    "0xbbdeaebbc93b51d467d523f2458ba0226b91ed46"
+   ],
+   "netlistHash": "0x9d98d4b57a5d5e14708895169a3bc6014e3270e95d59f2fdca54dca282b2d931",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "96:9/4/5:0x9d98d4b57a5d5e14708895169a3bc6014e3270e95d59f2fdca54dca282b2d931",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 7,
+    "minerOutput": "0001",
+    "referenceOutput": "0010",
+    "sameCycleAsCertificate": true,
+    "input": "0x2b01ad003a00b0001e012401b8012a00",
+    "call": "step(743, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 96 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x2b01ad003a00b0001e012401b8012a00"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-743.json"
+  },
+  {
+   "taskId": 96,
+   "challenge": "GC-096",
+   "representative": 1326,
+   "miners": 1,
+   "ids": [
+    1326
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0x34aa58959380e9ba0d9b13b0c5b3e3aed61cb6e6753a703c30f6293717aafb1a",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "96:9/4/4:0x34aa58959380e9ba0d9b13b0c5b3e3aed61cb6e6753a703c30f6293717aafb1a",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 7,
+    "minerOutput": "0001",
+    "referenceOutput": "0010",
+    "sameCycleAsCertificate": true,
+    "input": "0x2b01ad003a00b0001e012401b8012a00",
+    "call": "step(1326, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 96 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x2b01ad003a00b0001e012401b8012a00"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1326.json"
+  },
+  {
+   "taskId": 96,
+   "challenge": "GC-096",
+   "representative": 2239,
+   "miners": 1,
+   "ids": [
+    2239
+   ],
+   "owners": [
+    "0x931ea20d38ea9dc81cf1a459ee0db72406b98f80"
+   ],
+   "netlistHash": "0xcfb0602da658b321bcf053b922d9f03a034e86227bf2ed305e676dfc2a85aef4",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "96:9/4/10:0xcfb0602da658b321bcf053b922d9f03a034e86227bf2ed305e676dfc2a85aef4",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 7,
+    "minerOutput": "1000",
+    "referenceOutput": "0001",
+    "sameCycleAsCertificate": true,
+    "input": "0xa10161018b00410066019c01fe007301",
+    "call": "step(2239, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 96 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xa10161018b00410066019c01fe007301"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2239.json"
+  },
+  {
+   "taskId": 96,
+   "challenge": "GC-096",
+   "representative": 5570,
+   "miners": 1,
+   "ids": [
+    5570
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0x8e44a76f542d49d37e77f3bfc02485ffe0892d8c7ec897b7377b0cabffb88058",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "96:9/4/4:0x8e44a76f542d49d37e77f3bfc02485ffe0892d8c7ec897b7377b0cabffb88058",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 7,
+    "minerOutput": "1100",
+    "referenceOutput": "0001",
+    "sameCycleAsCertificate": true,
+    "input": "0x98007500aa007800fa01a60112014a01",
+    "call": "step(5570, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 96 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x98007500aa007800fa01a60112014a01"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5570.json"
+  },
+  {
+   "taskId": 97,
+   "challenge": "GC-097",
+   "representative": 857,
+   "miners": 1,
+   "ids": [
+    857
+   ],
+   "owners": [
+    "0xd6b7687f0397c885f71b488fb1ba597f3c468c17"
+   ],
+   "netlistHash": "0x1155e3a0767031949fbbacda37a59059a36c8852dae2acbbfd3c57708a47459a",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "97:6/7/24:0x1155e3a0767031949fbbacda37a59059a36c8852dae2acbbfd3c57708a47459a",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "0010101",
+    "referenceOutput": "0110101",
+    "sameCycleAsCertificate": true,
+    "input": "0x35030622160e23",
+    "call": "step(857, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 97 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x35030622160e23"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-857.json"
+  },
+  {
+   "taskId": 97,
+   "challenge": "GC-097",
+   "representative": 1275,
+   "miners": 1,
+   "ids": [
+    1275
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0xf859385413272e066f1f17a24dba21c9196e774b1539638ab26ef5aa9f20fc14",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "97:6/7/23:0xf859385413272e066f1f17a24dba21c9196e774b1539638ab26ef5aa9f20fc14",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 5,
+    "minerOutput": "0010101",
+    "referenceOutput": "0110101",
+    "sameCycleAsCertificate": true,
+    "input": "0x35030622160e23",
+    "call": "step(1275, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 97 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x35030622160e23"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-1275.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 2787,
+   "miners": 2,
+   "ids": [
+    2787,
+    3187
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0x1ab43897cd5f0a1de081a2abafe1008dd770f2e7982f198fafc70fc86870e26f",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/10:0x1ab43897cd5f0a1de081a2abafe1008dd770f2e7982f198fafc70fc86870e26f",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 1,
+    "minerOutput": "10001000",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0xe6068a17d30c",
+    "call": "step(2787, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xe6068a17d30c"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2787.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 819,
+   "miners": 1,
+   "ids": [
+    819
+   ],
+   "owners": [
+    "0x312dfd2a50de9837bea3405ac79078b06017f052"
+   ],
+   "netlistHash": "0x286459d31ad2fbdfa149fe43a5e2b9862c0dccbd7b9ad493c556c07b6674a058",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/13:0x286459d31ad2fbdfa149fe43a5e2b9862c0dccbd7b9ad493c556c07b6674a058",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x5f1702022701",
+    "call": "step(819, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x5f1702022701"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-819.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 2238,
+   "miners": 1,
+   "ids": [
+    2238
+   ],
+   "owners": [
+    "0x79e2a629ad77a45b824cd9c3fd5afde9696601ce"
+   ],
+   "netlistHash": "0xcc35cff5d272c79eb7fc7fb18cf3f9321a5acce8118942a4c262fe57aa10871e",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/16:0xcc35cff5d272c79eb7fc7fb18cf3f9321a5acce8118942a4c262fe57aa10871e",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x22034a1a0913",
+    "call": "step(2238, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x22034a1a0913"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2238.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 2782,
+   "miners": 1,
+   "ids": [
+    2782
+   ],
+   "owners": [
+    "0xd74807f97b2e8a6f04f614d37da18c6c07497ba8"
+   ],
+   "netlistHash": "0x1835867d1c901c1534d4f2d3ab74f13db47b479e6116582d84e774bb912c9fe1",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/8:0x1835867d1c901c1534d4f2d3ab74f13db47b479e6116582d84e774bb912c9fe1",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "10000000",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x3016f913de02",
+    "call": "step(2782, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x3016f913de02"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2782.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 2921,
+   "miners": 1,
+   "ids": [
+    2921
+   ],
+   "owners": [
+    "0x4e9cf52205830405c2f932ec27ee9f80bb49b1b1"
+   ],
+   "netlistHash": "0xbb85e602e08f40c46760b81355cd466348c9343930b915b0e6931fdebed5e7b9",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/7:0xbb85e602e08f40c46760b81355cd466348c9343930b915b0e6931fdebed5e7b9",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x5f1702022701",
+    "call": "step(2921, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x5f1702022701"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2921.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 2963,
+   "miners": 1,
+   "ids": [
+    2963
+   ],
+   "owners": [
+    "0x4bceaec0a2ce0ce6d939c15f96e0119354a83d1a"
+   ],
+   "netlistHash": "0x23483cfc8d7167a27d8b6ec1318c09ffe5399d7733c9f4eb46392dd052098824",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/7:0x23483cfc8d7167a27d8b6ec1318c09ffe5399d7733c9f4eb46392dd052098824",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x5f1702022701",
+    "call": "step(2963, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x5f1702022701"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-2963.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3191,
+   "miners": 1,
+   "ids": [
+    3191
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0xf862e43a64c2ddca0370b8e9679362f4619e67b09c9e2294c0a1602314bd738e",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/10:0xf862e43a64c2ddca0370b8e9679362f4619e67b09c9e2294c0a1602314bd738e",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 1,
+    "minerOutput": "00011110",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0xe6068a17d30c",
+    "call": "step(3191, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xe6068a17d30c"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3191.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3224,
+   "miners": 1,
+   "ids": [
+    3224
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0x2a5fb9bf7170d3f4d5febc4e7ab5add2519a27eb1dac78625651857fba6c746e",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/10:0x2a5fb9bf7170d3f4d5febc4e7ab5add2519a27eb1dac78625651857fba6c746e",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 1,
+    "minerOutput": "00011110",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0xe6068a17d30c",
+    "call": "step(3224, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xe6068a17d30c"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3224.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3257,
+   "miners": 1,
+   "ids": [
+    3257
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0xe43a4a11a65e27e9c5357b3b71777ba75ec716c116324b63bfc6ebf604c1666b",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/8:0xe43a4a11a65e27e9c5357b3b71777ba75ec716c116324b63bfc6ebf604c1666b",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 1,
+    "minerOutput": "00011110",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0xe6068a17d30c",
+    "call": "step(3257, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xe6068a17d30c"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3257.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3354,
+   "miners": 1,
+   "ids": [
+    3354
+   ],
+   "owners": [
+    "0xcadd7dc7c4c63e413c4e5b9c20c387c45cad4f7d"
+   ],
+   "netlistHash": "0xf91b035d25c1ec0624dc262cf11d5643e8954c918b68e305b031749a62f758a0",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/5:0xf91b035d25c1ec0624dc262cf11d5643e8954c918b68e305b031749a62f758a0",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x5f1702022701",
+    "call": "step(3354, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x5f1702022701"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3354.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3468,
+   "miners": 1,
+   "ids": [
+    3468
+   ],
+   "owners": [
+    "0xa53553adbb0f200298bd0cffc748c952da8a61df"
+   ],
+   "netlistHash": "0x893df24daf42db32abb5a1102a200a2ff789b06d8093d503c3caf5bb01c69583",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/5:0x893df24daf42db32abb5a1102a200a2ff789b06d8093d503c3caf5bb01c69583",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "01000100",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0e01f20cd907",
+    "call": "step(3468, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0e01f20cd907"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3468.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3482,
+   "miners": 1,
+   "ids": [
+    3482
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0x8eb56680aa08b5614fd2ccb379e91d54320a0086aea8bad154898deaf5e4c4f5",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/11:0x8eb56680aa08b5614fd2ccb379e91d54320a0086aea8bad154898deaf5e4c4f5",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "10000000",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0xe6068a17d30c",
+    "call": "step(3482, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0xe6068a17d30c"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3482.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 3587,
+   "miners": 1,
+   "ids": [
+    3587
+   ],
+   "owners": [
+    "0x82df60f57d400549ad45ac92ecd615f1869c125c"
+   ],
+   "netlistHash": "0x169e84168356a07a77c13986e100a6a061bb97a34532717ac443078b50599305",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/10:0x169e84168356a07a77c13986e100a6a061bb97a34532717ac443078b50599305",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00101010",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x0913f61ea613",
+    "call": "step(3587, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x0913f61ea613"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-3587.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 5569,
+   "miners": 1,
+   "ids": [
+    5569
+   ],
+   "owners": [
+    "0x83aebacc9ecd0c2c50f4de77e2019820ce4b7ab3"
+   ],
+   "netlistHash": "0x9e717a11626a1f3b97dcb4655f1f171a996aa945301d03be11a6336127035ee3",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/9:0x9e717a11626a1f3b97dcb4655f1f171a996aa945301d03be11a6336127035ee3",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x5f1702022701",
+    "call": "step(5569, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x5f1702022701"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-5569.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 6634,
+   "miners": 1,
+   "ids": [
+    6634
+   ],
+   "owners": [
+    "0x072ac081e13492b25b9567c05b25ebe0e68d2589"
+   ],
+   "netlistHash": "0x11bc46cddf184fdea4e8cf2dc4986e939a3514e272cf03020b348b22eb89d8d3",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/172:0x11bc46cddf184fdea4e8cf2dc4986e939a3514e272cf03020b348b22eb89d8d3",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00011110",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x3a05cf13e912",
+    "call": "step(6634, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x3a05cf13e912"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6634.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 6951,
+   "miners": 1,
+   "ids": [
+    6951
+   ],
+   "owners": [
+    "0x61e6baeabaf0d6c06cc5cc4f9c2cd72f734bb343"
+   ],
+   "netlistHash": "0xd8bd34f67dfe5f9ebd7231aac670a9343e2f80c4ebfbfd4a4fbd488cfd0c26d6",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/7:0xd8bd34f67dfe5f9ebd7231aac670a9343e2f80c4ebfbfd4a4fbd488cfd0c26d6",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x22034a1a0913",
+    "call": "step(6951, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x22034a1a0913"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6951.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 6952,
+   "miners": 1,
+   "ids": [
+    6952
+   ],
+   "owners": [
+    "0x561d0a6ed89231857aac39bac3ec9e0c72d2e711"
+   ],
+   "netlistHash": "0xe100cd4d26f61fd5f48f595fc88e06ff58f36944fe5914a9258f1b25a6d661ca",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/7:0xe100cd4d26f61fd5f48f595fc88e06ff58f36944fe5914a9258f1b25a6d661ca",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "00000000",
+    "referenceOutput": "10001000",
+    "sameCycleAsCertificate": true,
+    "input": "0x22034a1a0913",
+    "call": "step(6952, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x22034a1a0913"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6952.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 6953,
+   "miners": 1,
+   "ids": [
+    6953
+   ],
+   "owners": [
+    "0x16b2b69641a510c19b5bd4135eb65afe4acb29cd"
+   ],
+   "netlistHash": "0x704fe2978f38fb465ca9c0bd18c3a6826776cda024cc6702e5cfa9a1ebe16312",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/20:0x704fe2978f38fb465ca9c0bd18c3a6826776cda024cc6702e5cfa9a1ebe16312",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "10001000",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x02154614b210",
+    "call": "step(6953, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x02154614b210"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6953.json"
+  },
+  {
+   "taskId": 99,
+   "challenge": "GC-099",
+   "representative": 6954,
+   "miners": 1,
+   "ids": [
+    6954
+   ],
+   "owners": [
+    "0x5d476287f8119e40f139913c62dd0321c3a420e6"
+   ],
+   "netlistHash": "0xdf65892ef1752db62e10a7546a5866b101f2f4d9d806b54d2b2a4de9baaff352",
+   "firstFailure": null,
+   "liveCheck": {
+    "shape": "99:13/8/20:0xdf65892ef1752db62e10a7546a5866b101f2f4d9d806b54d2b2a4de9baaff352",
+    "status": "confirmed-fail",
+    "class": "B",
+    "cycle": 2,
+    "minerOutput": "10001000",
+    "referenceOutput": "00000000",
+    "sameCycleAsCertificate": true,
+    "input": "0x02154614b210",
+    "call": "step(6954, …) on 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6 vs 99 on 0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c, input 0x02154614b210"
+   },
+   "certificate": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6-6954.json"
+  }
+ ]
+}

@@ -45,29 +45,45 @@ async function retry(fn, tries = 6) {
   }
 }
 
-async function liveCheck(provider, cert) {
-  const d = cert.design, ff = cert.officialVectors.firstFailure, cycles = Math.max(1, cert.challenge.cycles ?? 1);
-  if (!ff) return { status: 'no-official-failure', note: 'this certificate failed on a reference-equivalence divergence, not an official vector' };
-  if (d.gates > MAX_GATES_ONE_CALL) return { status: 'too-large', note: `${d.gates} gates is over what one eval/step call can run (~${MAX_GATES_ONE_CALL})` };
-  const proc = new Contract(d.processor, ABI, provider);
-  const inFrame = Math.ceil(d.nIn / 8), outFrame = Math.ceil(d.nOut / 8);
-  const input = hexToBytes(ff.input), expected = hexToBytes(ff.expected);
-  let state = d.nState ? bytesToHex(new Uint8Array(Math.ceil(d.nState / 8))) : '0x';
-  let got = null;
-  for (let k = 0; k <= ff.cycle; k++) {
-    const frame = bytesToHex(input.slice(k * inFrame, (k + 1) * inFrame));
+// Run frames through one circuit on chain: eval for a stateless one, step cycle by cycle from the zero state otherwise.
+async function liveRun(provider, processor, id, nIn, nOut, nState, frames) {
+  const proc = new Contract(processor, ABI, provider);
+  let state = nState ? bytesToHex(new Uint8Array(Math.ceil(nState / 8))) : '0x';
+  const outs = [];
+  for (const frame of frames) {
     let out;
-    if (d.nState > 0) { const r = await retry(() => proc.step(d.id, state, frame)); state = r.newState ?? r[0]; out = r.outputs ?? r[1]; }
-    else out = await retry(() => proc.eval(d.id, frame));
-    got = unpack(hexToBytes(out), d.nOut);
+    if (nState > 0) { const r = await retry(() => proc.step(id, state, frame)); state = r.newState ?? r[0]; out = r.outputs ?? r[1]; }
+    else out = await retry(() => proc.eval(id, frame));
+    outs.push(unpack(hexToBytes(out), nOut).join(''));
   }
-  const exp = unpack(expected.slice(ff.cycle * outFrame, (ff.cycle + 1) * outFrame), d.nOut);
-  const live = got.join('');
+  return outs;
+}
+const splitFrames = (hex, nIn, cycles) => { const w = Math.ceil(nIn / 8), b = hexToBytes(hex); return Array.from({ length: cycles }, (_, k) => bytesToHex(b.slice(k * w, (k + 1) * w))); };
+
+async function liveCheck(provider, cert) {
+  const d = cert.design, ref = cert.reference, ff = cert.officialVectors.firstFailure, cycles = Math.max(1, cert.challenge.cycles ?? 1);
+  if (Math.max(d.gates, ref.gates) > MAX_GATES_ONE_CALL) return { status: 'too-large', note: `${Math.max(d.gates, ref.gates)} gates is over what one eval/step call can run (~${MAX_GATES_ONE_CALL})` };
+  if (ff) {
+    // class A: the miner fails a published vector. TapeOut's contract must also differ from the published expected output.
+    const frames = splitFrames(ff.input, d.nIn, ff.cycle + 1);
+    const outs = await liveRun(provider, d.processor, d.id, d.nIn, d.nOut, d.nState, frames);
+    const exp = unpack(hexToBytes(ff.expected).slice(ff.cycle * Math.ceil(d.nOut / 8), (ff.cycle + 1) * Math.ceil(d.nOut / 8)), d.nOut).join('');
+    const live = outs[ff.cycle];
+    return { status: live !== exp ? 'confirmed-fail' : 'NOT-CONFIRMED', class: 'A', cycle: ff.cycle, liveOutput: live, expectedOutput: exp, ourOutput: String(ff.got), agreesWithOurEvaluator: live === String(ff.got), call: `${d.nState > 0 ? 'step' : 'eval'}(${d.id}, ${ff.input}) on ${d.processor}` };
+  }
+  // class B: the miner passes every published vector but differs from the official reference circuit. Run BOTH on chain.
+  const sw = cert.sweeps.find((x) => x.mismatches > 0);
+  const input = cert.firstFailingInput;
+  if (!sw || !input) return { status: 'no-failure-recorded', note: 'the certificate records no failing input' };
+  const nCycles = d.nState > 0 ? cycles : 1;
+  const frames = splitFrames(input, d.nIn, nCycles);
+  const [mine, theirs] = [await liveRun(provider, d.processor, d.id, d.nIn, d.nOut, d.nState, frames), await liveRun(provider, ref.processor, ref.id, ref.nIn, ref.nOut, ref.nState, frames)];
+  const k = mine.findIndex((o, i) => o !== theirs[i]);
+  const expectedCycle = sw.firstCycle ?? 0;
   return {
-    status: got.join('') !== exp.join('') ? 'confirmed-fail' : 'NOT-CONFIRMED',
-    cycle: ff.cycle, liveOutput: live, expectedOutput: exp.join(''), ourOutput: String(ff.got),
-    agreesWithOurEvaluator: live === String(ff.got),
-    call: d.nState > 0 ? `step(${d.id}, state, frame) x${ff.cycle + 1} from zero state` : `eval(${d.id}, ${ff.input})`,
+    status: k >= 0 ? 'confirmed-fail' : 'NOT-CONFIRMED', class: 'B', cycle: k, minerOutput: k >= 0 ? mine[k] : null, referenceOutput: k >= 0 ? theirs[k] : null,
+    sameCycleAsCertificate: k === expectedCycle, input,
+    call: `${d.nState > 0 ? 'step' : 'eval'}(${d.id}, …) on ${d.processor} vs ${ref.id} on ${ref.processor}, input ${input}`,
   };
 }
 
@@ -122,25 +138,60 @@ L.push(`Read-only, off-chain, reproducible. Chain 196 at block ${index.block} ($
 L.push('## Headline', '');
 L.push(`- **${totalMiners.toLocaleString('en')} miners have claimed a challenge** on FabX's miner processor \`${MINER_PROCESSOR}\` (${index.totals.registeredMiners.toLocaleString('en')} circuits are registered as miners; the rest named no challenge, so there is no reference to certify them against).`);
 L.push(`- They fall in **${index.shapes.length.toLocaleString('en')} groups** of byte-identical netlist per challenge. Every miner in a group behaves identically, so one certificate covers the whole group.`);
+const failA = fails.filter((r) => r.cert.officialVectors.firstFailure), failB = fails.filter((r) => !r.cert.officialVectors.firstFailure);
+const sum = (list) => list.reduce((t, r) => t + r.g.count, 0);
+const certifiedRows = rows.filter((r) => r.verdict === 'certified');
+const how = (r) => {
+  const c = r.cert, sw = c.sweeps;
+  if (c.design.nIn === 0) return 'no inputs: the published vectors replayed off-chain (the vectors are its whole behaviour)';
+  const where = c.job ? 'settled as an Overclock job' : 'replayed off-chain';
+  if (sw.some((x) => x.kind === 'reset-sequences')) return sw[0].exhaustive ? `every input sequence of the challenge's length from reset, ${where}` : `4,096 pseudo-random input sequences from reset, ${where}`;
+  if (sw.some((x) => x.kind === 'truth-table')) return `every possible input, ${where}`;
+  if (c.design.nState > 0) return `published vectors settled as an Overclock job + a 1,023 to 32,766-beat free-running LFSR sweep; also replayed on 4,096 reset sequences with the same verdict`;
+  return `the first 4,096 inputs of an LFSR order, ${where}`;
+};
+const how2 = new Map();
+for (const r of certifiedRows) { const h = how(r); const e = how2.get(h) ?? { g: 0, m: 0 }; e.g++; e.m += r.g.count; how2.set(h, e); }
+const settledN = rows.filter((r) => r.cert?.job).length;
 L.push('', '| Verdict | Groups | Miners | Share of miners |', '|---|---:|---:|---:|');
-const label = { certified: 'certified (matches the official reference on every vector)', failed: 'fail (differs from the official reference on a published vector)', 'unsound-reference': 'unsound reference (the challenge itself cannot tell right from wrong)', error: 'error (the run did not finish)', pending: 'not yet run' };
-for (const v of verdicts) if (v !== 'pending' || shapeCount(v)) L.push(`| ${label[v]} | ${shapeCount(v)} | ${minerCount(v).toLocaleString('en')} | ${pct(minerCount(v), totalMiners)} |`);
-L.push('', `Of the ${fails.length} failing groups, ${confirmed.length} were re-checked by a second, independent path (below) and the result is recorded in each row.`, '');
-L.push('What "fail" means, precisely: the miner\'s netlist, run by our evaluator and settled as an Overclock job on a local chain, produces a different output from the official reference on a vector FabX publishes. It is not a claim about intent. What "unsound reference" means: the reference circuit FabX chose for that challenge emits one constant output, so passing it proves nothing; we say so rather than certify.', '');
-L.push('Humility notes: the verdicts rest on the vectors FabX publishes for each challenge (`https://api.fabx.tech/v1/pod/tasks/<id>/vectors`) and on our reading of the TAP-02 packing; a miner can pass every published vector and still be wrong on an input FabX did not publish, unless the challenge is exhaustive (the certificate says which). The second path below is a check on our evaluator, not on FabX\'s vectors.', '');
+L.push(`| **certified**: matches the official reference on every published vector and on the sweep | ${shapeCount('certified')} | ${minerCount('certified').toLocaleString('en')} | ${pct(minerCount('certified'), totalMiners)} |`);
+L.push(`| **fail A**: gives a different output from FabX's expected output on a published vector | ${failA.length} | ${sum(failA)} | ${pct(sum(failA), totalMiners)} |`);
+L.push(`| **fail B**: passes every published vector, differs from the official reference circuit on other inputs | ${failB.length} | ${sum(failB)} | ${pct(sum(failB), totalMiners)} |`);
+L.push(`| **unsound reference**: the challenge's own reference gives one constant output, so no verdict is possible | ${shapeCount('unsound-reference')} | ${minerCount('unsound-reference').toLocaleString('en')} | ${pct(minerCount('unsound-reference'), totalMiners)} |`);
+L.push(`| **error**: the run did not finish | ${shapeCount('error')} | ${minerCount('error')} | ${pct(minerCount('error'), totalMiners)} |`);
+if (shapeCount('pending')) L.push(`| not yet run | ${shapeCount('pending')} | ${minerCount('pending')} | ${pct(minerCount('pending'), totalMiners)} |`);
+L.push('', `${settledN} of ${rows.length} certificates were settled as an Overclock job on a local chain (chain 31337). The rest were replayed off-chain by the TAP-02 evaluator: for sequential miners, settling the official-vector bench is quadratic in the frames and was measured at 100 to 850 seconds per group even for the smallest, with most groups ten times larger. The evaluator itself is checked against TapeOut's live \`eval\`/\`step\` (\`docs/conformance.json\`), every settled certificate was re-run off-chain (\`node scripts/certify-all.js validate\`) and agreed, and every FAIL is re-checked live below.`, '');
+L.push(`Of the ${fails.length} failing groups, ${confirmed.length} were re-checked by a second, independent path (below) and the result is recorded in each row.`, '');
+L.push('How each certified group was checked (miners, not groups, so the weight is visible):', '', '| Evidence | Groups | Miners |', '|---|---:|---:|');
+for (const [h, e] of [...how2].sort((x, y) => y[1].m - x[1].m)) L.push(`| ${h} | ${e.g} | ${e.m.toLocaleString('en')} |`);
+L.push('', 'A "certified" miner passed everything above and nothing more is claimed: for the groups checked on sampled sequences or a capped sweep, an input outside the sample could still differ.', '');
+L.push('What "fail" means, precisely: the miner\'s netlist, replayed on a published vector (A) or swept against the official reference circuit (B), produces a different output from what FabX\'s own data says it should. It is a claim about the circuit, not about anyone\'s intent. "Unsound reference": the reference circuit FabX chose for that challenge emits one constant output on every published vector, so passing it proves nothing; we say so rather than certify.', '');
+L.push('Humility notes: the verdicts rest on the vectors FabX publishes for each challenge (`https://api.fabx.tech/v1/pod/tasks/<id>/vectors`) and on our reading of the TAP-02 packing. Class B is a difference from the reference circuit on inputs FabX did not publish; it does not say FabX\'s verifier would reject the miner. Sequential miners are compared only over the challenge\'s own number of cycles from reset, because behaviour past that horizon is not part of the challenge. TapeOut\'s `eval`/`step` calls are free reads on mainnet and nothing was sent anywhere.', '');
 
 L.push('## Failing miners', '');
 if (!fails.length) L.push('None.', '');
 else {
-  L.push('One row per group of identical netlists. "Expected" and "got" are the output bits of the failing cycle (bit 0 first). "Live eval/step" is TapeOut\'s own contract, called read-only on the same input.', '');
-  L.push('| Challenge | Representative · group | Owner(s) | First failing vector | Cycle | Expected | Got (ours) | Live eval/step | Netlist |', '|---|---|---|---|---:|---|---|---|---|');
-  for (const r of fails) {
+  const A = failA, B = failB;
+  const minersIn = (list) => list.reduce((t, r) => t + r.g.count, 0);
+  L.push(`There are two kinds of failure, and they should not be read as the same claim:`, '',
+    `- **A. Fails a published vector** (${A.length} groups, ${minersIn(A)} miners): the miner gives a different output from FabX's own expected output on a vector FabX publishes. This is the strong claim.`,
+    `- **B. Passes every published vector but differs from the official reference circuit** (${B.length} groups, ${minersIn(B)} miners): on inputs or input sequences FabX did not publish, the miner's output differs from the reference circuit's output (the reference is what FabX's vectors are generated from). It is a real difference from the reference, found by sweeping inputs; whether FabX's verifier would ever sample it is a separate question. Combinational miners were swept over every input where there are at most 4,096; sequential ones over input sequences of the challenge's own length from reset (exhaustive when small, otherwise 4,096 pseudo-random sequences, so a "certified" there means none of those 4,096 differed).`, '');
+  L.push('One row per group of identical netlists. A "group" is every miner with the same challenge and byte-identical netlist; the representative is the one whose id is shown first. "Expected / reference" and "got" are output bits of the failing cycle, bit 0 first. "Live" is TapeOut\'s own contract, called read-only on mainnet on the same input.', '');
+  L.push('| Class | Challenge | Representative · group ids | Owner(s) | First failing input | Cycle | Expected / reference | Got | Live eval/step | Netlist group |', '|---|---|---|---|---|---:|---|---|---|---|');
+  const rowOf = (r, cls) => {
     const c = r.cert, ff = c.officialVectors.firstFailure, d = c.design;
     const owners = [...new Set(r.g.ids.map((id) => ownerOf.get(`${r.g.processor.toLowerCase()}#${id}`) ?? 'unknown'))];
     const x = cross[`${d.processor}#${d.id}`];
-    const live = !x ? 'not run' : x.status === 'confirmed-fail' ? `confirmed: ${x.liveOutput}` : x.status === 'too-large' ? 'too large for one call' : x.status === 'no-official-failure' ? 'n/a (equivalence divergence)' : `**${x.status}** ${x.note ?? ''}`;
-    L.push(`| ${r.g.challenge} | #${d.id} · ${r.g.count} miner${r.g.count === 1 ? '' : 's'} (${idList(r.g.ids, 6)}) | ${owners.length > 3 ? `${owners.slice(0, 3).join(', ')} +${owners.length - 3}` : owners.join(', ')} | #${ff?.index ?? '?'} \`${ff?.input ?? c.firstFailingInput}\` | ${ff?.cycle ?? '-'} | \`${ff ? bits(ff.expected.length ? ff.expected : '0x', d.nOut).slice(0, 24) : '-'}\` | \`${ff?.got?.slice(0, 24) ?? '-'}\` | ${live} | \`${short(r.g.netlistHash)}\` · ${d.gates} gates · [cert](certificates/${r.file}) |`);
-  }
+    let expected = '-', got = '-', cycle = '-', live;
+    if (ff) { expected = expBits(ff, d); got = ff.got; cycle = ff.cycle; }
+    if (x?.status === 'confirmed-fail') { if (x.class === 'A') live = `confirmed: ${x.liveOutput}`; else { expected = x.referenceOutput; got = x.minerOutput; cycle = x.cycle; live = `confirmed: miner ${x.minerOutput} vs reference ${x.referenceOutput}`; } }
+    else live = !x ? 'not run' : x.status === 'too-large' ? 'too large for one call' : `**${x.status}** ${x.note ?? ''}`;
+    const input = ff ? ff.input : c.firstFailingInput;
+    const vec = ff ? ` (vector #${ff.index})` : '';
+    return `| ${cls} | ${r.g.challenge} | #${d.id} · ${r.g.count} miner${r.g.count === 1 ? '' : 's'}${r.g.count > 1 ? ` (${idList(r.g.ids, 6)})` : ''} | ${owners.slice(0, 3).join('<br>')}${owners.length > 3 ? `<br>+${owners.length - 3} more` : ''} | \`${input}\`${vec} | ${cycle} | \`${String(expected).slice(0, 24)}\` | \`${String(got).slice(0, 24)}\` | ${live} | \`${short(r.g.netlistHash)}\` ${d.gates} gates [cert](certificates/${r.file}) |`;
+  };
+  for (const r of A) L.push(rowOf(r, 'A'));
+  for (const r of B) L.push(rowOf(r, 'B'));
   L.push('');
 }
 
@@ -163,8 +214,8 @@ L.push('## Second path for every FAIL', '', 'For each failing group the first fa
 const statusCount = {};
 for (const r of fails) { const s = cross[`${r.cert.design.processor}#${r.cert.design.id}`]?.status ?? 'not run'; statusCount[s] = (statusCount[s] ?? 0) + 1; }
 L.push(Object.entries(statusCount).map(([k, v]) => `- ${k}: ${v}`).join('\n'), '');
-const disagree = fails.filter((r) => { const x = cross[`${r.cert.design.processor}#${r.cert.design.id}`]; return x?.status === 'confirmed-fail' && !x.agreesWithOurEvaluator; });
-L.push(disagree.length ? `Groups where the live output differs from our evaluator's output (both differ from the expected output): ${disagree.map((r) => `#${r.cert.design.id}`).join(', ')}.` : 'On every confirmed group the live contract and our evaluator return the same bits.', '');
+const disagree = fails.filter((r) => { const x = cross[`${r.cert.design.processor}#${r.cert.design.id}`]; return x?.status === 'confirmed-fail' && !(x.class === 'A' ? x.agreesWithOurEvaluator : x.sameCycleAsCertificate); });
+L.push(disagree.length ? `Groups where the live contract and our evaluator disagree on the output or on the first differing cycle (still a confirmed difference, but read these rows with care): ${disagree.map((r) => `#${r.cert.design.id}`).join(', ')}.` : 'On every confirmed group the live contract and our evaluator agree (same output bits for class A, same first differing cycle for class B).', '');
 
 L.push('## Reproduce', '', 'Needs Node 20+, `npm ci`, and `node scripts/compile.js` once. Everything reads X Layer through `https://rpc.xlayer.tech` and FabX\'s public API; nothing is sent.', '', '```sh',
   '# 1. enumerate every miner (PodMining.minerKey -> getMiner for each circuit id, Multicall3 batches); writes docs/fabx-miners.json',

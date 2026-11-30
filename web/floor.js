@@ -151,7 +151,7 @@
     if (x.verdict === 'failed') return [failAt(x) + T('.'), expectedGot(x), x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) }), x.fabx ? T('FabX marks this miner verified.') : ''].filter(Boolean).join(sp());
     return [T('FabX\'s official reference gives 0 on every test, so matching it proves nothing. We withhold a verdict.'), x.diverge ? T('The miner also differs from that reference on {n} swept inputs, first at {input}.', { n: fmt(x.diverge.n), input: esc(x.diverge.input) }) : ''].filter(Boolean).join(sp());
   }
-  const certKv = (x) => `<dl class="kv"><dt>${T('Challenge')}</dt><dd>${esc(x.task)} ${taskName(x)}</dd><dt>${T('Checked')}</dt><dd>${checkedText(x)}</dd><dt>${T('Issued')}</dt><dd>${dayOf(x)} · ${T('on a local test chain (chain {n}), not on mainnet', { n: x.chain })}</dd></dl>`;
+  const certKv = (x) => `<dl class="kv"><dt>${T('Challenge')}</dt><dd>${esc(x.task)} ${taskName(x)}</dd><dt>${T('Checked')}</dt><dd>${checkedText(x)}</dd><dt>${T('Issued')}</dt><dd>${dayOf(x)} · ${x.settled === false ? T('replayed off-chain by the TAP-02 evaluator; no job was settled') : T('on a local test chain (chain {n}), not on mainnet', { n: x.chain })}</dd></dl>`;
   // The certificate on a circuit's page: its own, or the one that covers it because the netlist is the same.
   function bundleCard(x, c) {
     const own = isOwn(x, c);

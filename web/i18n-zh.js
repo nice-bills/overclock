@@ -19,6 +19,7 @@ window.OC_ZH = {
   "Show all {n}": "显示全部 {n} 条",
   "Passes every official vector but differs from the reference on input {input}": "通过了全部官方向量，但在输入 {input} 上与参考电路不一致",
   "It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.": "在扫描的 {m} 个输入中有 {n} 个与官方参考电路不一致；FabX 只公布了 {v} 个测试向量。",
+  "replayed off-chain by the TAP-02 evaluator; no job was settled": "由 TAP-02 求值器在链下重放，未结算为任务",
   "1 in 1.6M": "160 万分之 1",
   "steps was wrong. A liar was caught on X Layer testnet and lost its bond": "的步骤是错的。X Layer 测试网上有个说谎者被抓住，丢掉了保证金",
   "1 gate": "1 个逻辑门",

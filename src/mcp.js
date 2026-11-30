@@ -22,7 +22,7 @@ import { worldStep } from './world.js';
 import { toState, fromState, fibonacciMachine } from './cpu4.js';
 import { labelled, txLink } from './wallet.js';
 import { ownerScanner } from './owners.js';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { certificateFilename, mainnetSource, verifyMiner, MINER_PROCESSOR, MAINNET_CHAIN_ID } from './certify.js';
 
@@ -113,7 +113,25 @@ export function createServer(ctx) {
   const machine = (j) => machineOf(j.cpu, j.id);
   const repo = new URL('../', import.meta.url).pathname;
   const runsIndex = () => { try { return JSON.parse(readFileSync(join(repo, 'web/runs.json'), 'utf8')); } catch { return { runs: [], certificates: [] }; } };
-  const certificate = (processor, id) => { const f = join(repo, 'docs/certificates', certificateFilename(processor, id)); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
+  // The saved certificate of a miner: its own file, or the one of the miner with the same challenge and netlist that covers it
+  // (a certificate lists every miner of its shape in shape.covers; docs/fabx-findings.md).
+  let coverIndex = null;
+  const certificate = (processor, id) => {
+    const dir = join(repo, 'docs/certificates');
+    const f = join(dir, certificateFilename(processor, id));
+    if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8'));
+    if (!coverIndex) {
+      coverIndex = new Map();
+      try {
+        for (const name of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+          const c = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+          for (const x of c.shape?.covers ?? []) coverIndex.set(`${String(x.processor).toLowerCase()}#${x.id}`, name);
+        }
+      } catch { /* no certificates here */ }
+    }
+    const name = coverIndex.get(`${String(processor).toLowerCase()}#${Number(id)}`);
+    return name ? { ...JSON.parse(readFileSync(join(dir, name), 'utf8')), coversThis: { processor: String(processor).toLowerCase(), id: Number(id) } } : null;
+  };
   // ---------------------------------------------------------------- circuits you own, run, certify
 
   // The processors a name-less search covers: this network's ready-made machines, plus the FabX miner processor on mainnet.
@@ -136,7 +154,8 @@ export function createServer(ctx) {
     verdict: cert.verdict, challenge: cert.challenge?.name ?? null, taskId: cert.challenge?.taskId ?? null,
     officialVectors: cert.officialVectors ? { passed: cert.officialVectors.passed, failed: cert.officialVectors.failed, total: cert.officialVectors.total, firstFailure: cert.officialVectors.firstFailure ?? null } : null,
     firstFailingInput: cert.firstFailingInput ?? null, coverage: cert.coverage ?? null, findings: cert.findings ?? [], caveat: cert.caveat ?? null,
-    outcome: cert.job?.outcome ?? null, runId: cert.job?.runId ?? null, issuedAt: cert.issuedAt ?? null,
+    outcome: cert.job?.outcome ?? cert.outcome ?? null, runId: cert.job?.runId ?? null, settled: !!cert.job, issuedAt: cert.issuedAt ?? null,
+    ...(cert.coversThis ? { sameNetlistAs: { processor: cert.design.processor, id: cert.design.id }, note: `This miner has exactly the same netlist and challenge as #${cert.design.id}, which this certificate checked.` } : {}),
     document: `docs/certificates/${certificateFilename(cert.design.processor, cert.design.id)}`,
   });
 

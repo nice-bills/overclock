@@ -62,7 +62,7 @@ const certBundle = (() => {
       fail: f && { index: f.index, cycle: f.cycle, input: f.input, expected: f.expected, got: f.got },
       sweepFail: !f && c.verdict === 'failed' ? { n: c.mismatches, total: c.inputs, input: c.firstFailingInput } : null,
       diverge: div ? { n: div.mismatches, input: div.firstInput } : null,
-      issuedAt: c.issuedAt, chain: c.chain.settlement, covers: (c.shape.covers || []).map((x) => x.id), sameNetlist: c.shape.count,
+      issuedAt: c.issuedAt, settled: !!c.job, chain: c.chain.settlement, covers: (c.shape.covers || []).map((x) => x.id), sameNetlist: c.shape.count,
     };
   });
   return JSON.stringify({ certs: rows }).replace(/</g, '\\u003c');
