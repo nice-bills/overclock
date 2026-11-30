@@ -25,6 +25,9 @@ import { depsOf, resultPos, revealNodes, Bisector, foldNodes } from './game.js';
 import { pack, bytesToHex, hexToBytes, unpack } from './tap02.js';
 import { keccak256, AbiCoder, randomBytes, hexlify } from 'ethers';
 import { loadCircuit, readJob, readGame, isStale, Turn, CLOSED } from './chain.js';
+import { writeFileSync, readFileSync, mkdirSync, rmSync, chmodSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 // Largest trace an agent computes unless told otherwise: 2^30 leaves, about a billion steps, which one
 // machine streams in well under the testnet's two-minute window (README: 1e9 steps end to end in ~137 s).
@@ -180,7 +183,10 @@ export class Operator extends Agent {
     super(opts);
     this.lie = opts.lie ?? (() => -1);
     this.forced = opts.forced ?? (() => null); // (job, layout) -> leaf to corrupt on purpose, or null
-    this.salts = new Map(); // jobId -> salt of a forced claim we have not revealed yet
+    this.salts = new Map(); // jobId -> salt of a forced claim we have not revealed yet (also kept on disk, review-4 P0-1)
+    // where forced-claim salts survive a restart; null keeps them in memory only (then a restarted runner
+    // never finalizes a forced claim it cannot reveal, see `job`)
+    this.saltDir = opts.saltDir === undefined ? process.env.OVERCLOCK_SALT_DIR ?? join(tmpdir(), 'overclock-salts') : opts.saltDir;
     this.forcedDone = new Set(); // jobs already forced once: the next claim is honest
     this.mine = new Map(); // jobId -> fault used
     this.skip = new Set();
@@ -189,6 +195,25 @@ export class Operator extends Agent {
     this.commit = opts.commit ?? true; // commit to each honest claim a block ahead (R-10)
     this.committed = new Map(); // jobId -> { root, outputs, newState } of a claim we committed to
     this.rebuilt = new Set(); // jobs whose commitment we looked for after a restart
+  }
+
+  // The salt of our forced claim on job i: memory first, then the file a previous run wrote.
+  saltFile(i) { return this.saltDir && join(this.saltDir, `${this.oc.target.toLowerCase()}-${i}.salt`); }
+  saltOf(i) {
+    if (this.salts.has(i)) return this.salts.get(i);
+    try { const s = readFileSync(this.saltFile(i), 'utf8').trim(); this.salts.set(i, s); return s; } catch { return undefined; }
+  }
+  // Written (mode 0600) before commitForced: a salt we cannot read back is a lie we cannot take back.
+  keepSalt(i, salt) {
+    this.salts.set(i, salt);
+    if (!this.saltDir) return;
+    mkdirSync(this.saltDir, { recursive: true, mode: 0o700 });
+    writeFileSync(this.saltFile(i), salt, { mode: 0o600 });
+    chmodSync(this.saltFile(i), 0o600);
+  }
+  dropSalt(i) {
+    this.salts.delete(i);
+    if (this.saltDir) rmSync(this.saltFile(i), { force: true });
   }
 
   async tick() {
@@ -215,15 +240,15 @@ export class Operator extends Agent {
     const job = await readJob(this.oc, i);
     if (job.finalized) { this.skip.add(i); this.forget(i); return; }
     if (job.claimant === '0x0000000000000000000000000000000000000000') {
-      this.salts.delete(i); // a forced claim that was caught needs no reveal
+      this.dropSalt(i); // a forced claim that was caught needs no reveal
       let fault = this.lie(job, { flat: job.flat, block: job.flat + job.nState });
       if (fault === null) return; // this operator passes on the job
-      if (fault < 0 && !this.forcedDone.has(i) && me === (await this.forcedRunner())) {
+      if (fault < 0 && !this.forcedDone.has(i) && me === (await this.forcedRunner()) && !(await this.oc.forcedUsed(i))) { // forcedUsed: a restarted runner has forgotten forcedDone
         const leaf = this.forced(job, { flat: job.flat, block: job.flat + job.nState });
         if (leaf !== null && leaf >= 0) {
           const salt = hexlify(randomBytes(32));
+          this.keepSalt(i, salt);
           await this.send('commits to a forced error', 'commitForced', i, keccak256(AbiCoder.defaultAbiCoder().encode(['uint256', 'bytes32'], [i, salt])));
-          this.salts.set(i, salt);
           this.forcedDone.add(i);
           fault = leaf;
         }
@@ -250,13 +275,19 @@ export class Operator extends Agent {
       }
     } else if (await this.takeOver(i, me, job)) {
       // a copy of our committed claim got in first; it is ours now
-    } else if (this.salts.has(i) && job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
+    } else if (this.saltOf(i) && job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
       // our forced error went unnoticed: own up and get the bond back, then claim honestly
-      await this.send('reveals its forced error', 'revealForced', i, this.salts.get(i));
-      this.salts.delete(i);
+      await this.send('reveals its forced error', 'revealForced', i, this.saltOf(i));
+      this.dropSalt(i);
       this.mine.delete(i);
       for (const k of [...this.traces.keys()]) if (k.startsWith(`${i}:`) && k !== `${i}:-1`) this.traces.delete(k);
     } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
+      // review-4 P0-1: our claim is a forced (deliberately wrong) one whose salt we no longer have. The contract
+      // would let the runner finalize it after one window, which would make the lie the result. Never.
+      if (me === (await this.forcedRunner()) && (await this.oc.forcedAt(i)) === (await this.oc.claimCount(i))) {
+        this.log({ who: this.name, level: 'error', what: `job ${i} holds our forced claim and its salt is gone: not finalizing it (a watcher can still catch it)` });
+        return;
+      }
       await this.send('finalizes', 'finalize', i);
       this.skip.add(i);
       this.forget(i);

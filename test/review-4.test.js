@@ -3,7 +3,9 @@
 // bug is fixed the test passes; then drop the `todo`.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, statSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import ganache from 'ganache';
 import { BrowserProvider, ContractFactory, parseEther } from 'ethers';
 import { load, pack, hexToBytes, bytesToHex } from '../src/tap02.js';
@@ -38,21 +40,41 @@ before(async () => {
 // worse, its restarted bot then sees "my claim, window over" and calls finalize itself, which the contract lets
 // the forcedRunner do after ONE window (Overclock.sol finalize: the 2-window wait is skipped for the runner).
 // A deliberately wrong result becomes the job's final, readable result, and the runner collects the fee.
-test('a restarted forced-error runner does not finalize its own deliberately wrong claim', { todo: 'P0-1: salts are not persisted; see docs/review-4.md' }, async () => {
+const postPop = async () => {
   const rc = await (await oc.connect(signers[2]).postJob(await cpu.getAddress(), popId, bytesToHex(pack(INPUTS)), '0x', 1, false, { value: parseEther('0.5') })).wait();
-  const jobId = oc.interface.parseLog(rc.logs.find((l) => { try { return oc.interface.parseLog(l).name === 'JobPosted'; } catch { return false; } })).args.jobId;
-  const honest = buildTree(traceBeat(pop, [], INPUTS).leaves).root;
-  const mk = (forced) => Object.assign(new Operator({ oc, signer: signers[1], name: 'runner', log: () => {}, circuits: new Map(), forced }), { only: new Set([Number(jobId)]) });
+  return oc.interface.parseLog(rc.logs.find((l) => { try { return oc.interface.parseLog(l).name === 'JobPosted'; } catch { return false; } })).args.jobId;
+};
+const mkOp = (jobId, saltDir) => Object.assign(new Operator({ oc, signer: signers[1], name: 'runner', log: () => {}, circuits: new Map(), forced: () => 36, saltDir }), { only: new Set([Number(jobId)]) });
 
-  const before = mk(() => 36);
+test('a restarted forced-error runner does not finalize its own deliberately wrong claim (salt lost)', async () => {
+  const jobId = await postPop();
+  const honest = buildTree(traceBeat(pop, [], INPUTS).leaves).root;
+  const before = mkOp(jobId, null); // memory only
   await before.tick(); // commits to a forced error, then claims a wrong result
   assert.notEqual((await oc.jobs(jobId)).traceRoot, honest, 'setup: the runner claimed a deliberately wrong trace');
 
-  const after = mk(() => 36); // the same bot after a restart (a Render redeploy, a crash)
+  const after = mkOp(jobId, null); // the same bot after a restart (a Render redeploy, a crash), salt gone
   await warp(WINDOW + 1);
   await after.tick();
   const j = await oc.jobs(jobId);
-  assert.ok(!(j.finalized && j.traceRoot !== honest), 'a deliberately wrong claim was finalized as the job\'s result');
+  assert.ok(!j.finalized, 'a deliberately wrong claim was finalized as the job\'s result');
+});
+
+test('the forced-error salt is written to disk (0600) before the commit, so a restarted runner reveals it and claims honestly', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'salts-'));
+  const jobId = await postPop();
+  const honest = buildTree(traceBeat(pop, [], INPUTS).leaves).root;
+  await mkOp(jobId, dir).tick();
+  assert.notEqual((await oc.jobs(jobId)).traceRoot, honest);
+  const f = join(dir, `${(await oc.getAddress()).toLowerCase()}-${jobId}.salt`);
+  assert.equal(statSync(f).mode & 0o777, 0o600);
+  await warp(WINDOW + 1);
+  const after = mkOp(jobId, dir); // restarted: no salt in memory
+  await after.tick(); // reveals from the file
+  assert.equal(await oc.forcedAt(jobId), 0n, 'the forced claim was revealed');
+  assert.ok(!existsSync(f), 'the salt file is gone after the reveal');
+  await after.tick(); // claims honestly
+  assert.equal((await oc.jobs(jobId)).traceRoot, honest);
 });
 
 // P0-2. The mainnet deploy checks force a minimum bond of 0.01 OKB (src/deploy-checks.js MIN_MAINNET_BOND), and a
