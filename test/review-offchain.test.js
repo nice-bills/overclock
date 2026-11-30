@@ -548,3 +548,35 @@ test('review M-3 (fixed): with two approval pages open (a reload, phone and lapt
   await p1.close(); await p2.close();
   bridge.close();
 });
+
+test('review (fixed): an approved transaction whose report to the bridge fails once is retried as sent, not reported as refused, and the page takes the next request', e2e, async () => {
+  const from = new Wallet(keys[5], provider);
+  const bridge = new WalletBridge({ provider, chainId: Number((await provider.getNetwork()).chainId), rpcUrl: url });
+  const link = await bridge.listen(0);
+  const page = await browser.newPage();
+  await page.exposeFunction('nodeSend', async ({ chainId, ...tx }) => provider.send('eth_sendTransaction', [{ ...tx, from: from.address }]));
+  await page.addInitScript(({ addr, chainId }) => {
+    window.ethereum = {
+      request: async ({ method, params }) => {
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [addr];
+        if (method === 'eth_chainId') return chainId;
+        if (method === 'eth_sendTransaction') return window.nodeSend(params[0]);
+        return null;
+      },
+      on() {},
+    };
+  }, { addr: from.address, chainId: toQuantity((await provider.getNetwork()).chainId) });
+  let dropped = 0;
+  // the first report after the wallet sent it does not reach the server (it restarted, the network blinked)
+  await page.route('**/result', (route) => (dropped++ === 0 ? route.abort('connectionreset') : route.continue()));
+  await page.goto(link);
+  await sleep(1500);
+  const one = await bridge.signer.sendTransaction({ to: from.address, value: 1n });
+  assert.ok(one.hash, 'the tool got the hash of the sent transaction');
+  assert.equal(dropped >= 2, true, 'the report was retried');
+  assert.doesNotMatch(await page.textContent('#hist'), /Failed to fetch|fetch/i, 'the history shows it sent, not refused');
+  const two = await bridge.signer.sendTransaction({ to: from.address, value: 2n }); // the page is not stuck busy
+  assert.ok(two.hash);
+  await page.close();
+  bridge.close();
+});

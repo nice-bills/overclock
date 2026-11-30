@@ -578,12 +578,14 @@ async function localStack({ circuits = true } = {}) {
 }
 
 // web/ pointed at that chain: the built page with its run-config replaced, and a JSON-RPC endpoint on the same origin.
-async function servePage(stack, { v2 = true } = {}) {
+// flaky.down > 0: that many RPC requests are answered with a 502 HTML page, as a public RPC's gateway does.
+async function servePage(stack, { v2 = true, flaky = { down: 0 } } = {}) {
   const cfg = JSON.parse(html.match(/<script id="run-config" type="application\/json">([\s\S]*?)<\/script>/)[1]);
   const server = createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/rpc') {
       let body = '';
       for await (const c of req) body += c;
+      if (flaky.down > 0) { flaky.down--; flaky.served = (flaky.served ?? 0) + 1; res.writeHead(502, { 'content-type': 'text/html' }).end('<html><body><h1>502 Bad Gateway</h1></body></html>'); return; }
       const q = JSON.parse(body);
       let reply;
       try { reply = { jsonrpc: '2.0', id: q.id, result: await stack.gp.request({ method: q.method, params: q.params }) }; } catch (e) { reply = { jsonrpc: '2.0', id: q.id, error: { code: -32000, message: e.message } }; }
@@ -717,6 +719,47 @@ test('e2e: Run a job posts to a local v2, an operator claims it with bondFor, an
     assert.equal(shown.reduce((x, y) => x + y, 0), 5, 'a glider keeps its five cells');
     const [, st1] = await stack.oc.result(1);
     assert.deepEqual(unpack(hexToBytes(st1), 64), want);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); server.close(); }
+});
+
+test('e2e: Run a job keeps tracking through 502 pages, and says so when a watcher overturns the claim (no finalize button for a claim that is gone)', { ...e2e, timeout: 240000 }, async () => {
+  const stack = await localStack();
+  const flaky = { down: 0 };
+  const { server, origin } = await servePage(stack, { flaky });
+  const sent = [];
+  const watcherSigner = await stack.provider.getSigner(4);
+  const say = process.env.CHAOS_LOG ? (e) => console.error(`[${e.who}] ${e.what}`) : () => {};
+  let lied = false; // the liar lies once, then leaves the job alone
+  const liar = new Operator({ oc: stack.oc, signer: stack.operator, name: 'liar', lie: () => (lied ? null : ((lied = true), 3)), log: say });
+  const watcher = new Challenger({ oc: stack.oc, signer: watcherSigner, name: 'watcher', gamePollMs: 50, log: say });
+  const honest = new Operator({ oc: stack.oc, signer: await stack.provider.getSigner(5), name: 'operator' });
+  const page = await open('#run', { url: `${origin}/`, before: (p) => injectWallet(p, stack, sent) });
+  try {
+    await page.click('#runWallet button:has-text("Connect Test Wallet")');
+    await page.waitForSelector('#runWallet .tag.ok');
+    await page.click('#pick-life');
+    await page.fill('#runGens', '1');
+    await page.click('#runPost');
+    await page.waitForFunction(() => /^job 0 · fee/.test(document.getElementById('sd-posted').textContent), null, { timeout: 60000 });
+    flaky.down = 4; // the RPC's gateway fails for a while: before, the first failed read ended the tracker with an error
+    await page.waitForFunction(() => /still trying/.test(document.getElementById('runStatus').textContent), null, { timeout: 60000 });
+    assert.ok(flaky.served >= 3);
+    await liar.tick(); // claims a wrong result
+    await page.waitForFunction(() => /with a bond of/.test(document.getElementById('sd-claimed').textContent), null, { timeout: 90000 });
+    for (let i = 0; i < 20 && (await stack.oc.strikes(0)) === 0n; i++) { await watcher.tick(); await liar.tick(); }
+    assert.equal(await stack.oc.strikes(0), 1n, 'the watcher overturned the lie');
+    await page.waitForFunction(() => /proved the claim wrong/.test(document.getElementById('sd-window').textContent), null, { timeout: 30000 });
+    assert.equal(await page.isHidden('#runFinalize'), true, 'no finalize for a claim that was overturned');
+    assert.deepEqual(await stepsDone(page), ['done', 'now', '', '', '']);
+    assert.match(await page.textContent('#runStatus'), /watcher proved it[\s\S]*Waiting for a new claim/);
+    await honest.tick(); // an honest operator claims it, and the page follows the new claim to the end
+    await page.waitForFunction(() => /anyone can challenge for another/.test(document.getElementById('sd-window').textContent), null, { timeout: 30000 });
+    await stack.provider.send('evm_increaseTime', [121]);
+    await stack.provider.send('evm_mine', []);
+    await page.waitForSelector('#runFinalize:not([hidden])', { timeout: 30000 });
+    await page.click('#runFinalize');
+    await page.waitForFunction(() => /matches this page's own run, bit for bit/.test(document.getElementById('sd-checked').textContent), null, { timeout: 60000 });
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); server.close(); }
 });

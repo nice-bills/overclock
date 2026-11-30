@@ -99,6 +99,13 @@ export const rounds = (depth) => Math.ceil(depth / 4);
 
 const hashUp = (l, r) => '0x' + Buffer.from(keccak_256(Buffer.concat([hexToBytes(l), hexToBytes(r)]))).toString('hex');
 
+// The node 2^s revealed nodes hash up to, as Overclock.reveal16 checks it.
+export function foldNodes(nodes) {
+  let cur = nodes;
+  while (cur.length > 1) cur = Array.from({ length: cur.length / 2 }, (_, i) => hashUp(cur[2 * i], cur[2 * i + 1]));
+  return cur[0];
+}
+
 // Tracks what the challenger knows about the claimant's tree during the dispute.
 export class Bisector {
   constructor(honest) {

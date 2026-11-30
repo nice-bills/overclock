@@ -20,7 +20,8 @@
     "census": "node scripts/census.js && node scripts/build-web.js",
     "deweb": "node scripts/publish-deweb.js",
     "cpu": "node scripts/compile.js && node scripts/headline.js --machine cpu",
-    "digits": "node scripts/compile.js && node scripts/headline.js --machine digits"
+    "digits": "node scripts/compile.js && node scripts/headline.js --machine digits",
+    "verify": "node scripts/verify.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

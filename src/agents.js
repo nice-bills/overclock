@@ -21,7 +21,7 @@
 //     claim counts as checked only once it was found correct or the challenge has landed.
 
 import { traceJob, Tree, layout } from './trace.js';
-import { depsOf, resultPos, revealNodes, Bisector } from './game.js';
+import { depsOf, resultPos, revealNodes, Bisector, foldNodes } from './game.js';
 import { pack, bytesToHex, hexToBytes, unpack } from './tap02.js';
 import { keccak256, AbiCoder, randomBytes, hexlify } from 'ethers';
 import { loadCircuit, readJob, readGame, isStale, Turn, CLOSED } from './chain.js';
@@ -312,9 +312,12 @@ export class Operator extends Agent {
     return true;
   }
 
-  // Answer every open game on our claims, the soonest deadline first.
-  async playGames() {
+  // Answer every open game on our claims, the soonest deadline first, and close the games whose
+  // challenger stopped playing: until someone calls timeout, the game holds our claim open (no finalize)
+  // and its bond and the job's fee stay locked. Nobody else has a reason to call it (off-chain review).
+  async playGames(now) {
     const me = await this.address();
+    now ??= await this.now();
     const nGames = Number(await this.oc.gameCount());
     const open = [];
     for (let g = 0; g < nGames; g++) {
@@ -322,18 +325,35 @@ export class Operator extends Agent {
       try {
         const game = await readGame(this.oc, g);
         if (game.level === CLOSED) { this.closed.add(g); continue; }
-        if (game.turn === Turn.Claimant && this.mine.has(Number(game.jobId))) open.push(game);
+        const j = Number(game.jobId);
+        const due = game.turn === Turn.Claimant || ((game.turn === Turn.Challenger || game.turn === Turn.Leaf) && now > game.deadline);
+        if (due && (this.mine.has(j) || !this.only || this.only.has(j))) open.push(game);
       } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read game ${g}: ${short(e)}` }); }
     }
     open.sort((a, b) => a.deadline - b.deadline);
     for (const game of open) {
       const g = Number(game.gameId);
+      const j = Number(game.jobId);
       try {
         // (a forced error that gets caught needs no reveal: the contract refunds the runner)
         const job = await readJob(this.oc, game.jobId);
         if (job.claimant.toLowerCase() !== me) continue;
         if (await isStale(this.oc, g, game.jobId)) continue; // a game against an earlier claim of ours
-        const { tree } = await this.trace(job, this.mine.get(Number(game.jobId)));
+        if (game.turn !== Turn.Claimant) {
+          await this.send(`wins game ${g} on time: the challenger stopped playing`, 'timeout', g);
+          this.closed.add(g);
+          continue;
+        }
+        if (!this.mine.has(j)) {
+          // a claim of ours this process does not remember: it restarted, or the claim's receipt was lost
+          // (chaos tests). Answer for it when it is the honest claim, which we can recompute; else the bond
+          // would be lost on timeout.
+          const { tree } = await this.trace(job, -1);
+          if (tree.root !== job.traceRoot) continue;
+          this.mine.set(j, -1);
+          this.log({ who: this.name, what: `answers game ${g} on its claim on job ${j}, from before a restart` });
+        }
+        const { tree } = await this.trace(job, this.mine.get(j));
         await this.send(`reveals level ${game.level}`, 'reveal16', g, revealNodes(tree, game.level, game.index));
       } catch (e) {
         this.log({ who: this.name, level: 'error', what: `could not answer game ${g} (deadline ${game.deadline}): ${short(e)}` });
@@ -410,9 +430,32 @@ export class Challenger extends Agent {
     this.checked.add(key);
   }
 
+  // Games of ours this process does not know (opened before a restart, or a challenge whose receipt was
+  // lost): play them too, or their bonds are lost on timeout (chaos tests). The claimant's earlier reveals
+  // are replayed from Revealed16 so the leaf proof can be built. Scans each game once.
+  async adopt(me) {
+    const n = Number(await this.oc.gameCount());
+    for (let g = this.scanned ?? 0; g < n; g++) {
+      if (!this.games.has(g)) {
+        const game = await readGame(this.oc, g);
+        const j = Number(game.jobId);
+        if (game.level !== CLOSED && game.challenger.toLowerCase() === me && (!this.only || this.only.has(j))) {
+          const { tree } = await this.trace(await readJob(this.oc, game.jobId), -1);
+          const bis = new Bisector(tree);
+          bis.jobId = j;
+          for (const e of await this.oc.queryFilter(this.oc.filters.Revealed16(g))) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
+          this.games.set(g, bis);
+          this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });
+        }
+      }
+      this.scanned = g + 1;
+    }
+  }
+
   // Our open games, the soonest deadline first; each on its own, so one failure doesn't stop the rest.
   async playGames(now) {
     const me = await this.address();
+    try { await this.adopt(me); } catch (e) { this.log({ who: this.name, level: 'error', what: `could not look for games of ours: ${short(e)}` }); }
     const open = [];
     for (const [g, bis] of this.games) {
       try {
@@ -438,7 +481,12 @@ export class Challenger extends Agent {
       await this.send('takes its bond back from a game on an overturned claim', 'timeout', g);
       this.games.delete(g);
     } else if (game.turn === Turn.Challenger) {
-      const which = bis.choose(game.level, game.index, [...(await this.oc.pending(g))]);
+      // pending() and games() can come from different nodes of a load-balanced RPC: a lagging one returns
+      // the nodes of an earlier reveal (or none), and picking from them sends the game down a branch where
+      // the claimant is right, losing the bond (chaos tests). Pick only from nodes that make the game's node.
+      const nodes = [...(await this.oc.pending(g))];
+      if (foldNodes(nodes) !== game.node) throw new Error(`the revealed nodes read for game ${g} do not hash to its node (a lagging RPC node?); trying again next tick`);
+      const which = bis.choose(game.level, game.index, nodes);
       await this.send(`picks node ${which} at level ${game.level}`, 'pick16', g, which);
     } else if (game.turn === Turn.Leaf) {
       const job = await readJob(this.oc, game.jobId);

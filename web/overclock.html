@@ -1456,6 +1456,9 @@ window.OC_ZH = {
   "Waiting for an operator to run it and claim the result…": "等待运行者运行并提交结果声明…",
   "by <a href=\"{href}\" target=\"_blank\" rel=\"noopener\">{who}</a>, with a bond": "由 <a href=\"{href}\" target=\"_blank\" rel=\"noopener\">{who}</a> 提交，附有保证金",
   "a watcher challenged the claim: the dispute is running": "有监督者挑战了这个声明：争议正在进行",
+  "a watcher proved the claim wrong: the job is open again for an honest claim": "有监督者证明了这个声明是错的：任务重新开放，等待诚实的声明",
+  "The claim was wrong and a watcher proved it: the operator lost its bond. Waiting for a new claim…": "这个声明是错的，监督者已经证明：运行者失去了保证金。正在等待新的声明…",
+  "Can't reach X Layer right now; still trying. The job is safe on chain.": "暂时连不上 X Layer，正在重试。任务在链上是安全的。",
   "anyone can challenge for another {m}m {s}s": "任何人还可以挑战 {m}分{s}秒",
   "window closed, waiting for the finalize transaction": "窗口已关闭，等待最终确认交易",
   "A watcher disagreed. The contract is narrowing it down to one gate.": "有监督者提出了异议。合约正在把范围缩小到一个逻辑门。",
@@ -4183,25 +4186,43 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
       btn.disabled = false;
     }
   }
+  // A read that fails (a 502 page, a dropped connection) is retried: the job lives on chain whatever happens to this page's
+  // connection, and giving up here would stop the tracker and invite posting the job again.
+  async function reliably(read) {
+    for (let i = 0; ; i++) {
+      try { return await read(); } catch (e) {
+        if (i >= 2) setStatus(() => T('Can\'t reach X Layer right now; still trying. The job is safe on chain.'), true);
+        await sleep(Math.min(3000 * (i + 1), 15000));
+      }
+    }
+  }
   async function follow(jobId, m, state, beats) {
     followed = jobId;
     $('runFinalize').disabled = false;
     if (NET.operatorUrl) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); // wakes the hosted operator if it is asleep
-    const win = num(await call(NET.overclock, SEL.window), 0);
-    let j;
-    setStatus(() => T('Waiting for an operator to run it and claim the result…'));
+    const win = await reliably(async () => num(await call(NET.overclock, SEL.window), 0));
+    const ZERO = '0x0000000000000000000000000000000000000000';
+    let j, claimant = null, overturned = 0;
     for (;;) {
-      j = await readJob(jobId);
-      if (j.claimant !== '0x0000000000000000000000000000000000000000') break;
-      await sleep(4000);
-    }
-    stepTo('window');
-    const bond = BigInt(await call(NET.overclock, SEL.bondFor + word(jobId)));
-    put('sd-claimed', () => T('by <a href="{href}" target="_blank" rel="noopener">{who}</a>, with a bond of {bond} OKB', { href: `${NET.explorer}/address/${j.claimant}`, who: short(j.claimant), bond: okb(bond) }), true);
-    for (;;) {
-      j = await readJob(jobId);
+      j = await reliably(() => readJob(jobId));
       if (j.finalized) break;
-      const left = j.claimedAt + win - await chainNow();
+      if (j.claimant === ZERO) {
+        // not claimed yet, or a claim that was proven wrong: the job is open again for an honest operator
+        if (claimant) { overturned++; claimant = null; unput('sd-claimed'); }
+        stepTo('claimed');
+        $('runFinalize').hidden = true;
+        put('sd-window', () => overturned ? T('a watcher proved the claim wrong: the job is open again for an honest claim') : '');
+        setStatus(() => overturned ? T('The claim was wrong and a watcher proved it: the operator lost its bond. Waiting for a new claim…') : T('Waiting for an operator to run it and claim the result…'));
+        await sleep(4000);
+        continue;
+      }
+      if (j.claimant !== claimant) {
+        claimant = j.claimant;
+        stepTo('window');
+        const bond = await reliably(async () => BigInt(await call(NET.overclock, SEL.bondFor + word(jobId))));
+        put('sd-claimed', () => T('by <a href="{href}" target="_blank" rel="noopener">{who}</a>, with a bond of {bond} OKB', { href: `${NET.explorer}/address/${j.claimant}`, who: short(j.claimant), bond: okb(bond) }), true);
+      }
+      const left = j.claimedAt + win - await reliably(chainNow);
       const challenged = j.challenged, ready = !challenged && left <= 0;
       put('sd-window', () => challenged ? T('a watcher challenged the claim: the dispute is running') : left > 0 ? T('anyone can challenge for another {m}m {s}s', { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : T('window closed, waiting for the finalize transaction'));
       $('runFinalize').hidden = !ready;
