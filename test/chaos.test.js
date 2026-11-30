@@ -107,6 +107,37 @@ test('chaos: an operator restarted mid-dispute still answers the open game on it
   assert.ok((await oc.jobs(jobId)).finalized, 'and finalized its claim');
 });
 
+test('chaos: an operator wins on time against a challenger that stops playing (at its pick, or at the leaf), then finalizes', async () => {
+  // Before: only the challenger ever called timeout, so a griefer that challenged an honest claim and went
+  // silent held the claim open (openGames > 0: no finalize) with the operator's bond and the fee locked.
+  const jobId = await post();
+  const me = new Wallet(keys[1]).address;
+  const op = agent(Operator, keys[1], direct, { name: 'op' });
+  op.only = new Set([jobId]);
+  await op.tick(); // commits, then claims the right result
+  const griefer = new Wallet(keys[2], direct);
+  const challenge = async () => { await (await oc.connect(griefer).challenge(jobId, { value: await oc.bondFor(jobId) })).wait(); return Number(await oc.gameCount()) - 1; };
+  const stalled = await challenge(); // the griefer will never pick in this one
+  const toLeaf = await challenge(); // in this one it picks down to the leaf, then never resolves it
+  for (let i = 0; i < 8 && (await readGame(oc, toLeaf)).turn !== Turn.Leaf; i++) {
+    await op.tick(); // reveals in both games
+    const g = await readGame(oc, toLeaf);
+    if (g.turn === Turn.Challenger) await (await oc.connect(griefer).pick16(toLeaf, 0)).wait();
+  }
+  assert.equal((await readGame(oc, toLeaf)).turn, Turn.Leaf, 'the second game reached its leaf');
+  assert.equal((await readGame(oc, stalled)).turn, Turn.Challenger, 'the first game waits for the griefer');
+  await op.tick(); // nothing is late yet: no timeout is sent
+  assert.equal((await oc.jobs(jobId)).openGames, 2n);
+  await mine(WINDOW + 1);
+  await op.tick();
+  const resolved = (await events('Resolved')).filter((e) => [stalled, toLeaf].includes(Number(e.args.gameId)));
+  assert.deepEqual(resolved.map((e) => [Number(e.args.gameId), e.args.winner, e.args.reason]).sort(), [[stalled, me, 'challenger timed out'], [toLeaf, me, 'challenger timed out']].sort());
+  assert.equal((await oc.jobs(jobId)).openGames, 0n);
+  await mine(WINDOW + 1); // each won game gives the claim a fresh window
+  await op.tick();
+  assert.ok((await oc.jobs(jobId)).finalized, 'the honest claim finalized');
+});
+
 test('chaos: a watcher restarted mid-dispute plays its open game to the end (no second challenge, no lost bond)', async () => {
   const jobId = await post();
   const liar = agent(Operator, keys[3], direct, { name: 'liar', lie: () => 3 });

@@ -312,9 +312,12 @@ export class Operator extends Agent {
     return true;
   }
 
-  // Answer every open game on our claims, the soonest deadline first.
-  async playGames() {
+  // Answer every open game on our claims, the soonest deadline first, and close the games whose
+  // challenger stopped playing: until someone calls timeout, the game holds our claim open (no finalize)
+  // and its bond and the job's fee stay locked. Nobody else has a reason to call it (off-chain review).
+  async playGames(now) {
     const me = await this.address();
+    now ??= await this.now();
     const nGames = Number(await this.oc.gameCount());
     const open = [];
     for (let g = 0; g < nGames; g++) {
@@ -323,7 +326,8 @@ export class Operator extends Agent {
         const game = await readGame(this.oc, g);
         if (game.level === CLOSED) { this.closed.add(g); continue; }
         const j = Number(game.jobId);
-        if (game.turn === Turn.Claimant && (this.mine.has(j) || !this.only || this.only.has(j))) open.push(game);
+        const due = game.turn === Turn.Claimant || ((game.turn === Turn.Challenger || game.turn === Turn.Leaf) && now > game.deadline);
+        if (due && (this.mine.has(j) || !this.only || this.only.has(j))) open.push(game);
       } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read game ${g}: ${short(e)}` }); }
     }
     open.sort((a, b) => a.deadline - b.deadline);
@@ -335,6 +339,11 @@ export class Operator extends Agent {
         const job = await readJob(this.oc, game.jobId);
         if (job.claimant.toLowerCase() !== me) continue;
         if (await isStale(this.oc, g, game.jobId)) continue; // a game against an earlier claim of ours
+        if (game.turn !== Turn.Claimant) {
+          await this.send(`wins game ${g} on time: the challenger stopped playing`, 'timeout', g);
+          this.closed.add(g);
+          continue;
+        }
         if (!this.mine.has(j)) {
           // a claim of ours this process does not remember: it restarted, or the claim's receipt was lost
           // (chaos tests). Answer for it when it is the honest claim, which we can recompute; else the bond
