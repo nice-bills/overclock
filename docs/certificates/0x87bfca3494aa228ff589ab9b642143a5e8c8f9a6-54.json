@@ -50,15 +50,15 @@
  },
  "mirror": {
   "chainId": 31337,
-  "processor": "0x6781013822ec92d18b9f318fda995c3e9fa1f8d6",
+  "processor": "0xbe4d792ce9487669e41056ab272527aed32f5095",
   "design": {
-   "id": 7
+   "id": 1
   },
   "reference": {
-   "id": 8
+   "id": 2
   },
   "bench": {
-   "id": 9
+   "id": 3
   }
  },
  "bench": {
@@ -68,7 +68,7 @@
   "nOut": 3,
   "gatesPerBeat": 34,
   "stateBits": 3,
-  "netlistHash": "0xda5e873fef6132523ab46e6fdb05afb2f080f23c44f1115cb3d9c38816246f7c"
+  "netlistHash": "0xd3cc0dc70414451b8603b5f5c9cdca85f6cb54b47b61920b6727e924ee35ae0e"
  },
  "inputs": 2,
  "inputsCovered": "all 2 inputs (0..1)",
@@ -88,9 +88,9 @@
    "mismatches": 0,
    "outputs": "0x04",
    "job": {
-    "runId": "31337:2",
-    "jobId": 2,
-    "benchId": 9
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
    }
   }
  ],
@@ -109,41 +109,41 @@
  "verdict": "certified",
  "job": {
   "chainId": 31337,
-  "processor": "0x6781013822ec92d18b9f318fda995c3e9fa1f8d6",
-  "benchId": 9,
-  "jobId": 2,
-  "runId": "31337:2",
-  "overclock": "0x0fd546c3f3ec6d68016c0dc2bbb92c291e325f65",
+  "processor": "0xbe4d792ce9487669e41056ab272527aed32f5095",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xa4d0046cf11922d04418971277acfd286c2b8137",
   "txs": [
    {
     "what": "post job",
-    "tx": "0x7f5882d45cfc52c76af7c9261a5c0e6f6664dad03b9d77ff369cca81cd0eae29",
-    "gas": 380605
+    "tx": "0x7013ccf089e68ac832c81451da1900caaa229cf7aa777d020b9a74f3703e6480",
+    "gas": 561305
    },
    {
     "what": "claim",
-    "tx": "0xd193db9caa7c114f103380dcd90966b262e1749340023630b394ea92708ce51f",
-    "gas": 167723
+    "tx": "0xa8e82eab01203ae84796a2f4dd7cd1ca1b5257ccf1c051d1ce04d845c6e70028",
+    "gas": 172427
    },
    {
     "what": "finalize",
-    "tx": "0x4ee69051816ad6187ed5531491c0958d44b63e79d6ed737f7d07cb1f2616b479",
-    "gas": 52116
+    "tx": "0x3a012aa0e94c51b30c97d0ca596105c56d2c998bdc97f75d2d5e3044d4afc0cf",
+    "gas": 54313
    }
   ],
   "gas": {
-   "post": 380605,
-   "claim": 167723,
-   "finalize": 52116,
-   "honestPath": 600444
+   "post": 561305,
+   "claim": 172427,
+   "finalize": 54313,
+   "honestPath": 788045
   },
   "outputs": "0x04",
   "newState": "0x00",
   "traceLeaves": 94,
   "traceRoot": "0xa8c80a6705ba9e4f8f8fc8bb2b73da88966ce7e00b428dc9fcb747bd039771f1",
   "beats": 2,
-  "postedAt": "2026-11-17T14:25:15.666Z",
-  "finalizedAt": "2026-11-17T14:25:15.743Z",
+  "postedAt": "2026-11-30T04:45:34.414Z",
+  "finalizedAt": "2026-11-30T04:45:34.588Z",
   "fee": "0.0",
   "bond": "1.0",
   "outcome": "0 mismatches over 2 settled inputs (all 2 inputs (0..1)); 256/256 official vectors pass."
@@ -152,7 +152,7 @@
   "key": "1:1/1/0:0xada89efb34e8c5a1a2ceb9296d311081fa89b10e0815afa0ea86e9a667a44604",
   "taskId": 1,
   "structHash": "0xada89efb34e8c5a1a2ceb9296d311081fa89b10e0815afa0ea86e9a667a44604",
-  "count": 284,
+  "count": 299,
   "covers": [
    {
     "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
@@ -1289,8 +1289,68 @@
    {
     "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
     "id": 7016
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7034
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7036
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7066
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7148
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7149
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7150
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7151
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7161
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7162
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7163
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7164
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7165
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7166
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7167
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 7168
    }
   ]
  },
- "issuedAt": "2026-11-17T14:25:15.750Z"
+ "issuedAt": "2026-11-30T04:45:34.605Z"
 }
