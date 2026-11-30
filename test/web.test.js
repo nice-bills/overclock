@@ -10,6 +10,7 @@ import ganache from 'ganache';
 import { BrowserProvider, ContractFactory, parseEther, AbiCoder } from 'ethers';
 import { load, hexToBytes, bytesToHex, pack, unpack } from '../src/tap02.js';
 import { Operator, Challenger } from '../src/agents.js';
+import { readJob } from '../src/chain.js';
 import { createCPU, mint, burnCost, tapeout } from '../src/tapeout.js';
 import { cellCircuit, boardCircuit, lifeStep, board } from '../src/life.js';
 import { cpuCircuit, cpuRun, fibonacciMachine, toState } from '../src/cpu4.js';
@@ -297,7 +298,7 @@ test('web: the Chinese dictionary covers every T() call and every static string'
     }
   }
   // strings chosen at run time: status labels, the nav titles, event labels
-  for (const k of ['Queued', 'Running', 'Final', 'Certified', 'Fails its tests', 'Unsound reference', 'Overclock · Certificates', 'Overclock · The Floor', 'Overclock · Run a job', 'pick L{l}', 'reveal L{l}', 'job posted', 'forced error revealed', 'in dispute', 'open']) if (zh.OC_ZH[k] == null) missing.push(k);
+  for (const k of ['Queued', 'Running', 'Final', 'Certified', 'Fails its tests', 'Unsound reference', 'Overclock · Certificates', 'Overclock · The Floor', 'Overclock · Run a job', 'pick L{l}', 'reveal L{l}', 'job posted', 'forced error revealed', 'cancelled', 'taken over', 'payout owed', 'withdrawn', 'in dispute', 'open']) if (zh.OC_ZH[k] == null) missing.push(k);
   assert.deepEqual(missing, []);
 });
 
@@ -510,6 +511,71 @@ test('e2e: the job board decodes a local v2 dispute: 16-way moves, forced error,
     assert.match((await page.locator('#jobs .ticket').allTextContents())[1], /任务 0[\s\S]*错误声明[\s\S]*作弊被抓/);
     assert.match(await page.textContent('#liveSpecs'), /1被抓住的作弊 · 1 个强制错误被抓住/);
     assert.match(await page.textContent('#feedNote'), /^保证金 1 OKB \+ 费用的 50% · 挑战窗口 1小时0分 · /);
+    assert.deepEqual(await englishLeft(page, '#board'), []);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); }
+});
+
+test('e2e: the job board shows Cancelled, TakenOver, Owed and Withdrawn (review-4 P1-2, P2-3)', e2e, async () => {
+  const art = (n) => JSON.parse(readFileSync(new URL(`../build/${n}.json`, import.meta.url)));
+  const gp = ganache.provider({ logging: { quiet: true }, chain: { hardfork: 'shanghai' }, wallet: { totalAccounts: 6, defaultBalance: 10000 } });
+  const provider = new BrowserProvider(gp, undefined, { cacheTimeout: -1 });
+  const [poster, aS, bS] = await Promise.all([0, 1, 2].map((i) => provider.getSigner(i)));
+  const deploy = async (a, signer, ...args) => { const ct = await new ContractFactory(a.abi, a.bytecode, signer).deploy(...args); await ct.waitForDeployment(); return ct; };
+  const ZERO = '0x0000000000000000000000000000000000000000';
+  // a poster that refuses refunds: its cancelled fee is credited to `owed`, then withdrawn
+  const src = { language: 'Solidity', sources: { 'P.sol': { content: `
+pragma solidity ^0.8.28;
+interface IOC { function postJob(address, uint256, bytes calldata, bytes calldata, uint32, bool) external payable returns (uint256); function cancel(uint256) external; function withdraw(address) external; }
+contract Stubborn {
+  function post(IOC oc, address cpu, uint256 id, bytes calldata inputs) external payable { oc.postJob{value: msg.value}(cpu, id, inputs, "", 1, false); }
+  function cancel(IOC oc, uint256 j) external { oc.cancel(j); }
+  function take(IOC oc, address to) external { oc.withdraw(to); }
+  receive() external payable { revert("no refunds"); }
+}` } }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'shanghai', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } } };
+  const r = JSON.parse((await import('solc')).default.compile(JSON.stringify(src))).contracts['P.sol'].Stubborn;
+  const cpu = await deploy(art('MockProcessor'), poster);
+  const oc = await deploy(art('Overclock'), poster, parseEther('1'), 3600, ZERO, await poster.getAddress(), 0, 5000, 0, ZERO);
+  const stub = await deploy({ abi: r.abi, bytecode: '0x' + r.evm.bytecode.object }, poster);
+  const v = vectors.valid.find((x) => x.name === 'popcount8_3151'), c = load(hexToBytes(v.netlist), v.nIn, v.nOut);
+  const id = Number(await cpu.nextId());
+  await (await cpu.store(v.netlist, v.nIn, v.nOut, c.nState, c.nGates)).wait();
+  const warp = async (t) => { await gp.request({ method: 'evm_increaseTime', params: [t] }); await gp.request({ method: 'evm_mine', params: [] }); };
+  const inputs = bytesToHex(pack([1, 0, 1, 1, 0, 1, 1, 1]));
+  // job 0: posted by the stubborn contract, nobody claims, cancelled after four windows; the refund is refused, so it is owed, then withdrawn
+  await (await stub.post(await oc.getAddress(), await cpu.getAddress(), id, inputs, { value: parseEther('1') })).wait();
+  await warp(4 * 3600 + 1);
+  await (await stub.cancel(await oc.getAddress(), 0)).wait();
+  assert.equal(await oc.owed(await stub.getAddress()), parseEther('1'));
+  await (await stub.take(await oc.getAddress(), await poster.getAddress())).wait();
+  // job 1: A commits to its claim, B copies it first, A's claim takes the job over
+  await (await oc.postJob(await cpu.getAddress(), id, inputs, '0x', 1, false, { value: parseEther('1') })).wait();
+  const a = Object.assign(new Operator({ oc, signer: aS, name: 'a', circuits: new Map(), saltDir: null }), { only: new Set([1]) });
+  const b = Object.assign(new Operator({ oc, signer: bS, name: 'b', circuits: new Map(), commit: false, saltDir: null }), { only: new Set([1]) });
+  const job = await readJob(oc, 1), { t, tree } = await a.trace(job, -1);
+  const claim = { root: tree.root, outputs: bytesToHex(pack(t.outputs)), newState: bytesToHex(pack(t.newState)) };
+  assert.ok(await a.commitTo(1, (await aS.getAddress()).toLowerCase(), claim));
+  a.committed.set(1, claim);
+  await b.tick(); // the copy gets in first
+  assert.equal((await oc.jobs(1)).claimant, await bS.getAddress());
+  await a.tick(); // and loses the job to the older commitment
+  assert.equal((await oc.jobs(1)).claimant, await aS.getAddress(), 'setup: taken over');
+
+  const answer = (m, p) => gp.request({ method: m, params: p });
+  const page = await open('#board', { url: `${new URL(`file://${out}`).href}?contract=${await oc.getAddress()}`, rpc: rpcRoute(answer) });
+  try {
+    await liveDone(page);
+    const tickets = await page.locator('#jobs .ticket').allTextContents(); // newest first
+    assert.match(tickets[1], /Job 0\s*cancelled/, 'a cancelled job reads cancelled, not open');
+    assert.match(tickets[1], /cancelled, fee refunded/);
+    assert.match(tickets[0], /taken over from 0x/);
+    const feed = await page.locator('#feed tr').allTextContents();
+    assert.ok(feed.some((x) => /taken over/.test(x)), feed.join('\n'));
+    assert.ok(feed.some((x) => /withdrew 1 OKB to/.test(x)) && feed.some((x) => /is owed 1 OKB/.test(x)) && feed.some((x) => /cancelled/.test(x)), feed.join('\n'));
+    await page.click('.lang [data-lang=zh]');
+    const zh = await page.locator('#jobs .ticket').allTextContents();
+    assert.match(zh[1], /任务 0\s*已取消/);
+    assert.match(zh[0], /从 0x.* 接手/);
     assert.deepEqual(await englishLeft(page, '#board'), []);
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); }

@@ -41,9 +41,13 @@
     '0xf38216123a46ec04d2dd2c2b0da14c0b3de431230f0cdb559088afa77df28f44': 'ForcedCommitted',
     '0xd42603e02ef3a103b8da1e362bf46534130713f1479ee2270008844474c0454a': 'ForcedCaught',
     '0x01643d94bf889bce39cb2cb79e7ca42d241d8015bfcc45c400be7e51e2b697a7': 'ForcedRevealed',
+    '0xc41d93b8bfbf9fd7cf5bfe271fd649ab6a6fec0ea101c23b82a2a28eca2533a9': 'Cancelled',
+    '0x2789c818186ef10b3b7ba33427f0a0b8beb6bc8ff66bd31e756789843f9115de': 'TakenOver',
+    '0x7393c924ac30f9256e6cebcfb78841b1e7ef11bf8b09d87c2257b32b8063c979': 'Owed',
+    '0xd1c19fbcd4551a5edfb66d43d2e337c04837afda3482b42bdf569a8fccdae5fb': 'Withdrawn',
   };
   const MOVES = new Set(['Revealed', 'Revealed16', 'Picked']);
-  const SEL = { jobCount: '0x4c5d8a0f', gameCount: '0x4d1975b4', bond: '0x64c9ec6f', window: '0x461645bf', feeBps: '0x24a9d853', jobs: '0x180aedf3', games: '0x117a5b90', slashed: '0x0a1ca632', bondBps: '0x761d4a39', forcedRunner: '0xbd476cb0' };
+  const SEL = { jobCount: '0x4c5d8a0f', gameCount: '0x4d1975b4', bond: '0x64c9ec6f', window: '0x461645bf', feeBps: '0x24a9d853', jobs: '0x180aedf3', games: '0x117a5b90', slashed: '0x0a1ca632', bondBps: '0x761d4a39', forcedRunner: '0xbd476cb0', cancelled: '0xe050be57' };
 
   // ------------------------------------------------------------ JSON-RPC
   let node = 0, nid = 0;
@@ -135,6 +139,11 @@
       case 'Continued': return { ...e, jobId: t1, parentJobId: t2 };
       case 'ForcedCommitted': case 'ForcedRevealed': return { ...e, jobId: t1 };
       case 'ForcedCaught': return { ...e, jobId: t1, gameId: t2, who: addr(d, 0), jackpot: uint(d, 1) };
+      case 'Cancelled': return { ...e, jobId: t1 };
+      case 'TakenOver': return { ...e, jobId: t1, copier: addr(d, 0), who: addr(d, 1) }; // copier: the claimant that lost the job; who: the new one
+      // a payout that could not be pushed is credited to `owed`, then taken with withdraw (no job id: the address is indexed)
+      case 'Owed': return { ...e, to: '0x' + l.topics[1].slice(26), amount: uint(d, 0) };
+      case 'Withdrawn': return { ...e, from: '0x' + l.topics[1].slice(26), to: addr(d, 0), amount: uint(d, 1) };
     }
     return null;
   }
@@ -270,7 +279,7 @@
     const hero = $('heroLive');
     if (hero && jobs.length) {
       const j = jobs[jobs.length - 1];
-      const st = T(j.finalized ? 'finalized' : j.challenged ? 'in dispute' : j.claimant !== ZERO ? 'claimed' : 'open');
+      const st = T(j.finalized ? 'finalized' : j.cancelled ? 'cancelled' : j.challenged ? 'in dispute' : j.claimant !== ZERO ? 'claimed' : 'open');
       hero.innerHTML = `<i></i><span>${T('Live on X Layer · job {id} {status} · {steps} steps', { id: j.jobId, status: st, steps: fmt(j.beats * (j.flat + j.nState)) })}${d.complete ? T(' · {n} cheat{s} caught', { n: fmt(caught.length), s: caught.length === 1 ? '' : 's' }) : ''}</span>`;
       hero.hidden = false;
       if ($('heroTag')) $('heroTag').hidden = true;
@@ -279,6 +288,7 @@
     const jobHtml = [...jobs].reverse().map((j) => {
       let cls, tag, until = '';
       if (j.finalized) { cls = 's-final'; tag = `<span class="tag ok">${T('finalized')}</span>`; }
+      else if (j.cancelled) { cls = 's-cancelled'; tag = `<span class="tag same">${T('cancelled')}</span>`; }
       else if (j.challenged) { cls = 's-dispute'; tag = `<span class="tag bad">${T('in dispute')}</span>`; }
       else if (j.claimant !== ZERO) {
         const end = j.claimedAt + win;
@@ -294,6 +304,8 @@
         if (e.name === 'JobPosted') links.push(txLink(e.tx, T('posted')));
         else if (e.name === 'Continued') links.push(txLink(e.tx, T('continues #{id}', { id: e.parentJobId })));
         else if (e.name === 'Claimed') { pending = links.length; links.push(txLink(e.tx, T('claimed'))); }
+        else if (e.name === 'Cancelled') links.push(txLink(e.tx, T('cancelled, fee refunded'), 'ok'));
+        else if (e.name === 'TakenOver') links.push(txLink(e.tx, T('taken over from {who}', { who: short(e.copier) }), 'ok'));
         else if (e.name === 'ForcedCommitted') links.push(txLink(e.tx, T('runner committed')));
         else if (e.name === 'ForcedRevealed') {
           if (pending != null) links[pending] = links[pending].replace(claimedB, `<b>${T('forced claim')}</b>`);
@@ -353,7 +365,7 @@
       return `<tr><td>${g.gameId}</td><td>${g.jobId}</td><td>${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
     }).join('') || `<tr><td colspan="6" class="empty">${T('No disputes yet. Every claim so far has gone unchallenged or been upheld.')}</td></tr>`;
 
-    const LABEL = Object.fromEntries(Object.entries({ JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' }).map(([k, v]) => [k, T(v)]));
+    const LABEL = Object.fromEntries(Object.entries({ JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', Cancelled: 'cancelled', TakenOver: 'taken over', Owed: 'payout owed', Withdrawn: 'withdrawn', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' }).map(([k, v]) => [k, T(v)]));
     const detail = (e) => {
       switch (e.name) {
         case 'JobPosted': return T('job {id} · circuit #{circuit} · {n} beats', { id: e.jobId, circuit: e.id, n: fmt(e.beats) });
@@ -364,6 +376,10 @@
         case 'ForcedCaught': return T('job {id} · {who} earns {amt}', { id: e.jobId, who: aLink(e.who), amt: okb(e.jackpot) });
         case 'Resolved': return T('job {id} · {who} wins · {reason}', { id: e.jobId, who: aLink(e.who), reason: esc(TD(e.reason)) });
         case 'Finalized': return T('job {id}', { id: e.jobId });
+        case 'Cancelled': return T('job {id}', { id: e.jobId });
+        case 'TakenOver': return T('job {id} · {who} took it over from {copier}', { id: e.jobId, who: aLink(e.who), copier: aLink(e.copier) });
+        case 'Owed': return T('{who} is owed {amt}', { who: aLink(e.to), amt: okb(e.amount) });
+        case 'Withdrawn': return T('{who} withdrew {amt} to {to}', { who: aLink(e.from), amt: okb(e.amount), to: aLink(e.to) });
         case 'Continued': return T('job {id} continues job {parent}', { id: e.jobId, parent: e.parentJobId });
       }
       return '';
@@ -420,10 +436,11 @@
       const nJobs = num(jc, 0), nGames = num(gc, 0);
       const calls = [];
       for (let i = 0; i < nJobs; i++) calls.push(call(SEL.jobs + arg(i)));
+      for (let i = 0; i < nJobs; i++) calls.push(callOpt(SEL.cancelled + arg(i))); // v2 only: the old contract has no cancel
       for (let i = 0; i < nGames; i++) calls.push(call(SEL.games + arg(i)));
       const res = await batch(calls);
-      const jobs = res.slice(0, nJobs).map(decodeJob);
-      const games = res.slice(nJobs).map(decodeGame);
+      const jobs = res.slice(0, nJobs).map((h, i) => ({ ...decodeJob(h, i), cancelled: !!res[nJobs + i] && num(res[nJobs + i], 0) === 1 }));
+      const games = res.slice(2 * nJobs).map(decodeGame);
       const isV2 = !!slashed && slashed.length > 2 && !!bondBps && bondBps.length > 2;
       const v2 = isV2 ? { slashed: uint(slashed, 0), bondBps: num(bondBps, 0), runner: runner && runner.length > 2 ? addr(runner, 0) : ZERO } : null;
       const d = { jobs, games, bond: uint(bond, 0), window: num(win, 0), feeBps: num(feeBps, 0), v2 };
