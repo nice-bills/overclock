@@ -107,7 +107,7 @@ test('web: runs.json follows docs/runs-schema.md and is inlined', () => {
 test('web: World is cut from the site', () => {
   assert.ok(!html.includes('id="world"') && !html.includes('id="tab-world"') && !html.includes('world-config'));
   assert.ok(!scripts.some((s) => s.includes('"World": Overclock World')));
-  assert.match(readFileSync(new URL('../web/world.js', import.meta.url), 'utf8'), /^\/\/ NOT LAUNCHED/);
+  assert.match(readFileSync(new URL('../contracts/world-page.js', import.meta.url), 'utf8'), /^\/\/ NOT LAUNCHED/);
 });
 
 test('web: share tags, favicon and share image', () => {

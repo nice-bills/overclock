@@ -142,10 +142,10 @@ export class Runner {
   constructor({
     oc, signer, provider, source = null, mode = 'mirror', local = null, queue, statePath, runsPath, refs = {},
     fee = parseEther('0.00001'), floor = parseEther('0.0005'), reserve = parseEther('0.0003'), maxPerDay = parseEther('0.01'),
-    maxSteps = 20_000_000, parallel = 1, attempts = 3, pollMs = 5000, stuckLimit = 30, stream = { above: 2 ** 22 }, settle = null,
+    maxSteps = 20_000_000, parallel = 1, attempts = 3, pollMs = 5000, stuckLimit = 30, stream = { above: 2 ** 22 }, settle = null, confirmations = 1,
     log = () => {}, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), clock = () => Date.now(), limit = Infinity, only = null,
   }) {
-    Object.assign(this, { oc, signer, provider, source, mode, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, sleep, clock });
+    Object.assign(this, { oc, signer, provider, source, mode, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, confirmations, sleep, clock });
     this.queue = queue.filter((q) => !only || only.has(q.key)).slice(0, limit);
     this.statePath = statePath;
     this.runsPath = runsPath;
@@ -349,7 +349,7 @@ export class Runner {
   // ---- phase: post
 
   async send(it, what, fn, ...args) {
-    const rc = await (await this.oc[fn](...args)).wait();
+    const rc = await (await this.oc[fn](...args)).wait(this.confirmations);
     if (this.settle) await this.settle(rc);
     this.log({ what, key: it.key, fn, gas: Number(rc.gasUsed), tx: rc.hash });
     return rc;
@@ -392,7 +392,7 @@ export class Runner {
   operator(it) {
     if (!this.ops.has(it.key)) {
       const op = new Operator({
-        oc: this.oc, signer: this.signer, name: 'runner', circuits: this.circuits, settle: this.settle, stream: this.stream,
+        oc: this.oc, signer: this.signer, name: 'runner', circuits: this.circuits, settle: this.settle, stream: this.stream, confirmations: this.confirmations,
         log: (e) => {
           this.log({ ...e, key: it.key });
           if (!e.tx) return;
@@ -551,6 +551,7 @@ export async function runnerFromEnv({ env = process.env, opts = {}, log = () => 
   const settle = async (rc) => { while ((await provider.getBlockNumber()) < rc.blockNumber) await new Promise((r) => setTimeout(r, 1000)); };
   return new Runner({
     oc: new Contract(overclock, artifact('Overclock').abi, signer), signer, provider, mode, local, refs, settle, log,
+    confirmations: num('RUNNER_CONFIRMATIONS', 2), // 2: a one-block reorg must not leave runs.json naming a transaction that is gone (review-4 P2-2)
     source: mode === 'mirror' ? new JsonRpcProvider(env.MAINNET_RPC ?? MAINNET_RPC, undefined, { cacheTimeout: -1 }) : null,
     queue: buildQueue(census),
     statePath: path('RUNNER_STATE', `runner-state-${chainId}.json`), runsPath: path('RUNNER_RUNS', 'web/runs.json'),

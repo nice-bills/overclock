@@ -5,7 +5,7 @@ Overclock product or its submission**. It was cut from the product on 16 Nov 202
 [PLAN.md](../PLAN.md)): a game dilutes the claim that Overclock runs other people's machines and proves
 their designs.
 
-The code stays in the repository, with its tests and `scripts/rehearse-world.js`, as a worked example of
+The code stays in the repository, with its tests, its unused page script `world-page.js` (moved here from `web/`, which no build reads) and `scripts/rehearse-world.js`, as a worked example of
 a contract that posts Overclock jobs from a TapeOut circuit's own ERC-6551 container. It is not covered by
 [docs/security-audit.md](../docs/security-audit.md), and one known issue is left open: the final epoch of
 a season can be sniped (PLAN.md, section 2).

@@ -52,11 +52,13 @@ class Agent {
   // traceTimeoutMs: a streamed trace that runs longer is abandoned
   // retry: { baseMs, maxMs }: backoff between attempts on one job after an error
   // gamePollMs: how often open games are played while a trace is being computed
+  // confirmations: blocks a transaction waits for before it counts (the runner uses 2 on a real chain, review-4 P2-2)
   constructor({
     oc, signer, name, log = () => {}, circuits = new Map(), settle = null, stream = { above: 2 ** 22 },
-    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000,
+    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000, confirmations = 1,
   }) {
     this.settle = settle;
+    this.confirmations = confirmations;
     this.stream = stream;
     this.maxLeaves = maxLeaves;
     this.traceTimeoutMs = traceTimeoutMs;
@@ -163,7 +165,7 @@ class Agent {
   async send(what, fn, ...args) {
     const value = args.at(-1)?.value !== undefined ? args.pop() : undefined;
     const tx = await this.oc[fn](...args, ...(value ? [value] : []));
-    const rc = await tx.wait();
+    const rc = await tx.wait(this.confirmations);
     if (this.settle) await this.settle(rc);
     const events = rc.logs.map((l) => { try { return this.oc.interface.parseLog(l); } catch { return null; } }).filter(Boolean);
     this.log({ who: this.name, what, fn, gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });

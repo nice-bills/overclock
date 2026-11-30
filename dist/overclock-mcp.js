@@ -52287,6 +52287,7 @@ var init_agents = __esm({
       // traceTimeoutMs: a streamed trace that runs longer is abandoned
       // retry: { baseMs, maxMs }: backoff between attempts on one job after an error
       // gamePollMs: how often open games are played while a trace is being computed
+      // confirmations: blocks a transaction waits for before it counts (the runner uses 2 on a real chain, review-4 P2-2)
       constructor({
         oc,
         signer: signer2,
@@ -52299,9 +52300,11 @@ var init_agents = __esm({
         maxLeaves = MAX_LEAVES,
         traceTimeoutMs = TRACE_TIMEOUT_MS,
         retry: retry2 = {},
-        gamePollMs = 1e3
+        gamePollMs = 1e3,
+        confirmations = 1
       }) {
         this.settle = settle;
+        this.confirmations = confirmations;
         this.stream = stream;
         this.maxLeaves = maxLeaves;
         this.traceTimeoutMs = traceTimeoutMs;
@@ -52412,7 +52415,7 @@ var init_agents = __esm({
       async send(what, fn, ...args) {
         const value = args.at(-1)?.value !== void 0 ? args.pop() : void 0;
         const tx = await this.oc[fn](...args, ...value ? [value] : []);
-        const rc = await tx.wait();
+        const rc = await tx.wait(this.confirmations);
         if (this.settle) await this.settle(rc);
         const events = rc.logs.map((l) => {
           try {
@@ -55852,6 +55855,8 @@ async function runnerFromEnv({ env: env2 = process.env, opts = {}, log = () => {
     refs,
     settle,
     log,
+    confirmations: num2("RUNNER_CONFIRMATIONS", 2),
+    // 2: a one-block reorg must not leave runs.json naming a transaction that is gone (review-4 P2-2)
     source: mode2 === "mirror" ? new JsonRpcProvider(env2.MAINNET_RPC ?? MAINNET_RPC, void 0, { cacheTimeout: -1 }) : null,
     queue: buildQueue(census),
     statePath: path("RUNNER_STATE", `runner-state-${chainId2}.json`),
@@ -55924,6 +55929,7 @@ var init_runner = __esm({
         stuckLimit = 30,
         stream = { above: 2 ** 22 },
         settle = null,
+        confirmations = 1,
         log = () => {
         },
         sleep: sleep4 = (ms) => new Promise((ok2) => setTimeout(ok2, ms)),
@@ -55931,7 +55937,7 @@ var init_runner = __esm({
         limit = Infinity,
         only = null
       }) {
-        Object.assign(this, { oc, signer: signer2, provider: provider2, source, mode: mode2, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, sleep: sleep4, clock });
+        Object.assign(this, { oc, signer: signer2, provider: provider2, source, mode: mode2, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, confirmations, sleep: sleep4, clock });
         this.queue = queue.filter((q) => !only || only.has(q.key)).slice(0, limit);
         this.statePath = statePath;
         this.runsPath = runsPath;
@@ -56136,7 +56142,7 @@ var init_runner = __esm({
       }
       // ---- phase: post
       async send(it, what, fn, ...args) {
-        const rc = await (await this.oc[fn](...args)).wait();
+        const rc = await (await this.oc[fn](...args)).wait(this.confirmations);
         if (this.settle) await this.settle(rc);
         this.log({ what, key: it.key, fn, gas: Number(rc.gasUsed), tx: rc.hash });
         return rc;
@@ -56191,6 +56197,7 @@ var init_runner = __esm({
             circuits: this.circuits,
             settle: this.settle,
             stream: this.stream,
+            confirmations: this.confirmations,
             log: (e) => {
               this.log({ ...e, key: it.key });
               if (!e.tx) return;
