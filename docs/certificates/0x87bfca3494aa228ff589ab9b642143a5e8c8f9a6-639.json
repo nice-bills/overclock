@@ -1,0 +1,164 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:639",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 11,
+  "label": "GC-011 GC-011 带使能的二到四译码器",
+  "name": "GC-011 带使能的二到四译码器",
+  "kind": 0,
+  "cycles": 1,
+  "nIn": 3,
+  "nOut": 4,
+  "vectorCount": 256,
+  "vectorsRoot": "0xd160a7f89d1f19863efb46a0a0fed9949da3c0e7243ff5ac98db80f409515f6e",
+  "certificateSource": "exhaustive-vectors"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 639,
+  "status": 1,
+  "nIn": 3,
+  "nOut": 4,
+  "nState": 0,
+  "gates": 18,
+  "netlistBytes": 126,
+  "netlistHash": "0xd2bf4afeba2023c913055b40914051d8d674ef285df0f71c9a054d0b545a3849",
+  "structHash": "0xd2bf4afeba2023c913055b40914051d8d674ef285df0f71c9a054d0b545a3849",
+  "topoHash": "0x71bc667d516610b9f7900ae92f3bb72b8dd0a5c6fc0a2881dc17119179068649",
+  "nand": 18,
+  "latch": 0,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 11,
+  "nIn": 3,
+  "nOut": 4,
+  "nState": 0,
+  "gates": 26,
+  "netlistBytes": 182,
+  "netlistHash": "0x4b03f587af8285aad8b9ec160a6c2646545c14b6a027cb48ff12c4ecbba998c0",
+  "structHash": "0x4b03f587af8285aad8b9ec160a6c2646545c14b6a027cb48ff12c4ecbba998c0",
+  "topoHash": "0x407f580ab3ace75b0bd56bd76a9396258fb823824814cafc4f5bd231554b6f3e",
+  "nand": 26,
+  "latch": 0,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0x9c72eebe2178b03cf60cfacd8a9ea5e25ca448c5",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "truth-table",
+  "mode": "count",
+  "beats": 8,
+  "nOut": 5,
+  "gatesPerBeat": 123,
+  "stateBits": 7,
+  "netlistHash": "0x850f70d6e4c40d92e9492e00b1d634fadba2fd444ecd1a3594c591afa93d5363"
+ },
+ "inputs": 8,
+ "inputsCovered": "all 8 inputs (0..7)",
+ "coverage": "all 8 inputs (0..7)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": {
+  "inputs": 8,
+  "mismatches": 0,
+  "kind": "truth-table"
+ },
+ "sweeps": [
+  {
+   "kind": "truth-table",
+   "mode": "count",
+   "beats": 8,
+   "mismatches": 0,
+   "outputs": "0x10",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 8,
+  "exhaustive": true,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "certified",
+ "job": {
+  "chainId": 31337,
+  "processor": "0x9c72eebe2178b03cf60cfacd8a9ea5e25ca448c5",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0x4c1bfde6400a37e8ff8d86970e23e6c15f773938",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0x3864ebdae1423ced23cbb488905fbb1fd153b1992d14e74a87fc669fcf3c9e25",
+    "gas": 589382
+   },
+   {
+    "what": "claim",
+    "tx": "0xe0627f18bfe1fe08905887d82f6162b7d14e7c9ac826c82adc21bc3856eb6c82",
+    "gas": 172427
+   },
+   {
+    "what": "finalize",
+    "tx": "0xb536d2763c5f332b789efb81d811cbcc671a75efa2a17c21b875b853fb7b076d",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 589382,
+   "claim": 172427,
+   "finalize": 54313,
+   "honestPath": 816122
+  },
+  "outputs": "0x10",
+  "newState": "0x00",
+  "traceLeaves": 1200,
+  "traceRoot": "0x2dd22dafb1c9dacf082a7b965176136342784a3f7004cc15fe911e8e8e4305ad",
+  "beats": 8,
+  "postedAt": "2026-11-30T04:49:53.239Z",
+  "finalizedAt": "2026-11-30T04:49:53.421Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "0 mismatches over 8 settled inputs (all 8 inputs (0..7)); 256/256 official vectors pass."
+ },
+ "shape": {
+  "key": "11:3/4/0:0xd2bf4afeba2023c913055b40914051d8d674ef285df0f71c9a054d0b545a3849",
+  "taskId": 11,
+  "structHash": "0xd2bf4afeba2023c913055b40914051d8d674ef285df0f71c9a054d0b545a3849",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 639
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T04:49:53.437Z"
+}
