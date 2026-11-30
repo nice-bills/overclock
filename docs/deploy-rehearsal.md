@@ -40,5 +40,5 @@ deploy enforces. It prints the parameters and waits for you to type `deploy`.
 1. `node scripts/bundle.js` (`src/tapeout.js` imports the address from that file).
 2. `node scripts/snapshot-board.js && node scripts/build-web.js` (the board's default contract and first block,
    and the page's contract link, are filled in from the file at build time).
-3. Set `OVERCLOCK` on the Render mainnet MCP service, or leave it unset: the MCP server reads the file too.
+3. Set `OVERCLOCK` on the Render mainnet MCP service to the new address.
 4. Text that names the contract by hand: the README status box and the two submissions.
