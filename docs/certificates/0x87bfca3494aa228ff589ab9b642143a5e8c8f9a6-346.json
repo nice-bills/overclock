@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:346",
+ "chain": {
+  "source": 196,
+  "settlement": null
+ },
+ "settlement": {
+  "kind": "none",
+  "reason": "Replayed off-chain by the TAP-02 evaluator; no Overclock job was posted (the stateful official-vector bench is quadratic in frames)."
+ },
+ "challenge": {
+  "taskId": 63,
+  "label": "GC-063 GC-063 四拍比特延迟线与抽头",
+  "name": "GC-063 四拍比特延迟线与抽头",
+  "kind": 1,
+  "cycles": 25,
+  "nIn": 3,
+  "nOut": 5,
+  "vectorCount": 256,
+  "vectorsRoot": "0xd092afa73cf5aa183ad52269e84fdba20999b7f6644b17c2f014871e8c4a084c",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 346,
+  "status": 1,
+  "nIn": 3,
+  "nOut": 5,
+  "nState": 4,
+  "gates": 36,
+  "netlistBytes": 240,
+  "netlistHash": "0x62f5c879bdb2cb4d5e21d6da5bf79a96be24a0d18b9c678f63c85b1bd76479bf",
+  "structHash": "0x62f5c879bdb2cb4d5e21d6da5bf79a96be24a0d18b9c678f63c85b1bd76479bf",
+  "topoHash": "0xc43d5e658404ba803f59cb474e927999268959c13ba2376f6bc725b0ecce7f21",
+  "nand": 32,
+  "latch": 4,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 63,
+  "nIn": 3,
+  "nOut": 5,
+  "nState": 4,
+  "gates": 36,
+  "netlistBytes": 240,
+  "netlistHash": "0x62f5c879bdb2cb4d5e21d6da5bf79a96be24a0d18b9c678f63c85b1bd76479bf",
+  "structHash": "0x62f5c879bdb2cb4d5e21d6da5bf79a96be24a0d18b9c678f63c85b1bd76479bf",
+  "topoHash": "0xc43d5e658404ba803f59cb474e927999268959c13ba2376f6bc725b0ecce7f21",
+  "nand": 32,
+  "latch": 4,
+  "ref": 0
+ },
+ "mirror": null,
+ "bench": null,
+ "inputs": 7,
+ "inputsCovered": "256 official vectors replayed off-chain + 7 LFSR inputs from reset (every non-zero 3-bit input once)",
+ "coverage": "256 official vectors replayed off-chain + 7 LFSR inputs from reset (every non-zero 3-bit input once)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": null,
+ "sweeps": [
+  {
+   "kind": "lfsr",
+   "mode": "lfsr",
+   "beats": 7,
+   "mismatches": 0
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 256,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "certified",
+ "job": null,
+ "outcome": "0 mismatches over 256 official vectors replayed off-chain + 7 LFSR inputs from reset (every non-zero 3-bit input once); 256/256 official vectors pass.",
+ "shape": {
+  "key": "63:3/5/4:0x62f5c879bdb2cb4d5e21d6da5bf79a96be24a0d18b9c678f63c85b1bd76479bf",
+  "taskId": 63,
+  "structHash": "0x62f5c879bdb2cb4d5e21d6da5bf79a96be24a0d18b9c678f63c85b1bd76479bf",
+  "count": 2,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 346
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 3088
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T06:03:04.552Z"
+}

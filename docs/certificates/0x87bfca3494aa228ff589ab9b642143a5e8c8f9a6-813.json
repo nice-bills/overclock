@@ -1,0 +1,164 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:813",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 33,
+  "label": "GC-033 GC-033 可配置四位加减法器",
+  "name": "GC-033 可配置四位加减法器",
+  "kind": 0,
+  "cycles": 1,
+  "nIn": 10,
+  "nOut": 5,
+  "vectorCount": 256,
+  "vectorsRoot": "0x172ac242d51bb5103190ebcfb80ca5566bc862441fdd660e70af74cea109ced8",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 813,
+  "status": 1,
+  "nIn": 10,
+  "nOut": 5,
+  "nState": 0,
+  "gates": 73,
+  "netlistBytes": 511,
+  "netlistHash": "0xa0d3498c6255de5ef6eb6b73197e38c286e47af1965753b87e3647a48a319476",
+  "structHash": "0xa0d3498c6255de5ef6eb6b73197e38c286e47af1965753b87e3647a48a319476",
+  "topoHash": "0x7b8b2b8372e7879ad6c5538fca63e56da4d32f9665eb8cd131f9c7812a432092",
+  "nand": 73,
+  "latch": 0,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 33,
+  "nIn": 10,
+  "nOut": 5,
+  "nState": 0,
+  "gates": 191,
+  "netlistBytes": 1337,
+  "netlistHash": "0x488e4941a7b4903833ac9372e05ad0d77ede3df015f87e015ae57c55d4bc5c8b",
+  "structHash": "0x488e4941a7b4903833ac9372e05ad0d77ede3df015f87e015ae57c55d4bc5c8b",
+  "topoHash": "0x7525e17a7d4372c48eab916176a4b5038cc539555077ab80cf233071a42851e4",
+  "nand": 191,
+  "latch": 0,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0x3e0ea9bdbaee19c04f7b0c3b39b58c8c8e046ed8",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "truth-table",
+  "mode": "count",
+  "beats": 1024,
+  "nOut": 12,
+  "gatesPerBeat": 455,
+  "stateBits": 21,
+  "netlistHash": "0xc63ec11b4d431eed8447757527ebc89745cd1253fc1bd72ff8ec28f804b6cb11"
+ },
+ "inputs": 1024,
+ "inputsCovered": "all 1024 inputs (0..1023)",
+ "coverage": "all 1024 inputs (0..1023)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": {
+  "inputs": 1024,
+  "mismatches": 0,
+  "kind": "truth-table"
+ },
+ "sweeps": [
+  {
+   "kind": "truth-table",
+   "mode": "count",
+   "beats": 1024,
+   "mismatches": 0,
+   "outputs": "0x0008",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 234,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "certified",
+ "job": {
+  "chainId": 31337,
+  "processor": "0x3e0ea9bdbaee19c04f7b0c3b39b58c8c8e046ed8",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0x06fc973dd7e6353bce4aef0a5e724dd7fe483e8f",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0x24fb321d902fb7147c831924e9c05228fbc2a6fc1f29176ad2d3e6d2ca0a4aa0",
+    "gas": 693570
+   },
+   {
+    "what": "claim",
+    "tx": "0x426876453b96b01a8ce768298a1c1e118e63f753f90bf0182b16a4fcb3842426",
+    "gas": 172427
+   },
+   {
+    "what": "finalize",
+    "tx": "0x427cef871ba3210a39e504f95ab7270e80172a8a76a0a49f978c19af0b7008a8",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 693570,
+   "claim": 172427,
+   "finalize": 54313,
+   "honestPath": 920310
+  },
+  "outputs": "0x0008",
+  "newState": "0x000000",
+  "traceLeaves": 524288,
+  "traceRoot": "0xd6a169a9675490a0530d2443d6a8f87b3e461d819fbb673b2675dc24f4cffdc2",
+  "beats": 1024,
+  "postedAt": "2026-11-30T05:56:41.241Z",
+  "finalizedAt": "2026-11-30T05:56:41.643Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "0 mismatches over 1024 settled inputs (all 1024 inputs (0..1023)); 256/256 official vectors pass."
+ },
+ "shape": {
+  "key": "33:10/5/0:0xa0d3498c6255de5ef6eb6b73197e38c286e47af1965753b87e3647a48a319476",
+  "taskId": 33,
+  "structHash": "0xa0d3498c6255de5ef6eb6b73197e38c286e47af1965753b87e3647a48a319476",
+  "count": 1,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 813
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T05:56:41.680Z"
+}
