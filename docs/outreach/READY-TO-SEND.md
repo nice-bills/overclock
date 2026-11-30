@@ -39,7 +39,7 @@ English:
 > - v2 has been through three rounds of security review (our own, AI-assisted, not an outside audit). Every finding is fixed. 308 tests pass.
 > - v2 is live on X Layer testnet: an honest job, and a lying operator caught on-chain. Every transaction is listed: https://github.com/nice-bills/overclock/blob/main/docs/testnet-run.md
 > - Mainnet still has the older v1 (3 jobs, a planted cheat caught in each). v2 on mainnet is next.
-> - FabX miners: 8 checked on every input so far, off-chain. 3 certified, 3 fail FabX's own test vectors, 2 can't be judged because FabX's GC-098 reference outputs all zeros.
+> - FabX miners: 8 checked so far, off-chain, against FabX's official reference (every input where the design has no memory). 3 certified, 3 fail FabX's own test vectors, 2 can't be judged because FabX's GC-098 reference outputs all zeros.
 >
 > **Try it free right now (no real money)**
 > 1. Paste any circuit (processor + ID) and it runs in your browser: https://overclock-board.onrender.com/#try
@@ -60,7 +60,7 @@ English:
 > - v2 已经过三轮安全审查（我们自己做的，AI 辅助，不是外部审计），所有发现均已修复，308 项测试通过。
 > - v2 已在 X Layer 测试网上线：一个诚实任务，外加一个撒谎的 operator 在链上被抓。每笔交易都有记录：https://github.com/nice-bills/overclock/blob/main/docs/testnet-run.md
 > - 主网上目前还是旧的 v1（3 个任务，每个都抓到了植入的作弊）。下一步是把 v2 部署到主网。
-> - FabX 矿机：目前已在链下对全部输入检查了 8 台。3 台通过，3 台没通过 FabX 自己的测试向量，2 台无法判定，因为 FabX 的 GC-098 参考电路输出全是 0。
+> - FabX 矿机：目前已在链下对照 FabX 官方参考电路检查了 8 台（无记忆的设计覆盖全部输入）。3 台通过，3 台没通过 FabX 自己的测试向量，2 台无法判定，因为 FabX 的 GC-098 参考电路输出全是 0。
 >
 > **现在就能免费试（不花真钱）**
 > 1. 粘贴任意电路（处理器 + ID），直接在浏览器里运行：https://overclock-board.onrender.com/#try
@@ -83,7 +83,7 @@ English:
 
 > Hi FabX team, we're Overclock (https://overclock-board.onrender.com), an entry in the X Layer x TapeOut hackathon. In plain words: we run big circuits off-chain, post the answer with a deposit, and anyone can challenge it. If someone does, the chain re-checks just one gate.
 >
-> We used your public Gate Challenge data (the official references and the 256 vectors per challenge) to check FAB-Genisis miners on every input, not a sample. 8 checked so far: 3 certified, 3 fail your own official vectors (#2346 GC-094, #4890 GC-013, #4897 GC-014, all three marked verified on-chain today), 2 can't be judged because the GC-098 reference outputs zero on all 256 vectors. Details and how to reproduce: https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md
+> We used your public Gate Challenge data (the official references and the 256 vectors per challenge) to check FAB-Genisis miners against the official reference, on every input where the design has no memory, not just a sample. 8 checked so far: 3 certified, 3 fail your own official vectors (#2346 GC-094, #4890 GC-013, #4897 GC-014, all three marked verified on-chain today), 2 can't be judged because the GC-098 reference outputs zero on all 256 vectors. Details and how to reproduce: https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md
 >
 > Three asks:
 > 1. **List our site in your DeWEB directory.** It's one self-contained page: https://overclock-board.onrender.com
@@ -98,7 +98,7 @@ English:
 
 > FabX 团队你好，我们是 Overclock（https://overclock-board.onrender.com），参加 X Layer x TapeOut 黑客松。简单说：我们在链下运行大电路，带着押金把答案发到链上，任何人都可以挑战；一旦有人挑战，链上只重新核验一个门。
 >
-> 我们用了你们公开的 Gate Challenge 数据（每道挑战的官方参考电路和 256 个测试向量），在**全部输入**上检查 FAB-Genisis 矿机，而不是抽样。目前检查了 8 台：3 台通过，3 台没通过你们自己的官方向量（#2346 GC-094、#4890 GC-013、#4897 GC-014，目前链上都标为已验证），2 台无法判定，因为 GC-098 的参考电路在 256 个向量上输出全是 0。细节和复现方法：https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md
+> 我们用了你们公开的 Gate Challenge 数据（每道挑战的官方参考电路和 256 个测试向量），对照官方参考电路检查 FAB-Genisis 矿机：无记忆的设计覆盖**全部输入**，而不只是抽样。目前检查了 8 台：3 台通过，3 台没通过你们自己的官方向量（#2346 GC-094、#4890 GC-013、#4897 GC-014，目前链上都标为已验证），2 台无法判定，因为 GC-098 的参考电路在 256 个向量上输出全是 0。细节和复现方法：https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md
 >
 > 三个请求：
 > 1. **把我们的网站列入你们的 DeWEB 目录。** 它是一个自包含的单页：https://overclock-board.onrender.com
@@ -745,7 +745,7 @@ English:
 > - **v2 is live on X Layer testnet** at `0x52bD3f18263c4b05cE7550B5c601780F9A495742`: an honest job and a lying operator caught on-chain, every transaction listed in [docs/testnet-run.md](https://github.com/nice-bills/overclock/blob/main/docs/testnet-run.md). Testnet uses a stand-in for TapeOut, not the real one.
 > - **Mainnet has v1** at `0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710` (retired once v2 is live): 3 jobs, a planted cheat caught in each. A 4-bit CPU ran 10,000 beats for 816K gas against 34.3B directly (42,003x less); AlephTape's 161K-gate digit net ran 173x cheaper ([docs/headline-demos.md](https://github.com/nice-bills/overclock/blob/main/docs/headline-demos.md)).
 > - **Our evaluator matches TapeOut's own `eval`/`step` on 11,552 of 11,552 mainnet circuits** ([docs/conformance.json](https://github.com/nice-bills/overclock/blob/main/docs/conformance.json)).
-> - **FabX miner certificates.** 8 checked on every input, off-chain ([docs/certificates/](https://github.com/nice-bills/overclock/blob/main/docs/certificates)): 3 certified, 3 fail FabX's own official vectors (all 3 marked verified on-chain), 2 can't be judged because FabX's GC-098 reference outputs all zeros ([docs/fabx-research.md](https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md)).
+> - **FabX miner certificates.** 8 checked off-chain against FabX's official reference (every input where the design has no memory) ([docs/certificates/](https://github.com/nice-bills/overclock/blob/main/docs/certificates)): 3 certified, 3 fail FabX's own official vectors (all 3 marked verified on-chain), 2 can't be judged because FabX's GC-098 reference outputs all zeros ([docs/fabx-research.md](https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md)).
 > - **The census** ([docs/census.md](https://github.com/nice-bills/overclock/blob/main/docs/census.md)): 11,074 circuits on 397 processors; 1,014 machines can't run 1,000 beats in a block, held by 213 wallets; 7 AlephTape nets can't run even once.
 >
 > **What the grant pays for** (X Layer gas is about 0.02 gwei, so transactions are cheap; the money is mostly deposits and one fee)
@@ -776,7 +776,7 @@ English:
 > - **v2 已在 X Layer 测试网上线**，地址 `0x52bD3f18263c4b05cE7550B5c601780F9A495742`：一个诚实任务，外加一个撒谎的 operator 在链上被抓，每笔交易见 [docs/testnet-run.md](https://github.com/nice-bills/overclock/blob/main/docs/testnet-run.md)。测试网用的是 TapeOut 的替身，不是真正的 TapeOut。
 > - **主网目前是 v1**，地址 `0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`（v2 上线后退役）：3 个任务，每个都抓到了植入的作弊。一台 4 位 CPU 跑 10,000 拍只用 816K gas，直接跑要 34.3B（便宜 42,003 倍）；AlephTape 161K 门的数字识别网络便宜 173 倍（[docs/headline-demos.md](https://github.com/nice-bills/overclock/blob/main/docs/headline-demos.md)）。
 > - **我们的求值器与 TapeOut 自己的 `eval`/`step` 在 11,552 个主网电路中全部一致（11,552/11,552）**（[docs/conformance.json](https://github.com/nice-bills/overclock/blob/main/docs/conformance.json)）。
-> - **FabX 矿机证书。** 已在链下对全部输入检查 8 台（[docs/certificates/](https://github.com/nice-bills/overclock/blob/main/docs/certificates)）：3 台通过，3 台没通过 FabX 自己的官方向量（链上都标为已验证），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0（[docs/fabx-research.md](https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md)）。
+> - **FabX 矿机证书。** 已在链下对照 FabX 官方参考电路检查 8 台（无记忆的设计覆盖全部输入）（[docs/certificates/](https://github.com/nice-bills/overclock/blob/main/docs/certificates)）：3 台通过，3 台没通过 FabX 自己的官方向量（链上都标为已验证），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0（[docs/fabx-research.md](https://github.com/nice-bills/overclock/blob/main/docs/fabx-research.md)）。
 > - **普查**（[docs/census.md](https://github.com/nice-bills/overclock/blob/main/docs/census.md)）：397 台处理器上共 11,074 个电路；1,014 台机器在一个区块里跑不完 1,000 拍，属于 213 个钱包；7 个 AlephTape 网络连一次都跑不完。
 >
 > **资助用于什么**（X Layer 的 gas 约 0.02 gwei，交易很便宜；主要开销是押金和一笔费用）
@@ -820,11 +820,11 @@ Posts 1 to 6 after Gate A. Post 7 is **[AFTER MAINNET]**: fill in `<V2 ADDRESS>`
 
 **1/** (217/280 EN, 182/280 中文)
 
-> There are 1,014 TapeOut machines on X Layer that a block can't run for 1,000 beats. 996 are FabX miners. 7 AlephTape nets are too big to run even once.
+> There are 1,071 TapeOut machines on X Layer that a block can't run for 1,000 beats. 1,036 are FabX miners. 7 AlephTape nets are too big to run even once.
 >
 > We built a way to run them, and to prove the answer is right. 🧵
 
-> X Layer 上有 1,014 台 TapeOut 机器，一个区块跑不完 1,000 拍；其中 996 台是 FabX 矿机。另有 7 个 AlephTape 网络大到连一次都跑不完。
+> X Layer 上有 1,071 台 TapeOut 机器，一个区块跑不完 1,000 拍；其中 1,036 台是 FabX 矿机。另有 7 个 AlephTape 网络大到连一次都跑不完。
 >
 > 我们做了一个办法：把它们跑起来，并证明结果没错。🧵
 
@@ -866,9 +866,9 @@ Posts 1 to 6 after Gate A. Post 7 is **[AFTER MAINNET]**: fill in `<V2 ADDRESS>`
 
 **6/** (255/280 EN, 202/280 中文)
 
-> FabX miners get a certificate: we check a design on every input, not a sample. 8 checked so far, off-chain: 3 certified, 3 fail FabX's own test vectors (all 3 are marked "verified" on-chain), 2 can't be judged because FabX's GC-098 reference is all zeros.
+> FabX miners get a certificate: we check a design against FabX's own reference, on every input where it has no memory, not just a sample. 8 checked so far, off-chain: 3 certified, 3 fail FabX's own test vectors (all 3 are marked "verified" on-chain), 2 can't be judged because FabX's GC-098 reference is all zeros.
 
-> FabX 矿机可以拿到证书：我们在全部输入上检查设计，而不是抽样。目前已在链下检查 8 台：3 台通过，3 台过不了 FabX 自己的测试向量（链上都标为"已验证"），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0。
+> FabX 矿机可以拿到证书：我们把设计与 FabX 自己的参考电路比对，无记忆的设计覆盖全部输入，而不只是抽样。目前已在链下检查 8 台：3 台通过，3 台过不了 FabX 自己的测试向量（链上都标为"已验证"），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0。
 
 **7/** [AFTER MAINNET] (227/280 EN, 191/280 中文)
 
@@ -887,7 +887,7 @@ Posts 1 to 6 after Gate A. Post 7 is **[AFTER MAINNET]**: fill in `<V2 ADDRESS>`
 > Code: github.com/nice-bills/overclock
 > Site: https://overclock-board.onrender.com
 >
-> Any machine on X Layer, run in full. @XLayerOfficial @TapeOutWorld @Fabx_global
+> Any machine on X Layer can be run in full. @XLayerOfficial @TapeOutWorld @Fabx_global
 
 > 全部开源。AI agent 也能用（MCP 服务器 + Claude Code 插件）。测试网免费试用。
 >

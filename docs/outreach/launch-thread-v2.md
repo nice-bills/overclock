@@ -8,11 +8,11 @@ Draft only, nothing has been posted. Updated 29 Nov 2026 (first written 17 Nov).
 
 **1/** (217/280 EN, 182/280 中文)
 
-> There are 1,014 TapeOut machines on X Layer that a block can't run for 1,000 beats. 996 are FabX miners. 7 AlephTape nets are too big to run even once.
+> There are 1,071 TapeOut machines on X Layer that a block can't run for 1,000 beats. 1,036 are FabX miners. 7 AlephTape nets are too big to run even once.
 >
 > We built a way to run them, and to prove the answer is right. 🧵
 
-> X Layer 上有 1,014 台 TapeOut 机器，一个区块跑不完 1,000 拍；其中 996 台是 FabX 矿机。另有 7 个 AlephTape 网络大到连一次都跑不完。
+> X Layer 上有 1,071 台 TapeOut 机器，一个区块跑不完 1,000 拍；其中 1,036 台是 FabX 矿机。另有 7 个 AlephTape 网络大到连一次都跑不完。
 >
 > 我们做了一个办法：把它们跑起来，并证明结果没错。🧵
 
@@ -54,9 +54,9 @@ Draft only, nothing has been posted. Updated 29 Nov 2026 (first written 17 Nov).
 
 **6/** (255/280 EN, 202/280 中文)
 
-> FabX miners get a certificate: we check a design on every input, not a sample. 8 checked so far, off-chain: 3 certified, 3 fail FabX's own test vectors (all 3 are marked "verified" on-chain), 2 can't be judged because FabX's GC-098 reference is all zeros.
+> FabX miners get a certificate: we check a design against FabX's own reference, on every input where it has no memory, not just a sample. 8 checked so far, off-chain: 3 certified, 3 fail FabX's own test vectors (all 3 are marked "verified" on-chain), 2 can't be judged because FabX's GC-098 reference is all zeros.
 
-> FabX 矿机可以拿到证书：我们在全部输入上检查设计，而不是抽样。目前已在链下检查 8 台：3 台通过，3 台过不了 FabX 自己的测试向量（链上都标为"已验证"），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0。
+> FabX 矿机可以拿到证书：我们把设计与 FabX 自己的参考电路比对，无记忆的设计覆盖全部输入，而不只是抽样。目前已在链下检查 8 台：3 台通过，3 台过不了 FabX 自己的测试向量（链上都标为"已验证"），2 台无法判定，因为 FabX 的 GC-098 参考电路输出全为 0。
 
 **7/** [AFTER MAINNET] (227/280 EN, 191/280 中文)
 
@@ -75,7 +75,7 @@ Draft only, nothing has been posted. Updated 29 Nov 2026 (first written 17 Nov).
 > Code: github.com/nice-bills/overclock
 > Site: https://overclock-board.onrender.com
 >
-> Any machine on X Layer, run in full. @XLayerOfficial @TapeOutWorld @Fabx_global
+> Any machine on X Layer can be run in full. @XLayerOfficial @TapeOutWorld @Fabx_global
 
 > 全部开源。AI agent 也能用（MCP 服务器 + Claude Code 插件）。测试网免费试用。
 >
