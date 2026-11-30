@@ -4,6 +4,7 @@
 //   node scripts/certify-all.js run                  # certify each distinct (challenge, netlist) shape, resumable
 //   node scripts/certify-all.js run --workers 4 --limit 20 --only 2346,4890
 //   node scripts/certify-all.js status               # counts so far
+//   node scripts/certify-all.js validate             # replay every settled certificate off-chain and compare verdicts
 //
 // How the miners are enumerated (so a judge can re-run it):
 //   1. FabX's miner processor `FAB-Genisis` 0x87BF…F9a6 (PodMining multiplier 6; the other multiplier-0 processors cannot mine).
@@ -24,7 +25,7 @@ import { fork } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { JsonRpcProvider } from 'ethers';
 import {
-  MAINNET_RPC, MINER_PROCESSOR, OLD_PROCESSOR, certifyMiner, certificateDocumentPath, challengeName, mainnetSource, scanProcessor, writeCertificate,
+  MAINNET_RPC, MINER_PROCESSOR, OLD_PROCESSOR, certifyMiner, certifyOffchain, certificateDocumentPath, challengeName, mainnetSource, scanProcessor, writeCertificate,
 } from '../src/certify.js';
 import { fetchCircuit } from '../src/mirror.js';
 import { bytesToHex, hexToBytes } from '../src/tap02.js';
@@ -147,10 +148,8 @@ function workerSource(job) {
 async function workerMain() {
   process.on('message', async (job) => {
     try {
-      const dest = await localDestination();
-      const cert = await certifyMiner({
-        processor: job.processor, id: job.id, source: workerSource(job), dest, shape: job.shape, covers: job.shape.covers, maxSweepBeats: job.maxSweepBeats,
-      });
+      const base = { processor: job.processor, id: job.id, source: workerSource(job), shape: job.shape, covers: job.shape.covers, maxSweepBeats: job.maxSweepBeats };
+      const cert = job.offchain ? await certifyOffchain(base) : await certifyMiner({ ...base, dest: await localDestination() });
       process.send({ ok: true, key: job.shape.key, cert: JSON.stringify(cert) });
     } catch (e) {
       process.send({ ok: false, key: job.shape.key, error: String(e?.stack ?? e).split('\n').slice(0, 4).join(' | ') });
@@ -178,6 +177,8 @@ async function run() {
   const only = arg('only') ? new Set(arg('only').split(',').map(Number)) : null;
   const timeoutMs = Number(arg('timeout-min', 40)) * 60_000;
   const force = flag('force');
+  // Stateful miners are replayed off-chain by default: their settled official-vector bench is quadratic in the frames and takes hours per shape.
+  const settleStateful = flag('settle-stateful'), offchainAll = flag('offchain');
   // The LFSR / truth-table sweep (on top of the official vectors) is capped; the certificate says how many inputs it covers.
   const maxSweepBeats = Number(arg('max-sweep', 4096));
 
@@ -197,7 +198,7 @@ async function run() {
     const repProc = old ? old.design.processor : g.processor;
     if (only && !only.has(repId) && !g.ids.some((i) => only.has(i))) continue;
     if (old && !force && old.shape.count === g.count && old.shape.covers?.length === g.count) continue;
-    queue.push({ g, repId, repProc, cost: cost(g, tasks) });
+    queue.push({ g, repId, repProc, cost: cost(g, tasks), offchain: offchainAll || (g.nState > 0 && !settleStateful) });
   }
   queue.sort((a, b) => a.cost - b.cost);
   const todo = queue.slice(0, limit);
@@ -224,6 +225,7 @@ async function run() {
         processor: item.repProc, id: item.repId,
         miner: { taskId: g.taskId, status: g.repStatus },
         maxSweepBeats,
+        offchain: item.offchain,
         shape: { key: g.key, taskId: g.taskId, structHash: g.netlistHash, count: g.count, covers: ownerIds(g) },
       });
     })().catch((e) => resolve({ ok: false, error: String(e) }));
@@ -267,7 +269,27 @@ function status() {
   log(JSON.stringify({ shapes: index.shapes.length, miners, ...by }, null, 1));
 }
 
+// Every certificate that was settled as an Overclock job is replayed off-chain (the path used for stateful miners) and the
+// two must agree on verdict, mismatch count and first failing input: the check that the off-chain path is the same test.
+async function validate() {
+  const maxSweepBeats = Number(arg('max-sweep', 4096));
+  let n = 0, bad = 0;
+  const only = arg('only') ? new Set(arg('only').split(',').map(Number)) : null;
+  for (const f of readdirSync(outDir).filter((x) => x.endsWith('.json')).sort()) {
+    const c = readJson(`${outDir}/${f}`);
+    if (!c?.job || (only && !only.has(c.design.id))) continue;
+    if (c.sweeps.some((s) => s.beats === 2 ** c.design.nIn || s.beats === 2 ** c.design.nIn - 1) === false && c.design.nIn > 12) continue;
+    const o = await certifyOffchain({ processor: c.design.processor, id: c.design.id, source: workerSource({ miner: { taskId: c.challenge.taskId, status: c.design.status } }), shape: c.shape, covers: c.shape.covers, maxSweepBeats });
+    n++;
+    const same = o.verdict === c.verdict && o.mismatches === c.mismatches && o.firstFailingInput === c.firstFailingInput;
+    if (!same) { bad++; log(`MISMATCH #${c.design.id}: settled ${c.verdict} ${c.mismatches} ${c.firstFailingInput} vs off-chain ${o.verdict} ${o.mismatches} ${o.firstFailingInput}`); }
+  }
+  log(`validate: ${n} settled certificates replayed off-chain, ${bad} disagreements`);
+  if (bad) process.exit(1);
+}
+
 if (flag('worker')) await workerMain();
+else if (cmd === 'validate') await validate();
 else if (cmd === 'enumerate') await enumerate();
 else if (cmd === 'run') await run();
 else if (cmd === 'status') status();

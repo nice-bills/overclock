@@ -34,7 +34,7 @@ import {
   LATCH, NAND, REF, beat, bytesToHex, decode, hexToBytes, load, pack, unpack,
 } from './tap02.js';
 import {
-  benchCircuit, benchSize, benchState, expectedVerdict, framesVerdict, verdict,
+  benchCircuit, benchSize, benchState, expectedVerdict, framesVerdict, lfsrNext, verdict,
 } from './bench.js';
 import { refKey, fetchCircuit, mirrorCircuit } from './mirror.js';
 import { loadCircuit } from './chain.js';
@@ -1040,4 +1040,103 @@ export async function certifyMiner({
     issuedAt: now(),
   };
   return cert;
+}
+
+// The same certificate without a settled job: the official vectors and the sweep against the reference are replayed by
+// the TAP-02 evaluator (src/tap02.js, which scripts/conformance.js checks against TapeOut's own eval/step) and no Overclock
+// job is posted. Used for stateful miners, whose official-vector bench is quadratic in the number of frames and takes
+// hours per shape to settle (docs/fabx-findings.md). The certificate says so: `chain.settlement` is null and
+// `settlement.kind` is 'none'. The verdict rules are exactly certifyMiner's.
+export async function certifyOffchain({
+  processor, id, source, shape = null, covers = null, maxSweepBeats = Infinity, now = () => new Date().toISOString(),
+}) {
+  const sourceChainId = Number(source.chainId ?? MAINNET_CHAIN_ID);
+  const miner = await source.miner(processor, id);
+  if (!miner || !miner.taskId) throw new Error(`${processor}#${id} is not a claimed FabX miner`);
+  const task = await source.task(miner.taskId);
+  if (zeroAddress(task.refCircuits) || Number(task.refCircuitId) === 0) throw new Error(`${challengeName(task.taskId)} has no on-chain reference`);
+  const refId = Number(task.refCircuitId);
+  const readCircuit = source.circuit ?? ((cpu, cid) => fetchCircuit(source.provider, cpu, cid));
+  const design = await readCircuit(processor, id);
+  const reference = await readCircuit(task.refCircuits, refId);
+  if (design.nIn !== reference.nIn || design.nOut !== reference.nOut) throw new Error(`${challengeName(task.taskId)}: design and reference disagree on inputs/outputs`);
+  if (design.refs?.length || reference.refs?.length) throw new Error('off-chain certification needs designs without REFs');
+  const vectors = await source.vectors(task.taskId);
+  const official = officialCheck(design, task, vectors);
+  const designFp = fingerprint(design), refFp = fingerprint(reference);
+  const constant = constantReference(reference, task, vectors);
+  const degenerate = official.degenerate || constant.constant;
+
+  // the sweep: both machines from reset, every input of the schedule, outputs compared each beat
+  const n = design.nIn;
+  const stateful = (design.nState ?? 0) > 0 || (reference.nState ?? 0) > 0;
+  const mode = stateful || 2 ** n > maxSweepBeats ? 'lfsr' : 'count';
+  const beats = n === 0 ? 0 : Math.min(maxSweepBeats, mode === 'count' ? 2 ** n : 2 ** n - 1);
+  const d = load(asBytes(design.netlist), design.nIn, design.nOut), r = load(asBytes(reference.netlist), reference.nIn, reference.nOut);
+  let ds = new Array(d.nState).fill(0), rs = new Array(r.nState).fill(0);
+  let mismatches = 0, firstInput = null, x = mode === 'count' ? 0 : 1;
+  for (let k = 0; k < beats; k++) {
+    const ins = inputBits(x, n);
+    const [dn, dOut] = beat(d, ds, ins), [rn, rOut] = beat(r, rs, ins);
+    ds = dn; rs = rn;
+    if (dOut.some((v, i) => v !== rOut[i])) { if (!mismatches) firstInput = x; mismatches++; }
+    x = mode === 'count' ? x + 1 : lfsrNext(x, n);
+  }
+  const swept = beats > 0 ? { kind: mode === 'count' ? 'truth-table' : 'lfsr', mode, beats, mismatches, ...(mismatches ? { firstInput: inputHex(firstInput, n) } : {}) } : null;
+
+  const failed = official.failed > 0 || mismatches > 0;
+  const verdictName = degenerate ? 'unsound-reference' : failed ? 'failed' : 'certified';
+  const totalMismatches = official.failed > 0 ? official.failed : mismatches;
+  const inputs = official.failed > 0 ? official.total : beats;
+  const firstFailingInput = official.failed > 0 ? String(official.firstFailure.input).toLowerCase() : mismatches ? inputHex(firstInput, n) : null;
+  const sweepText = !swept ? 'no sweep (the design has no inputs)'
+    : mode === 'count' ? `all ${beats} inputs (0..${beats - 1})`
+      : beats < 2 ** n - 1 ? `${beats} LFSR inputs from reset (the first ${beats} of ${2 ** n - 1} non-zero ${n}-bit inputs; sweep capped)`
+        : `${beats} LFSR inputs from reset (every non-zero ${n}-bit input once)`;
+  const coverage = `${official.total} official vectors replayed off-chain${swept ? ` + ${sweepText}` : ''}`;
+  const findings = [];
+  if (degenerate) {
+    findings.push({ code: 'degenerate-reference', output: constant.constant ? constant.output : official.constantOutput, detail: 'The official reference or its published vectors produce a constant output. Equivalence to that reference can never establish the advertised function, so the verdict is withheld.' });
+    if (mismatches) findings.push({ code: 'divergence', bench: swept.kind, mode, mismatches, firstInput: inputHex(firstInput, n), detail: 'The design diverges from the official reference under the swept inputs. This is reported as a finding; it is not a passing certificate.' });
+  }
+  const failureAt = official.firstFailure ? ` at vector ${official.firstFailure.index} cycle ${official.firstFailure.cycle}` : '';
+  const outcome = verdictName === 'certified' ? `0 mismatches over ${coverage}; ${official.passed}/${official.total} official vectors pass.`
+    : verdictName === 'unsound-reference' ? `Verdict withheld (unsound-reference): ${official.passed}/${official.total} official vectors pass over a constant reference; no sound certificate is possible from the published data.`
+      : `${totalMismatches} mismatch${totalMismatches === 1 ? '' : 'es'}${official.failed > 0 ? ` in ${official.total} official vectors` : ''}; first failing input ${firstFailingInput}${failureAt}.`;
+  const suffix = task.name ? ` ${task.name}` : '';
+  return {
+    schema: 1,
+    id: `cert:${sourceChainId}:${String(processor).toLowerCase()}:${Number(id)}`,
+    chain: { source: sourceChainId, settlement: null },
+    settlement: { kind: 'none', reason: 'Replayed off-chain by the TAP-02 evaluator; no Overclock job was posted (the stateful official-vector bench is quadratic in frames).' },
+    challenge: {
+      taskId: Number(task.taskId), label: `${challengeName(task.taskId)}${suffix}`, name: task.name, kind: Number(task.kind),
+      cycles: Math.max(1, Number(task.cycles ?? 1)), nIn: Number(task.nIn), nOut: Number(task.nOut), vectorCount: official.total, vectorsRoot: task.vectorsRoot,
+      certificateSource: certificateSource({ ...official, degenerate }, task),
+    },
+    design: { processor: String(processor).toLowerCase(), id: Number(id), status: miner.status, ...designFp },
+    reference: { processor: String(task.refCircuits).toLowerCase(), id: refId, ...refFp },
+    mirror: null,
+    bench: null,
+    inputs,
+    inputsCovered: coverage,
+    coverage,
+    mismatches: totalMismatches,
+    firstFailingInput,
+    settled: null,
+    sweeps: swept ? [swept] : [],
+    officialVectors: {
+      passed: official.passed, failed: official.failed, total: official.total, uniqueInputs: official.uniqueInputs, exhaustive: official.exhaustive,
+      degenerate: official.degenerate, constantOutput: official.constantOutput, referenceConstant: constant.constant, referenceOutput: constant.output, firstFailure: official.firstFailure,
+    },
+    verdict: verdictName,
+    ...(degenerate ? { caveat: 'The official reference or vectors are constant; equivalence to them is not evidence for the advertised function. Verdict withheld as unsound-reference.' } : {}),
+    ...(findings.length ? { findings } : {}),
+    job: null,
+    outcome,
+    shape: shape
+      ? { key: shape.key, taskId: Number(shape.taskId), structHash: shape.structHash, count: shape.count, covers: covers ?? shape.covers }
+      : { key: null, taskId: Number(task.taskId), structHash: designFp.structHash, count: 1, covers: covers ?? [{ processor: String(processor).toLowerCase(), id: Number(id) }] },
+    issuedAt: now(),
+  };
 }
