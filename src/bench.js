@@ -65,7 +65,7 @@ export function inputAt(mode, n, k) {
 // desc: { cpu, id, nIn, nOut, nState = 0, reset = [], circuit? } for the design and the reference.
 // `circuit` is a loaded circuit (src/tap02.js load) used by frames mode, which inlines the logic so
 // state can be reset between vectors. Other modes use the REF (cpu, id).
-export function benchCircuit(design, reference, { mode, vectors } = {}) {
+export function benchCircuit(design, reference, { mode, vectors, maxBeats = Infinity } = {}) {
   const n = design.nIn;
   if (!(n >= 1 && n <= 24)) throw new Error('bench needs 1..24 design inputs');
   if (reference.nIn !== n || reference.nOut !== design.nOut) throw new Error('design and reference must have the same inputs and outputs');
@@ -73,7 +73,8 @@ export function benchCircuit(design, reference, { mode, vectors } = {}) {
   mode ??= vectors ? 'frames' : dState || rState ? 'lfsr' : 'count';
   if (mode === 'frames') return framesBenchCircuit(design, reference, vectors);
 
-  const beats = mode === 'count' ? 2 ** n : 2 ** n - 1;
+  // `maxBeats` caps the sweep to its first beats (count: inputs 0..maxBeats-1, lfsr: the first maxBeats states from the seed)
+  const beats = Math.min(maxBeats, mode === 'count' ? 2 ** n : 2 ** n - 1);
   const b = new Builder(0);
   const L = (k) => Array.from({ length: k }, () => b.latch());
   const cnt = L(n), mm = b.latch(), first = L(n);

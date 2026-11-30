@@ -149,7 +149,7 @@ async function workerMain() {
     try {
       const dest = await localDestination();
       const cert = await certifyMiner({
-        processor: job.processor, id: job.id, source: workerSource(job), dest, shape: job.shape, covers: job.shape.covers,
+        processor: job.processor, id: job.id, source: workerSource(job), dest, shape: job.shape, covers: job.shape.covers, maxSweepBeats: job.maxSweepBeats,
       });
       process.send({ ok: true, key: job.shape.key, cert: JSON.stringify(cert) });
     } catch (e) {
@@ -178,6 +178,8 @@ async function run() {
   const only = arg('only') ? new Set(arg('only').split(',').map(Number)) : null;
   const timeoutMs = Number(arg('timeout-min', 40)) * 60_000;
   const force = flag('force');
+  // The LFSR / truth-table sweep (on top of the official vectors) is capped; the certificate says how many inputs it covers.
+  const maxSweepBeats = Number(arg('max-sweep', 4096));
 
   // the certificate files already on disk, by shape key: an existing certificate keeps its representative miner
   const existing = new Map();
@@ -221,6 +223,7 @@ async function run() {
       child.send({
         processor: item.repProc, id: item.repId,
         miner: { taskId: g.taskId, status: g.repStatus },
+        maxSweepBeats,
         shape: { key: g.key, taskId: g.taskId, structHash: g.netlistHash, count: g.count, covers: ownerIds(g) },
       });
     })().catch((e) => resolve({ ok: false, error: String(e) }));

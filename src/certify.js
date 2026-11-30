@@ -735,6 +735,7 @@ export async function certifyMiner({
   dest,
   shape = null,
   covers = null,
+  maxSweepBeats = Infinity,
   now = () => new Date().toISOString(),
   log = () => {},
 }) {
@@ -806,10 +807,11 @@ export async function certifyMiner({
       kind: 'official-vectors',
       bench: benchCircuit(dDesc, rDesc, { mode: 'frames', vectors: officialFrames(vectors, task, design.nIn) }),
     });
-    plans.push({ kind: 'lfsr', bench: benchCircuit(dDesc, rDesc, { mode: 'lfsr' }) });
+    plans.push({ kind: 'lfsr', bench: benchCircuit(dDesc, rDesc, { mode: 'lfsr', maxBeats: maxSweepBeats }) });
   } else {
     const complete = Number(task.kind) === 0 && Math.max(1, Number(task.cycles)) === 1;
-    const base = benchCircuit(dDesc, rDesc);
+    // a truth table over more inputs than the cap becomes a pseudo-random (LFSR) sample of that size
+    const base = benchCircuit(dDesc, rDesc, 2 ** design.nIn > maxSweepBeats ? { mode: 'lfsr', maxBeats: maxSweepBeats } : {});
     plans.push({ kind: base.mode === 'count' ? 'truth-table' : 'lfsr', bench: base });
     if (official.failed > 0) {
       const exp = expectedVerdict(base, resolveLocal);
@@ -835,7 +837,9 @@ export async function certifyMiner({
         : `${b.vectors.length} official vectors (${b.beats} frames from reset)`;
     }
     if (b.mode === 'count') return `all ${b.beats} inputs (0..${b.beats - 1})`;
-    return `${b.beats} LFSR inputs from reset (every non-zero ${design.nIn}-bit input once)`;
+    return b.beats < 2 ** design.nIn - 1
+      ? `${b.beats} LFSR inputs from reset (the first ${b.beats} of ${2 ** design.nIn - 1} non-zero ${design.nIn}-bit inputs; sweep capped)`
+      : `${b.beats} LFSR inputs from reset (every non-zero ${design.nIn}-bit input once)`;
   };
   const coverage = plans.map(coverageOf).join(' + ');
 

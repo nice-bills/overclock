@@ -51,7 +51,7 @@ const certBundle = (() => {
     const d = c.design, ch = c.challenge, ov = c.officialVectors || {};
     const m = meta[`${d.processor.toLowerCase()}:${d.id}`] || {};
     const cover = String(c.coverage || c.inputsCovered || '');
-    const all = cover.match(/^all (\d+) inputs/), sweep = cover.match(/\+ (\d+) LFSR inputs/);
+    const all = cover.match(/^all (\d+) inputs/), sweep = cover.match(/(?:\+ |^)(\d+) LFSR inputs/);
     const f = ov.firstFailure || null;
     const div = (c.findings || []).find((x) => x.code === 'divergence');
     return {
