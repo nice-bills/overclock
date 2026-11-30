@@ -152,7 +152,11 @@ const FLOOR = (() => {
   for (const c of CERTS) for (const x of c.shape.covers) { const k = `${x.processor.toLowerCase()}:${x.id}`; if (keys.has(k)) by.set(k, [...(by.get(k) || []), c.verdict]); }
   const n = { certified: 0, failed: 0, unsound: 0 };
   for (const v of by.values()) { if (v.includes('certified')) n.certified++; else if (v.includes('failed')) n.failed++; else n.unsound++; }
-  return { ...n, covered: by.size };
+  // what the Floor draws: the census' stuck circuits plus any run circuit outside it; miners are FAB-Genisis circuits a block can run
+  const cells = new Map([...cen.tooBig, ...cen.heldBack].map((x) => [`${x.processor.toLowerCase()}:${x.id}`, x]));
+  for (const r of read('web/runs.json').runs) { const c = r.circuit; if (!cells.has(`${c.processor.toLowerCase()}:${c.id}`)) cells.set(`${c.processor.toLowerCase()}:${c.id}`, c); }
+  const miners = [...cells.values()].filter((x) => x.name === 'FAB-Genisis' || x.processorName === 'FAB-Genisis').filter((x) => x.gates * 2400 <= 210_000_000).length;
+  return { ...n, covered: by.size, total: cells.size, miners, machines: cells.size - miners };
 })();
 // a certificate covers every miner with its netlist: the page counts miners
 const MINERS = CERTS.reduce((t, c) => t + Math.max(1, c.shape.covers.length), 0);
@@ -179,7 +183,7 @@ test('e2e: landing says the new thing and shows live counters', e2e, async () =>
   assert.match(await page.textContent('#home h1'), /Any machine on X Layer can be run in full\.\s*Any wrong gate is provable\./);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '1 in 1.6M', '1 gate']);
   assert.equal(await page.textContent('#cCerts'), n(MINERS));
-  assert.doesNotMatch(await page.textContent('.proof'), /0 certificates|of 1,022/);
+  assert.doesNotMatch(await page.textContent('.proof'), new RegExp(`0 certificates|of ${n(FLOOR.total)}`));
   assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Certificates', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
   assert.deepEqual(page.errors, []);
   await page.close();
@@ -187,16 +191,16 @@ test('e2e: landing says the new thing and shows live counters', e2e, async () =>
 
 test('e2e: the Floor draws every circuit by status and links to its page', e2e, async () => {
   const page = await open('#floor');
-  assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
+  assert.equal(await page.locator('#floorGrid .cell').count(), FLOOR.total);
   assert.equal(await page.locator('.cell.s-final').count(), 3);
-  assert.equal(await page.locator('.cell.s-queued').count(), 1019 - FLOOR.covered);
+  assert.equal(await page.locator('.cell.s-queued').count(), FLOOR.total - 3 - FLOOR.covered);
   assert.equal(await page.locator('.cell.s-unsound').count(), FLOOR.unsound);
   assert.equal(await page.locator('.cell.s-failed').count(), FLOOR.failed);
   assert.equal(await page.locator('.cell.s-certified').count(), FLOOR.certified);
   await page.click('#floorFilters [data-f=miner]');
-  assert.equal(await page.locator('#floorGrid .cell').count(), 996);
+  assert.equal(await page.locator('#floorGrid .cell').count(), FLOOR.miners);
   await page.click('#floorFilters [data-f=machine]');
-  assert.equal(await page.locator('#floorGrid .cell').count(), 26);
+  assert.equal(await page.locator('#floorGrid .cell').count(), FLOOR.machines);
   await page.locator('.cell.s-final').first().click();
   assert.match(page.url(), /#c\/0x[0-9a-fA-F]{40}\/\d+$/);
   assert.ok(await page.isVisible('#circuit'));
@@ -273,7 +277,7 @@ test('e2e: a fresh runs.json served next to the page updates the counters and th
     await page.waitForFunction(() => document.querySelectorAll('.cell.s-certified').length > 0);
     assert.equal(await page.locator('.cell.s-certified').count(), FLOOR.certified + 2, 'the certificate covers a second circuit');
     assert.equal(await page.locator('.cell.s-running').count(), 1);
-    assert.equal(await page.locator('#floorGrid .cell').count(), 1023, 'a run on a circuit outside the census adds a cell');
+    assert.equal(await page.locator('#floorGrid .cell').count(), FLOOR.total + 1, 'a run on a circuit outside the census adds a cell');
     assert.equal(await page.textContent('#cCerts'), n(MINERS), 'the miners the bundled certificates cover (the runner\'s own certificate is not counted here)');
     await page.goto(`http://127.0.0.1:${server.address().port}/#c/0x00586A4C37039aCbFC6aC135cAdd49367ABf390A/1`);
     await page.waitForFunction(() => document.querySelector('#circuitBody .titlerow .tag')?.textContent === 'Certified');
@@ -333,7 +337,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.getAttribute('.lang [data-lang=zh]', 'aria-pressed'), 'true');
   // nav and hero
   assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
-  assert.match(await page.textContent('#home h1'), /X Layer 上的任何机器，都能完整运行。\s*任何出错的逻辑门，都可证明。/);
+  assert.match(await page.textContent('#home h1'), /X Layer 上的任何机器，都可以完整运行。\s*任何出错的逻辑门，都可以被证明。/);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '160 万分之 1', '1 个逻辑门']);
   assert.match(await page.textContent('.proof'), new RegExp(`已核查的矿机共\\s*${n(MINERS)}`));
   assert.match(await page.title(), /^Overclock$/);
@@ -349,11 +353,11 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   // the Floor: legend, counters, the grid's labels and the filters
   await page.click('.tabs a[href="#floor"]');
   await page.waitForSelector('#floor:not([hidden])');
-  assert.equal(await page.locator('#floorGrid .cell').count(), 1022);
+  assert.equal(await page.locator('#floorGrid .cell').count(), FLOOR.total);
   assert.match(await page.title(), /车间/);
   assert.deepEqual(await page.locator('#floorFilters button').allTextContents(), ['全部', '机器', '矿机']);
-  assert.match(await page.textContent('#floorLegend'), new RegExp(`排队中 ${n(1019 - FLOOR.covered)}[\\s\\S]*已最终确认 3`));
-  assert.match(await page.textContent('#floorSpecs'), /台机器已运行，共 1,022 台[\s\S]*已签发的证书[\s\S]*排队中：还没有运行过它们/);
+  assert.match(await page.textContent('#floorLegend'), new RegExp(`排队中 ${n(FLOOR.total - 3 - FLOOR.covered)}[\\s\\S]*已最终确认 3`));
+  assert.match(await page.textContent('#floorSpecs'), new RegExp(`台机器已运行，共 ${n(FLOOR.total)} 台[\\s\\S]*已签发的证书[\\s\\S]*排队中：还没有运行过它们`));
   assert.match(await page.getAttribute('.cell.s-final >> nth=0', 'title'), /个逻辑门 · 已最终确认$/);
   assert.match(await page.textContent('#floorGrid'), /矿机，按形状分组/);
   assert.deepEqual(await englishLeft(page, '#floor'), []);

@@ -86,7 +86,7 @@ window.OC_ZH = {
   "No certificates are bundled with this page.": "这个页面没有附带证书。",
   "The finding": "发现",
   "{n} miners that FabX marks “verified” fail FabX's own test vectors": "{n} 个被 FabX 标记为“已验证”的矿机没通过 FabX 自己的测试向量",
-  "FabX lets a miner into its verified pool after a small sample of tests. We ran every input. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.": "FabX 只用少量抽样测试就让矿机进入已验证池。我们把每一种输入都跑了一遍。X Layer 上有 {n} 个矿机对同一道挑战用的是完全相同的网表，所以它们的错误一模一样。",
+  "FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.": "FabX 只用少量抽样测试就让矿机进入已验证池。我们把每个矿机与 FabX 自己的参考电路和已公布的向量比对，没有记忆的设计覆盖每一种输入。X Layer 上有 {n} 个矿机对同一道挑战用的是完全相同的网表，所以它们的错误一模一样。",
   "Miner page": "矿机页面",
   "certified": "已认证",
   "fail their tests": "未通过测试",

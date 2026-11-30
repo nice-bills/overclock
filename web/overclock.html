@@ -5,19 +5,19 @@
 <title>Overclock</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#07080a">
-<meta name="description" content="Any machine on X Layer, run in full. Any wrong gate, provable. Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.">
+<meta name="description" content="Any machine on X Layer can be run in full. Any wrong gate is provable. Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Overclock">
-<meta property="og:title" content="Overclock: any machine on X Layer, run in full. Any wrong gate, provable.">
-<meta property="og:description" content="Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction. See every machine on the Floor.">
+<meta property="og:title" content="Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.">
+<meta property="og:description" content="Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction. See every stuck machine on the Floor.">
 <meta property="og:url" content="https://overclock-board.onrender.com/">
 <meta property="og:image" content="https://overclock-board.onrender.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Overclock: any machine on X Layer, run in full. Any wrong gate, provable.">
+<meta property="og:image:alt" content="Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Overclock: any machine on X Layer, run in full. Any wrong gate, provable.">
-<meta name="twitter:description" content="Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.">
+<meta name="twitter:title" content="Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.">
+<meta name="twitter:description" content="Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction.">
 <meta name="twitter:image" content="https://overclock-board.onrender.com/og.png">
 <meta name="runs-url" content="runs.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307080a'/%3E%3Crect x='7' y='7' width='18' height='18' rx='3' fill='none' stroke='%23f1f2ec' stroke-width='2'/%3E%3Crect x='12' y='12' width='8' height='8' rx='1.5' fill='%23c8ff3a'/%3E%3C/svg%3E">
@@ -575,8 +575,8 @@ footer a:hover { color: var(--ink); }
       <div>
         <span class="eyebrow rise" id="heroTag"><i></i>v1 live on X Layer mainnet · v2 on testnet · built on TapeOut</span>
         <a class="herolive rise" id="heroLive" href="#board" hidden style="--d:.36s"></a>
-        <h1 class="rise" style="--d:.08s"><span class="l">Any machine on X Layer, run in full.</span><span class="hl">Any wrong gate, provable.</span></h1>
-        <p class="lede rise" style="--d:.16s">Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
+        <h1 class="rise" style="--d:.08s"><span class="l">Any machine on X Layer can be run in full.</span><span class="hl">Any wrong gate is provable.</span></h1>
+        <p class="lede rise" style="--d:.16s">Overclock is built to run the TapeOut machines too big for a block and settle each result on X Layer, and it checks designs against their official reference on <b>every possible input</b> where the design has no memory, and on a stated sample of input sequences where it does. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
         <div class="cta rise" style="--d:.24s">
           <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work, no wallet needed <span class="arr">→</span></a>
           <a class="btn" href="#floor">See the Floor</a>
@@ -910,7 +910,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (checked on every input), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
+      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (matched FabX's own reference; its page says on which inputs), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
     </div>
     <div class="specs" id="floorSpecs"></div>
     <section>
@@ -926,7 +926,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="certs" hidden>
     <div class="intro">
       <h1>Certificates</h1>
-      <p>A certificate checks a FabX miner against FabX's own official reference on every possible input, not a sample, and says what it found. Each one is a file anyone can re-check.</p>
+      <p>A certificate checks a FabX miner against FabX's own official reference: on every possible input where the design has no memory, on a stated sample of input sequences where it does. It says exactly which, and what it found. Each one is a file anyone can re-check.</p>
     </div>
     <div id="certsBody"></div>
   </main>
@@ -1018,7 +1018,7 @@ window.OC_ZH = {
   "<b>Someone runs the job off-chain</b> and puts down a deposit, called a bond, on their answer.": "<b>有人在链下运行这个任务</b>他会为自己的答案押一笔押金，叫保证金。",
   "<b>Anyone can re-run it for free.</b> If the answer is wrong they challenge it: both sides narrow the job down to the one gate that differs.": "<b>任何人都可以免费复跑。</b>如果答案不对，他们就提出质疑：双方一起把任务缩小到出现分歧的那一个逻辑门。",
   "<b>The contract checks that one gate.</b> The liar loses the bond. Nobody pays to check unless someone disagrees: results are assumed right until someone proves otherwise (“optimistic”).": "<b>合约只检查那一个逻辑门。</b>说谎者损失保证金。除非有人不同意，否则没人为检查付费：结果先被假定为正确，直到有人证明它错了（这就是“乐观”）。",
-  "A certificate checks a FabX miner against FabX's own official reference on every possible input, not a sample, and says what it found. Each one is a file anyone can re-check.": "证书会把一个 FabX 矿机拿去和 FabX 自己的官方参考电路比对，覆盖每一种可能的输入，而不是抽样，并说明发现了什么。每张证书都是一个任何人都能重新核对的文件。",
+  "A certificate checks a FabX miner against FabX's own official reference: on every possible input where the design has no memory, on a stated sample of input sequences where it does. It says exactly which, and what it found. Each one is a file anyone can re-check.": "证书会把一个 FabX 矿机拿去和 FabX 自己的官方参考电路比对：没有记忆的设计覆盖每一种可能的输入，有记忆的设计覆盖一份写明的输入序列样本。证书会准确写明是哪一种，并说明发现了什么。每张证书都是一个任何人都能重新核对的文件。",
   "Try an example": "试试示例",
   "Real owners from the certificates and the census. Nothing is sent.": "示例来自证书和普查中的真实持有者。不会发送任何东西。",
   "Fails its tests": "未通过测试",
@@ -1046,7 +1046,7 @@ window.OC_ZH = {
   "No certificates are bundled with this page.": "这个页面没有附带证书。",
   "The finding": "发现",
   "{n} miners that FabX marks “verified” fail FabX's own test vectors": "{n} 个被 FabX 标记为“已验证”的矿机没通过 FabX 自己的测试向量",
-  "FabX lets a miner into its verified pool after a small sample of tests. We ran every input. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.": "FabX 只用少量抽样测试就让矿机进入已验证池。我们把每一种输入都跑了一遍。X Layer 上有 {n} 个矿机对同一道挑战用的是完全相同的网表，所以它们的错误一模一样。",
+  "FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.": "FabX 只用少量抽样测试就让矿机进入已验证池。我们把每个矿机与 FabX 自己的参考电路和已公布的向量比对，没有记忆的设计覆盖每一种输入。X Layer 上有 {n} 个矿机对同一道挑战用的是完全相同的网表，所以它们的错误一模一样。",
   "Miner page": "矿机页面",
   "certified": "已认证",
   "fail their tests": "未通过测试",
@@ -1092,9 +1092,9 @@ window.OC_ZH = {
   "Run a job": "运行任务",
   "Language": "语言",
   "<i></i>v1 live on X Layer mainnet · v2 on testnet · built on TapeOut": "<i></i>v1 已在 X Layer 主网上线 · v2 在测试网 · 基于 TapeOut 构建",
-  "Any machine on X Layer, run in full.": "X Layer 上的任何机器，都能完整运行。",
-  "Any wrong gate, provable.": "任何出错的逻辑门，都可证明。",
-  "Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.": "Overclock 运行一个区块装不下的 TapeOut 机器，把每个结果结算到 X Layer，并在<b>每一种可能的输入</b>上检查设计。如果<b>数百万个逻辑门里有一个</b>出错，任何人都可以用<b>一笔交易</b>证明它，并拿走说谎者的保证金，也就是对方押下的那笔押金。",
+  "Any machine on X Layer can be run in full.": "X Layer 上的任何机器，都可以完整运行。",
+  "Any wrong gate is provable.": "任何出错的逻辑门，都可以被证明。",
+  "Overclock is built to run the TapeOut machines too big for a block and settle each result on X Layer, and it checks designs against their official reference on <b>every possible input</b> where the design has no memory, and on a stated sample of input sequences where it does. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.": "Overclock 的目标是运行一个区块装不下的 TapeOut 机器并把每个结果结算到 X Layer；它把设计和官方参考电路比对：没有记忆的设计在<b>每一种可能的输入</b>上检查，有记忆的设计在一份写明的输入序列样本上检查。如果<b>数百万个逻辑门里有一个</b>出错，任何人都可以用<b>一笔交易</b>证明它，并拿走说谎者的保证金，也就是对方押下的那笔押金。",
   "See the Floor <span class=\"arr\">→</span>": "查看车间 <span class=\"arr\">→</span>",
   "Find your circuits": "找到你的电路",
   "Watch a cheat get caught": "看作弊者如何被抓住",
@@ -1271,7 +1271,7 @@ window.OC_ZH = {
   "Challenge window": "挑战窗口",
   "Final on-chain": "链上最终确认",
   "Checked in your browser": "已在你的浏览器中验证",
-  "Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (checked on every input), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href=\"#certs\">certificates</a>.": "每一台区块跑不动的 TapeOut 机器，以及每一个 FabX 矿机。每个电路一个格子，按所处阶段着色：排队中（等待）、运行中、已最终确认（结果已在 X Layer 上结算）、已认证（已在每一种输入上检查）、没通过测试，或参考不可靠（FabX 自己的参考答案从不变化，所以通过也证明不了什么）。点开格子可查看它的页面，或阅读<a href=\"#certs\">证书</a>。",
+  "Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (matched FabX's own reference; its page says on which inputs), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href=\"#certs\">certificates</a>.": "每一台区块跑不动的 TapeOut 机器，以及每一个 FabX 矿机。每个电路一个格子，按所处阶段着色：排队中（等待）、运行中、已最终确认（结果已在 X Layer 上结算）、已认证（与 FabX 自己的参考电路一致；它的页面写明在哪些输入上）、没通过测试，或参考不可靠（FabX 自己的参考答案从不变化，所以通过也证明不了什么）。点开格子可查看它的页面，或阅读<a href=\"#certs\">证书</a>。",
   "All": "全部",
   "Machines": "机器",
   "Miners": "矿机",
@@ -1281,10 +1281,10 @@ window.OC_ZH = {
   "Or connect a wallet": "或者连接钱包",
   "Connecting only reads your address. It sends nothing.": "连接只会读取你的地址，不会发送任何东西。",
   "Overclock · optimistic execution (assumed right until proven wrong) for TapeOut circuits": "Overclock · TapeOut 电路的乐观执行（先假定正确，被证明错误才推翻）",
-  "Any machine on X Layer, run in full. Any wrong gate, provable. Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.": "X Layer 上的任何机器，都能完整运行。任何出错的逻辑门，都可证明。Overclock 运行链上装不下的 TapeOut 电路，把它们结算到 X Layer，并能用一笔交易证明任何一个出错的逻辑门。",
-  "Overclock: any machine on X Layer, run in full. Any wrong gate, provable.": "Overclock：X Layer 上的任何机器，都能完整运行。任何出错的逻辑门，都可证明。",
-  "Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction. See every machine on the Floor.": "Overclock 运行链上装不下的 TapeOut 电路，把它们结算到 X Layer，并能用一笔交易证明任何一个出错的逻辑门。在车间查看每一台机器。",
-  "Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.": "Overclock 运行链上装不下的 TapeOut 电路，把它们结算到 X Layer，并能用一笔交易证明任何一个出错的逻辑门。",
+  "Any machine on X Layer can be run in full. Any wrong gate is provable. Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction.": "X Layer 上的任何机器，都可以完整运行。任何出错的逻辑门，都可以被证明。Overclock 的目标是运行链上装不下的 TapeOut 电路并把结果结算到 X Layer；任何一个出错的逻辑门，都能用一笔交易证明。",
+  "Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.": "Overclock：X Layer 上的任何机器，都可以完整运行。任何出错的逻辑门，都可以被证明。",
+  "Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction. See every stuck machine on the Floor.": "Overclock 的目标是运行链上装不下的 TapeOut 电路并把结果结算到 X Layer；任何一个出错的逻辑门，都能用一笔交易证明。在车间查看每一台卡住的机器。",
+  "Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction.": "Overclock 的目标是运行链上装不下的 TapeOut 电路并把结果结算到 X Layer；任何一个出错的逻辑门，都能用一笔交易证明。",
   "Overclock · The Floor": "Overclock · 车间",
   "Overclock · Find your circuits": "Overclock · 找到你的电路",
   "Overclock · Circuit": "Overclock · 电路",
@@ -4785,7 +4785,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const shown = fails.slice().sort((a, b) => (b.fail ? 1 : 0) - (a.fail ? 1 : 0) || b.covers.length - a.covers.length || a.id - b.id).slice(0, 6); // published-vector failures first
     const finding = fails.length ? `<section><div class="card finding"><div class="top"><span class="tag bad">${T('The finding')}</span></div>
         <h2>${T('{n} miners that FabX marks “verified” fail FabX\'s own test vectors', { n: fmt(same) })}</h2>
-        <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We ran every input. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p>
+        <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p>
         <div class="fails">${shown.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
           <p class="what"><b>${failAt(x)}.</b> ${expectedGot(x)}</p>
           <p class="muted">${x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) })} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>

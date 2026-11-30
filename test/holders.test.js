@@ -22,7 +22,7 @@ test('one row per holder circuit: every held-back and too-big circuit, no more',
   }
 });
 
-test('all 213 holders of the census are covered', () => {
+test('every holder of the census is covered', () => {
   const rows = buildRows(census);
   assert.equal(new Set(rows.map((r) => r.owner)).size, census.summary.ownersToReach);
 });
