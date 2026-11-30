@@ -60,6 +60,7 @@ const certBundle = (() => {
       allInputs: all ? Number(all[1]) : 0, sweep: sweep ? Number(sweep[1]) : 0, mismatches: c.mismatches, first: c.firstFailingInput || '',
       official: { passed: ov.passed ?? 0, failed: ov.failed ?? 0, total: ov.total ?? 0, constant: !!ov.referenceConstant },
       fail: f && { index: f.index, cycle: f.cycle, input: f.input, expected: f.expected, got: f.got },
+      sweepFail: !f && c.verdict === 'failed' ? { n: c.mismatches, total: c.inputs, input: c.firstFailingInput } : null,
       diverge: div ? { n: div.mismatches, input: div.firstInput } : null,
       issuedAt: c.issuedAt, chain: c.chain.settlement, covers: (c.shape.covers || []).map((x) => x.id), sameNetlist: c.shape.count,
     };

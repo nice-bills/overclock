@@ -1,0 +1,196 @@
+{
+ "schema": 1,
+ "id": "cert:196:0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6:86",
+ "chain": {
+  "source": 196,
+  "settlement": 31337
+ },
+ "challenge": {
+  "taskId": 31,
+  "label": "GC-031 GC-031 带进位输入的四位加法器",
+  "name": "GC-031 带进位输入的四位加法器",
+  "kind": 0,
+  "cycles": 1,
+  "nIn": 9,
+  "nOut": 5,
+  "vectorCount": 256,
+  "vectorsRoot": "0x0bdb1d6d404a8fc5261c9f426c1b60c31e88b01b403bac88cda928054ab7937a",
+  "certificateSource": "reference-equivalence"
+ },
+ "design": {
+  "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+  "id": 86,
+  "status": 1,
+  "nIn": 9,
+  "nOut": 5,
+  "nState": 0,
+  "gates": 53,
+  "netlistBytes": 371,
+  "netlistHash": "0x9994a701a6b35f6527c9f5913273122df7370c7a232ca76eb80f70b81ae615d2",
+  "structHash": "0x9994a701a6b35f6527c9f5913273122df7370c7a232ca76eb80f70b81ae615d2",
+  "topoHash": "0xfec9e8cb317ade709c821fa46e82dd39b69576a8844b4c31e17a4ee28504115d",
+  "nand": 53,
+  "latch": 0,
+  "ref": 0
+ },
+ "reference": {
+  "processor": "0x265e2580cb9c3fc059f2aa3cf20ad30f3f0a653c",
+  "id": 31,
+  "nIn": 9,
+  "nOut": 5,
+  "nState": 0,
+  "gates": 66,
+  "netlistBytes": 462,
+  "netlistHash": "0x404d0f1469309ef0ce3da7769845c9b3f4aef789fda96178a2623e27fbee2a19",
+  "structHash": "0x404d0f1469309ef0ce3da7769845c9b3f4aef789fda96178a2623e27fbee2a19",
+  "topoHash": "0xbb200509ee2a90449ba0e05d5a4e36312244b0932278cd307c5b802268ddc343",
+  "nand": 66,
+  "latch": 0,
+  "ref": 0
+ },
+ "mirror": {
+  "chainId": 31337,
+  "processor": "0x7570c196a67e44fac7f6a7fad89f52e88167ec5a",
+  "design": {
+   "id": 1
+  },
+  "reference": {
+   "id": 2
+  },
+  "bench": {
+   "id": 3
+  }
+ },
+ "bench": {
+  "kind": "truth-table",
+  "mode": "count",
+  "beats": 512,
+  "nOut": 11,
+  "gatesPerBeat": 295,
+  "stateBits": 19,
+  "netlistHash": "0x5fe2b6bb4ea5cda44fe1eb7955050f3b2adc981f4b1f36313aaabd51abe18f10"
+ },
+ "inputs": 512,
+ "inputsCovered": "all 512 inputs (0..511)",
+ "coverage": "all 512 inputs (0..511)",
+ "mismatches": 0,
+ "firstFailingInput": null,
+ "settled": {
+  "inputs": 512,
+  "mismatches": 0,
+  "kind": "truth-table"
+ },
+ "sweeps": [
+  {
+   "kind": "truth-table",
+   "mode": "count",
+   "beats": 512,
+   "mismatches": 0,
+   "outputs": "0x0004",
+   "job": {
+    "runId": "31337:0",
+    "jobId": 0,
+    "benchId": 3
+   }
+  }
+ ],
+ "officialVectors": {
+  "passed": 256,
+  "failed": 0,
+  "total": 256,
+  "uniqueInputs": 196,
+  "exhaustive": false,
+  "degenerate": false,
+  "constantOutput": null,
+  "referenceConstant": false,
+  "referenceOutput": null,
+  "firstFailure": null
+ },
+ "verdict": "certified",
+ "job": {
+  "chainId": 31337,
+  "processor": "0x7570c196a67e44fac7f6a7fad89f52e88167ec5a",
+  "benchId": 3,
+  "jobId": 0,
+  "runId": "31337:0",
+  "overclock": "0xd2345ef655537d98ddb3df6e0a170be2f5f3f9ea",
+  "txs": [
+   {
+    "what": "post job",
+    "tx": "0x3aeae2dd2f07c7a75f258c1ec993195bcf7d58908747a93bbf957687a0418bb3",
+    "gas": 643625
+   },
+   {
+    "what": "claim",
+    "tx": "0x060ad33a687a328aabb25fdfe48efe5203629a0b8368c7b7f76211ec3cbc502e",
+    "gas": 172427
+   },
+   {
+    "what": "finalize",
+    "tx": "0x718994e98b91cdcdce75a72dbf0e1824a09f5caaca43117b98de23c43907baaf",
+    "gas": 54313
+   }
+  ],
+  "gas": {
+   "post": 643625,
+   "claim": 172427,
+   "finalize": 54313,
+   "honestPath": 870365
+  },
+  "outputs": "0x0004",
+  "newState": "0x000000",
+  "traceLeaves": 178176,
+  "traceRoot": "0x4f649ffb77c31e161bfb094381882c371bb0e8e177fc1e827adbebd0c40a16f3",
+  "beats": 512,
+  "postedAt": "2026-11-30T05:04:34.746Z",
+  "finalizedAt": "2026-11-30T05:04:34.980Z",
+  "fee": "0.0",
+  "bond": "1.0",
+  "outcome": "0 mismatches over 512 settled inputs (all 512 inputs (0..511)); 256/256 official vectors pass."
+ },
+ "shape": {
+  "key": "31:9/5/0:0x9994a701a6b35f6527c9f5913273122df7370c7a232ca76eb80f70b81ae615d2",
+  "taskId": 31,
+  "structHash": "0x9994a701a6b35f6527c9f5913273122df7370c7a232ca76eb80f70b81ae615d2",
+  "count": 9,
+  "covers": [
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 86
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 139
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 666
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 893
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 1133
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 1367
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6510
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6511
+   },
+   {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 6512
+   }
+  ]
+ },
+ "issuedAt": "2026-11-30T05:04:34.995Z"
+}
