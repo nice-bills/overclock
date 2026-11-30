@@ -3,7 +3,7 @@
 // bug is fixed the test passes; then drop the `todo`.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import ganache from 'ganache';
@@ -95,4 +95,25 @@ test('Overclock runtime bytecode stays under the EIP-170 limit with a margin', a
   const code = await provider.getCode(await oc.getAddress());
   const size = (code.length - 2) / 2;
   assert.ok(size <= 24_576 - 512, `runtime is ${size} bytes; EIP-170 allows 24,576`);
+});
+
+// P0-6. After a mainnet deploy only deployments/196.json changes: tapeout.js, the board and the skill follow it.
+test('the default Overclock address comes from deployments/196.json (tapeout.js, the built board, SKILL.md)', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const dep = JSON.parse(readFileSync(new URL('../deployments/196.json', import.meta.url)));
+  const { XLAYER } = await import('../src/tapeout.js');
+  assert.equal(XLAYER.overclock, dep.overclock);
+  assert.equal(XLAYER.deployBlock, dep.block);
+  assert.ok(!/0x[0-9a-fA-F]{40}/.test(readFileSync(new URL('../skills/overclock/SKILL.md', import.meta.url), 'utf8').split('\n').filter((l) => /defaults to/.test(l)).join()), 'SKILL.md hard-codes no default address');
+  // a build from a changed deployments file puts the new address in the board and the page
+  const dir = mkdtempSync(join(tmpdir(), 'p06-'));
+  const root = new URL('..', import.meta.url).pathname;
+  for (const d of ['web', 'docs', 'deployments', 'src']) execFileSync('cp', ['-r', join(root, d), dir]);
+  execFileSync('ln', ['-s', join(root, 'node_modules'), join(dir, 'node_modules')]);
+  const NEW = '0x1234567890123456789012345678901234567890';
+  writeFileSync(join(dir, 'deployments/196.json'), JSON.stringify({ ...dep, overclock: NEW, block: 99999999, bondBps: 10000, operatorUrl: undefined }));
+  execFileSync('node', [join(root, 'scripts/build-web.js')], { cwd: dir });
+  const html = readFileSync(join(dir, 'web/overclock.html'), 'utf8');
+  assert.ok(html.includes(`const DEFAULT = '${NEW}';`) && html.includes('const DEFAULT_BLOCK = 99999999;'));
+  assert.ok(html.includes(`x-layer/address/${NEW}`) && html.includes('0x1234…7890'));
 });

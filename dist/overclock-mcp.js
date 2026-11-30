@@ -52827,6 +52827,25 @@ var init_agents = __esm({
   }
 });
 
+// deployments/196.json
+var __default;
+var init__ = __esm({
+  "deployments/196.json"() {
+    __default = {
+      chainId: 196,
+      overclock: "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
+      tx: "0x9233c8513265da20893b49a276dc744fde098ea8525175c3f5c6b2442037ea3a",
+      block: 73578388,
+      gas: 3654075,
+      bond: "1000000000000000",
+      window: 600,
+      factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
+      treasury: "0xA9B480C2694aa3F16cd109FCD2C91aCbf3BC689F",
+      feeBps: 200
+    };
+  }
+});
+
 // src/tapeout.js
 async function createCPU(signer2, factoryAddr, { name, symbol, story, supply, mintPrice }) {
   const f2 = new Contract(factoryAddr, FACTORY_ABI, signer2);
@@ -52861,13 +52880,15 @@ var init_tapeout = __esm({
   "src/tapeout.js"() {
     init_lib2();
     init_tap02();
+    init__();
     XLAYER = {
       chainId: 196,
       rpc: "https://rpc.xlayer.tech",
       factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
       opener: "0x536add8f30f03b69f6fbf29d425a816a0dc50106",
-      overclock: "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
-      // deployments/196.json
+      overclock: __default.overclock,
+      // the one place to change after a mainnet deploy: deployments/196.json (review-4 P0-6)
+      deployBlock: __default.block,
       // the ready-made machines on mainnet, on a real TapeOut processor: #5 the 8x8 Life board, #6 the 4-bit
       // CPU (src/mcp.js MACHINES). scripts/deploy.js writes them to deployments/196.json (review-3 F-1).
       machines: {

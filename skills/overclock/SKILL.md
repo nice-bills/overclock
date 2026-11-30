@@ -21,7 +21,7 @@ windows to finalize for anyone else (`get_job` says so).
 
 The `overclock` MCP server provides the tools. Configuration comes from the environment:
 `RPC_URL` (defaults to X Layer mainnet), `OVERCLOCK` (the deployed contract; on X Layer mainnet it
-defaults to `0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`, elsewhere without it only the TapeOut tools appear).
+defaults to the deployment recorded in `deployments/196.json` (`overclock_info` prints its address), elsewhere without it only the TapeOut tools appear).
 That first deployment is retired: its tools read fine (jobs, games, results), but claiming and
 challenging speak the current contract's ABI, so for those set `OVERCLOCK` to a v2 deployment
 (`overclock_info` says "an earlier contract version" when it is the old one).

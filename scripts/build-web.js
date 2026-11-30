@@ -6,12 +6,19 @@
 //   node scripts/build-web.js [run.json] [out.html]
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 
+function swapRe(s, re, to) {
+  if (!re.test(s)) throw new Error(`web/board.js is missing ${re}`);
+  return s.replace(re, to);
+}
 const json = (path) => readFileSync(path, 'utf8').trim().replace(/</g, '\\u003c');
 const page = readFileSync('web/index.html', 'utf8');
 const run = json(process.argv[2] ?? 'web/demo-run.json');
 const live = existsSync('web/live-run.json') ? json('web/live-run.json') : 'null';
 const snapshot = existsSync('web/board-snapshot.json') ? json('web/board-snapshot.json') : 'null';
-const board = readFileSync('web/board.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+// The board's default contract and first block come from deployments/196.json, so a mainnet deploy changes one file (review-4 P0-6).
+const dep196 = JSON.parse(readFileSync('deployments/196.json', 'utf8'));
+const board = swapRe(readFileSync('web/board.js', 'utf8'), /const DEFAULT = '0x[0-9a-fA-F]{40}';/, `const DEFAULT = '${dep196.overclock}';`)
+  .replace(/const DEFAULT_BLOCK = \d+;/, `const DEFAULT_BLOCK = ${Number(dep196.block)};`).replace(/<\/script/gi, '<\\/script');
 const tryJs = readFileSync('web/try.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 // src/tap02.js as a classic script exposing TAP02, for web/try.js.
 const tap02 = 'const TAP02 = (function () {\n' + readFileSync('src/tap02.js', 'utf8').replace(/^export /gm, '') +
@@ -117,7 +124,10 @@ const swap = (s, from, to) => {
   if (!s.includes(from)) throw new Error(`web/index.html is missing ${from}`);
   return s.replace(from, () => to);
 };
-let html = swap(page, '<script id="run-data" type="application/json">null</script>', `<script id="run-data" type="application/json">${run}</script>`);
+const shortAddr = `${dep196.overclock.slice(0, 6)}…${dep196.overclock.slice(-4)}`;
+let html = swapRe(page, /(id="contractLink" href="https:\/\/www\.oklink\.com\/x-layer\/address\/)0x[0-9a-fA-F]{40}/, `$1${dep196.overclock}`);
+html = swapRe(html, /(<text class="pkg-t"[^>]*>)0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}</, `$1${shortAddr}<`);
+html = swap(html, '<script id="run-data" type="application/json">null</script>', `<script id="run-data" type="application/json">${run}</script>`);
 html = swap(html, '<script id="live-run-data" type="application/json">null</script>', `<script id="live-run-data" type="application/json">${live}</script>`);
 html = swap(html, '<script id="board-data" type="application/json">null</script>', `<script id="board-data" type="application/json">${snapshot}</script>`);
 html = swap(html, '<script src="i18n-zh.js"></script>', `<script>\n${i18nZh}</script>`);
