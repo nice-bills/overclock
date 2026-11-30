@@ -6,7 +6,7 @@
 //     [--max-leaf-gas 16000000] [--other-factory] [--yes]
 // --runner is the one address that may post forced errors (Overclock.commitForced); default none.
 // On X Layer mainnet (chain 196) the deploy refuses a window under an hour, and wants --runner or an
-// explicit --no-runner (review R-12), an explicit --bond of at least 0.01 OKB (review-2 N-6) and a
+// explicit --no-runner (review R-12), an explicit --treasury, an explicit --bond of at least 0.01 OKB (review-2 N-6) and a
 // --max-leaf-gas of at most 2^24 (N-5), TapeOut's factory (or --other-factory), a non-zero treasury,
 // and, after printing the parameters, a typed "deploy" or --yes (review-3 F-3); see src/deploy-checks.js.
 // On mainnet it records the ready-made machines (src/tapeout.js XLAYER.machines) and keeps the previous
@@ -16,7 +16,7 @@
 // default, so a check fits one transaction even under a 2^24 per-transaction gas cap (EIP-7825).
 // Every parameter is printed before the deploy.
 //
-// The treasury defaults to the deploying wallet. Prints the address and writes deployments/<chainId>.json.
+// The treasury defaults to the deploying wallet (not on mainnet: --treasury is required there, review-4 P1-4). Prints the address and writes deployments/<chainId>.json.
 
 import { JsonRpcProvider, Wallet, ContractFactory, parseEther } from 'ethers';
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
@@ -31,9 +31,9 @@ const wallet = new Wallet(process.env.PRIVATE_KEY, provider);
 const net = await provider.getNetwork();
 const a = artifact('Overclock');
 const bondArg = arg('bond'), window = Number(arg('window', 3600)), maxLeafGas = Number(arg('max-leaf-gas', DEFAULT_MAX_LEAF_GAS));
-const factory = arg('factory', XLAYER.factory), treasury = arg('treasury', wallet.address), feeBps = Number(arg('fee-bps', 200)), bondBps = Number(arg('bond-bps', 10000)), runner = arg('runner', '0x0000000000000000000000000000000000000000');
+const factory = arg('factory', XLAYER.factory), treasuryArg = arg('treasury'), treasury = treasuryArg ?? wallet.address, feeBps = Number(arg('fee-bps', 200)), bondBps = Number(arg('bond-bps', 10000)), runner = arg('runner', '0x0000000000000000000000000000000000000000');
 const mainnet = Number(net.chainId) === MAINNET_CHAIN_ID;
-const problems = deployProblems({ chainId: net.chainId, window, runner, noRunner: flag('no-runner'), bond: bondArg, maxLeafGas, factory, treasury, otherFactory: flag('other-factory') });
+const problems = deployProblems({ chainId: net.chainId, window, runner, noRunner: flag('no-runner'), bond: bondArg, maxLeafGas, factory, treasury: treasuryArg, otherFactory: flag('other-factory') });
 if (mainnet && !problems.length) problems.push(...(await factoryProblems(provider, factory)));
 if (problems.length) {
   for (const p of problems) console.error(`refusing to deploy: ${p}`);

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { deployProblems, MIN_MAINNET_WINDOW, MIN_MAINNET_BOND, DEFAULT_MAX_LEAF_GAS } from '../src/deploy-checks.js';
 
 const RUNNER = '0x1111111111111111111111111111111111111111';
-const OK = { chainId: 196, window: MIN_MAINNET_WINDOW, runner: RUNNER, bond: '0.05' };
+const TREASURY = '0x2222222222222222222222222222222222222222';
+const OK = { chainId: 196, window: MIN_MAINNET_WINDOW, runner: RUNNER, bond: '0.05', treasury: TREASURY };
 
 test('R-12: a mainnet deploy needs a window of an hour or more and a runner, or an explicit --no-runner', () => {
   assert.equal(deployProblems({ ...OK, window: 600 }).length, 1, 'the old 600 s default is refused');
@@ -33,4 +34,10 @@ test('R-12: testnets and local chains keep short demo windows', () => {
   assert.deepEqual(deployProblems({ chainId: 1952, window: 120 }), []);
   assert.deepEqual(deployProblems({ chainId: 1337, window: 600 }), []);
   assert.equal(deployProblems({ chainId: 1952, window: NaN }).length, 1);
+});
+
+test('review-4 P1-4: on mainnet --treasury is mandatory (the default would be the deploying hot key)', () => {
+  assert.match(deployProblems({ ...OK, treasury: undefined }).join(), /no --treasury/);
+  assert.deepEqual(deployProblems(OK), []);
+  assert.deepEqual(deployProblems({ chainId: 1952, window: 120 }), [], 'testnets and local chains keep the default');
 });

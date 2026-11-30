@@ -44,7 +44,8 @@ export function deployProblems({ chainId, window, runner = ZERO, noRunner = fals
   const isZero = (a) => !a || /^0x0*$/i.test(String(a));
   if (isZero(factory)) out.push('--factory 0 turns off the TapeOut processor check (any contract, even one whose netlist changes, could be a processor): use TapeOut\'s factory');
   else if (String(factory).toLowerCase() !== XLAYER.factory.toLowerCase() && !otherFactory) out.push(`--factory ${factory} is not TapeOut's factory ${XLAYER.factory}: pass --other-factory as well if you mean it`);
-  if (treasury !== undefined && isZero(treasury)) out.push('--treasury 0 would burn every fee cut and slashed bond: name a treasury address');
+  if (treasury === undefined) out.push('no --treasury: name a treasury address on purpose (a separate wallet, not the deploying key), the default would be the deployer');
+  else if (isZero(treasury)) out.push('--treasury 0 would burn every fee cut and slashed bond: name a treasury address');
   if (maxLeafGas > MAX_MAINNET_LEAF_GAS) out.push(`--max-leaf-gas ${maxLeafGas} is over ${MAX_MAINNET_LEAF_GAS} (a per-transaction gas cap like EIP-7825 would make such checks unprovable): use ${DEFAULT_MAX_LEAF_GAS}`);
   return out;
 }
