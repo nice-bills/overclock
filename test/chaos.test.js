@@ -194,7 +194,8 @@ test('chaos: a watcher whose pending() read lags behind its games() read does no
   const selector = oc.interface.getFunction('pending').selector;
   const proxy = await chaosProxy(url, { p: { lag: 1 }, lagBlocks: 1, lagIf: (m) => m.method === 'eth_call' && m.params?.[0]?.data?.startsWith(selector) });
   try {
-    const w = agent(Challenger, keys[5], providerFor(proxy.url), { name: 'watcher' });
+    // a long client timeout: this test is about lag, and a loaded machine (the full npm test) must not turn reads into timeouts
+    const w = agent(Challenger, keys[5], providerFor(proxy.url, 10_000), { name: 'watcher' });
     w.only = new Set([jobId]);
     const games0 = Number(await oc.gameCount());
     await w.tick(); // challenges
