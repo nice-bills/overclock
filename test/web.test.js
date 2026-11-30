@@ -176,7 +176,7 @@ async function open(hash, { width = 1280, height = 900, wallet = false, url = nu
 
 test('e2e: landing says the new thing and shows live counters', e2e, async () => {
   const page = await open('');
-  assert.match(await page.textContent('#home h1'), /Any machine on X Layer, run in full\.\s*Any wrong gate, provable\./);
+  assert.match(await page.textContent('#home h1'), /Any machine on X Layer can be run in full\.\s*Any wrong gate is provable\./);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '1 in 1.6M', '1 gate']);
   assert.equal(await page.textContent('#cCerts'), n(MINERS));
   assert.doesNotMatch(await page.textContent('.proof'), /0 certificates|of 1,022/);

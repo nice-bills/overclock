@@ -5,19 +5,19 @@
 <title>Overclock</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#07080a">
-<meta name="description" content="Any machine on X Layer, run in full. Any wrong gate, provable. Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.">
+<meta name="description" content="Any machine on X Layer can be run in full. Any wrong gate is provable. Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Overclock">
-<meta property="og:title" content="Overclock: any machine on X Layer, run in full. Any wrong gate, provable.">
-<meta property="og:description" content="Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction. See every machine on the Floor.">
+<meta property="og:title" content="Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.">
+<meta property="og:description" content="Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction. See every stuck machine on the Floor.">
 <meta property="og:url" content="https://overclock-board.onrender.com/">
 <meta property="og:image" content="https://overclock-board.onrender.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Overclock: any machine on X Layer, run in full. Any wrong gate, provable.">
+<meta property="og:image:alt" content="Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Overclock: any machine on X Layer, run in full. Any wrong gate, provable.">
-<meta name="twitter:description" content="Overclock runs TapeOut circuits too big for the chain, settles them on X Layer, and proves any wrong gate in one transaction.">
+<meta name="twitter:title" content="Overclock: any machine on X Layer can be run in full. Any wrong gate is provable.">
+<meta name="twitter:description" content="Overclock is built to run TapeOut circuits too big for the chain and settle the results on X Layer; any wrong gate can be proved in one transaction.">
 <meta name="twitter:image" content="https://overclock-board.onrender.com/og.png">
 <meta name="runs-url" content="runs.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307080a'/%3E%3Crect x='7' y='7' width='18' height='18' rx='3' fill='none' stroke='%23f1f2ec' stroke-width='2'/%3E%3Crect x='12' y='12' width='8' height='8' rx='1.5' fill='%23c8ff3a'/%3E%3C/svg%3E">
@@ -575,8 +575,8 @@ footer a:hover { color: var(--ink); }
       <div>
         <span class="eyebrow rise" id="heroTag"><i></i>v1 live on X Layer mainnet · v2 on testnet · built on TapeOut</span>
         <a class="herolive rise" id="heroLive" href="#board" hidden style="--d:.36s"></a>
-        <h1 class="rise" style="--d:.08s"><span class="l">Any machine on X Layer, run in full.</span><span class="hl">Any wrong gate, provable.</span></h1>
-        <p class="lede rise" style="--d:.16s">Overclock runs the TapeOut machines too big for a block and settles each result on X Layer, then checks designs on <b>every possible input</b>. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
+        <h1 class="rise" style="--d:.08s"><span class="l">Any machine on X Layer can be run in full.</span><span class="hl">Any wrong gate is provable.</span></h1>
+        <p class="lede rise" style="--d:.16s">Overclock is built to run the TapeOut machines too big for a block and settle each result on X Layer, and it checks designs against their official reference on <b>every possible input</b> where the design has no memory, and on a stated sample of input sequences where it does. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
         <div class="cta rise" style="--d:.24s">
           <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work, no wallet needed <span class="arr">→</span></a>
           <a class="btn" href="#floor">See the Floor</a>
@@ -910,7 +910,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (checked on every input), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
+      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (matched FabX's own reference; its page says on which inputs), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
     </div>
     <div class="specs" id="floorSpecs"></div>
     <section>
@@ -926,7 +926,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="certs" hidden>
     <div class="intro">
       <h1>Certificates</h1>
-      <p>A certificate checks a FabX miner against FabX's own official reference on every possible input, not a sample, and says what it found. Each one is a file anyone can re-check.</p>
+      <p>A certificate checks a FabX miner against FabX's own official reference: on every possible input where the design has no memory, on a stated sample of input sequences where it does. It says exactly which, and what it found. Each one is a file anyone can re-check.</p>
     </div>
     <div id="certsBody"></div>
   </main>

@@ -9,11 +9,11 @@
   </g>
   <g font-family="Geist, 'Helvetica Neue', Helvetica, Arial, sans-serif">
     <text x="72" y="96" font-family="'Geist Mono', ui-monospace, Menlo, monospace" font-size="22" letter-spacing="2" fill="#8d918a">OVERCLOCK · X LAYER · TAPEOUT</text>
-    <text x="72" y="236" font-size="76" font-weight="700" letter-spacing="-3" fill="#f1f2ec">Every machine</text>
-    <text x="72" y="318" font-size="76" font-weight="700" letter-spacing="-3" fill="#f1f2ec">on X Layer, running.</text>
-    <text x="72" y="410" font-size="76" font-weight="700" letter-spacing="-3" fill="#c8ff3a">Every design, proven.</text>
-    <text x="72" y="500" font-size="28" fill="#8d918a">Run circuits too big for the chain. Prove any wrong gate</text>
-    <text x="72" y="538" font-size="28" fill="#8d918a">in one transaction.</text>
+    <text x="72" y="232" font-size="62" font-weight="700" letter-spacing="-3" fill="#f1f2ec">Any machine on X Layer</text>
+    <text x="72" y="306" font-size="62" font-weight="700" letter-spacing="-3" fill="#f1f2ec">can be run in full.</text>
+    <text x="72" y="392" font-size="62" font-weight="700" letter-spacing="-3" fill="#c8ff3a">Any wrong gate is provable.</text>
+    <text x="72" y="500" font-size="28" fill="#8d918a">Built to run circuits too big for the chain,</text>
+    <text x="72" y="538" font-size="28" fill="#8d918a">and to prove any wrong gate in one transaction.</text>
     <text x="72" y="590" font-family="'Geist Mono', ui-monospace, Menlo, monospace" font-size="22" fill="#4c504b">overclock-board.onrender.com</text>
   </g>
 </svg>
