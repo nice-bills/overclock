@@ -67,4 +67,4 @@ Chinese plain-words card after the fix: `judge-shots/round2/after-plain-words-zh
 
 - `test/web.test.js`: 30/30 pass, including a new e2e test. It clicks the landing button and waits for step 7 of 7. It checks that every story link is a tx hash from `web/live-run.json`, that the testnet proof link is there, and that Run a job without a wallet offers the replay.
 - `node scripts/bundle.js --check`: dist matches src (no src changes).
-- Full `npm test`: see the commit that adds this file.
+- Full `npm test`: 342/344 on the first run. One failure was mine: the no-network board test expected one link in the empty state, and the replay link makes two. The test is updated and asserts the new link. The other failure was the Render hostname test, `ECONNREFUSED` on a local port. `test/review-offchain.test.js` then passed 16/16, both included.

@@ -499,7 +499,8 @@ test('review H-4 (fixed): ?contract= that is not an address is ignored, in Engli
     assert.equal(await page.textContent('#jobs .empty a'), 'OKLink');
     // switching language re-draws it through the other sink: still whole
     await page.evaluate((l) => window.OCI.set(l === 'en' ? 'zh' : 'en'), lang);
-    assert.equal(await page.locator('#jobs .empty a').count(), 1);
+    assert.equal(await page.locator('#jobs .empty a').count(), 2); // OKLink, and the recorded run to watch meanwhile
+    assert.equal(await page.getAttribute('#jobs .empty a >> nth=1', 'href'), '#replay?play');
     assert.equal(await page.evaluate(() => document.body.dataset.pwned), undefined);
     await page.close();
   }
