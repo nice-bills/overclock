@@ -950,3 +950,26 @@ test('e2e: the landing page explains bond, challenge and optimistic in plain wor
   assert.match(await page.textContent('#heroTag'), /v1 live on X Layer mainnet · v2 on testnet/);
   await page.close();
 });
+
+test('e2e: one click on the landing plays the recorded mainnet run, each step linked to its real transaction', e2e, async () => {
+  const live = read('web/live-run.json');
+  const page = await open('');
+  await page.click('#heroWatch');
+  await page.waitForFunction(() => document.querySelectorAll('#storySteps li.now').length === 1);
+  assert.match(page.url(), /#replay\?play$/);
+  assert.equal(await page.isHidden('#home'), true);
+  await page.waitForFunction(() => /^Step 7 of 7$/.test(document.getElementById('storyState').textContent), null, { timeout: 30000 });
+  const links = await page.locator('#storySteps a').evaluateAll((as) => as.map((a) => a.href));
+  const txs = new Set(live.log.filter((e) => e.tx).map((e) => `https://www.oklink.com/x-layer/tx/${e.tx}`));
+  assert.equal(links.length, 7);
+  for (const l of links) assert.ok(txs.has(l), l); // nothing made up: every link is a transaction of the recorded run
+  assert.match(await page.textContent('#storyNote'), /replay of the recorded run on X Layer mainnet/);
+  assert.match(await page.textContent('#storySteps'), /cheat loses its 0\.001 OKB bond[\s\S]*Final on-chain/);
+  assert.match(await page.innerHTML('#storyMore'), /x-layer-testnet\/tx\/0xf6ae8766/);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  // no wallet on Run a job: a way to the replay instead of a dead end
+  const run = await open('#run');
+  await run.waitForSelector('#runWallet a[href="#replay?play"]');
+  await run.close();
+});
