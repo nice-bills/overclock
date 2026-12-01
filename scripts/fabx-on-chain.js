@@ -200,7 +200,18 @@ if (!key && !opts['dry-run']) fail('no key: pass --key-file <path> or set PRIVAT
 
 // Three throwaway wallets, the same ones every run: a hash of the main key and the role, so a restart
 // finds them again and nothing but the main key has to be kept.
-const derive = (role) => new Wallet(keccak256(solidityPacked(['bytes32', 'string'], [key, `overclock/fabx-on-chain/${chainId}/${role}`])), provider);
+const derive = (role) => steady(new Wallet(keccak256(solidityPacked(['bytes32', 'string'], [key, `overclock/fabx-on-chain/${chainId}/${role}`])), provider));
+
+// A public RPC behind a load balancer can answer "how many transactions" from a node a block behind. Never go
+// back: the next nonce is the larger of the chain's answer and the one after our last send. (A send that fails
+// before it is sent uses no nonce, so this never leaves a gap.)
+function steady(w) {
+  let next = 0;
+  const send = w.sendTransaction.bind(w);
+  w.getNonce = async () => Math.max(next, await provider.getTransactionCount(w.address, 'pending'));
+  w.sendTransaction = async (tx) => { const r = await send(tx); next = r.nonce + 1; return r; };
+  return w;
+}
 
 // ---------------------------------------------------------------------------------------- state
 
@@ -222,7 +233,7 @@ function record(who, what, receipt, extra = {}) {
 
 // ---------------------------------------------------------------------------------------- the dry run
 
-async function dryRun(plans) {
+async function estimate(plans, print) {
   const fee = parseEther(opts.fee ?? '0.0001');
   const [bond, bondBps, window, maxLeafGas] = await Promise.all([oc.bond(), oc.bondBps(), oc.window(), oc.maxLeafGas()]);
   const lock = bond + (fee * bondBps) / 10_000n;
@@ -230,8 +241,9 @@ async function dryRun(plans) {
   const tapeFee = await circuits.TAPEOUT_FEE();
   const transistors = new Contract(await circuits.transistors(), TRANSISTORS_ABI, provider);
   const [mintPrice, protocolFee] = await Promise.all([transistors.mintPrice(), transistors.protocolFee()]);
-  console.log(`chain ${chainId} (${rpc}), Overclock ${dep.overclock}, stand-in processor ${PROCESSOR}`);
-  console.log(`bond ${okb(bond)} + ${bondBps} bps of the fee = ${okb(lock)} OKB per claim, window ${window} s, fee per job ${okb(fee)}, gas price ${(Number(gasPrice) / 1e9).toFixed(4)} gwei`);
+  const say = print ? (l) => console.log(l) : () => {};
+  say(`chain ${chainId} (${rpc}), Overclock ${dep.overclock}, stand-in processor ${PROCESSOR}`);
+  say(`bond ${okb(bond)} + ${bondBps} bps of the fee = ${okb(lock)} OKB per claim, window ${window} s, fee per job ${okb(fee)}, gas price ${(Number(gasPrice) / 1e9).toFixed(4)} gwei`);
   let mirrorFees = 0n, gasTotal = 0, locked = 0n, forTheTreasury = 0n;
   for (const m of plans) {
     const { graph } = await sourceCircuit(m.id);
@@ -251,30 +263,31 @@ async function dryRun(plans) {
     gasTotal += todo * GAS.tapeout + mints * GAS.mint + GAS.post + GAS.claim + rr * (GAS.reveal + GAS.pick) + GAS.challenge + GAS.leaf + GAS.commit + GAS.claim + GAS.finalize;
     locked += fee + 4n * lock; // the job's fee, the liar's bond, the watcher's challenge bond and its doubled honest bond
     forTheTreasury += lock / 2n + (fee * 200n) / 10_000n; // half the liar's bond stays in the contract for the treasury, and the fee's cut
-    console.log(`  #${m.id} ${m.task}: vector #${m.vector.index} ${m.vector.input} fails at cycle ${m.vector.cycle}; FabX expects ${m.expected.join('')}, the miner gives ${m.honestOutputs.join('')}; ${m.beats} beat${m.beats > 1 ? 's' : ''}, ${rr} dissection round${rr > 1 ? 's' : ''}; ${todo ? 'to be mirrored' : 'already mirrored'}; the lie changes leaf${m.faults.length > 1 ? "es" : ""} ${m.faults.join(', ')}`);
+    say(`  #${m.id} ${m.task}: vector #${m.vector.index} ${m.vector.input} fails at cycle ${m.vector.cycle}; FabX expects ${m.expected.join('')}, the miner gives ${m.honestOutputs.join('')}; ${m.beats} beat${m.beats > 1 ? 's' : ''}, ${rr} dissection round${rr > 1 ? 's' : ''}; ${todo ? 'to be mirrored' : 'already mirrored'}; the lie changes ${m.faults.length > 1 ? 'leaves' : 'leaf'} ${m.faults.join(', ')}`);
   }
   const gasCost = BigInt(gasTotal) * gasPrice;
   const spend = mirrorFees + gasCost + forTheTreasury;
   const start = mirrorFees + gasCost + locked + 2n * BigInt(plans.length) * 21_000n * gasPrice * 6n; // + the transfers that fund and refund the wallets
-  console.log('\nestimate, an upper bound (gas per step from docs/testnet-run.md):');
-  console.log(`  gas, all roles          ${gasTotal.toLocaleString('en-US')} gas = ${okb(gasCost)} OKB`);
-  console.log(`  mirror fees             ${okb(mirrorFees)} OKB (tapeout fee and transistors for circuits not yet in the stand-in)`);
-  console.log(`  bonds and fees locked   ${okb(locked)} OKB across the three roles; all of it comes back except what is in the next line`);
-  console.log(`  kept by the contract    ${okb(forTheTreasury)} OKB (half of each liar's bond, for the treasury, and the fee's cut)`);
-  console.log(`  you will spend          about ${okb(spend)} OKB`);
-  console.log(`  have in the wallet      at least ${okb(start)} OKB to start; the rest is refunded at the end`);
-  if (key) {
+  say('\nestimate, an upper bound (gas per step from docs/testnet-run.md):');
+  say(`  gas, all roles          ${gasTotal.toLocaleString('en-US')} gas = ${okb(gasCost)} OKB`);
+  say(`  mirror fees             ${okb(mirrorFees)} OKB (tapeout fee and transistors for circuits not yet in the stand-in)`);
+  say(`  bonds and fees locked   ${okb(locked)} OKB across the three roles; all of it comes back except what is in the next line`);
+  say(`  kept by the contract    ${okb(forTheTreasury)} OKB (half of each liar's bond, for the treasury, and the fee's cut)`);
+  say(`  you will spend          about ${okb(spend)} OKB`);
+  say(`  have in the wallet      at least ${okb(start)} OKB to start; the rest is refunded at the end`);
+  if (key && print) {
     const me = new Wallet(key).address;
     const bal = await provider.getBalance(me);
-    console.log(`  main address ${me} holds ${okb(bal)} OKB: ${bal >= start ? 'enough' : `${okb(start - bal)} OKB short`}`);
+    say(`  main address ${me} holds ${okb(bal)} OKB: ${bal >= start ? 'enough' : `${okb(start - bal)} OKB short`}`);
   }
-  console.log('nothing was sent.');
+  if (print) say('nothing was sent.');
+  return { start, spend };
 }
 
 // ---------------------------------------------------------------------------------------- run
 
 async function run(plans) {
-  const main = new Wallet(key, provider);
+  const main = steady(new Wallet(key, provider));
   const roles = { poster: derive('poster'), liar: derive('liar'), watcher: derive('watcher') };
   const addr = { main: main.address, ...Object.fromEntries(Object.entries(roles).map(([k, w]) => [k, w.address])) };
   state.roles = addr;
@@ -284,6 +297,11 @@ async function run(plans) {
   const lock = bond + (fee * bondBps) / 10_000n;
   const poll = Number(opts.poll ?? 3000);
   const settle = waitForBlock(provider, 250);
+  if (state.startBalance === undefined) {
+    const { start } = await estimate(plans, false);
+    const have = await provider.getBalance(main.address);
+    if (have < start) fail(`${main.address} holds ${okb(have)} OKB and this run needs about ${okb(start)} (see --dry-run); nothing was sent`);
+  }
   if (state.startBalance === undefined) { state.startBalance = (await provider.getBalance(main.address)).toString(); state.startBlock = await provider.getBlockNumber(); state.startedAt = new Date().toISOString(); save(); }
 
   // 1. mirror, once per miner (a circuit with the same bytes already in the stand-in is used as it is)
@@ -557,7 +575,7 @@ async function buildRecord(ctx, plans) {
 function section(r) {
   const link = (t) => (t.url ? `[tx](${t.url})` : `\`${t.tx}\``);
   const lines = [MARK[0], `# FabX miners proved wrong on X Layer testnet (${r.generatedAt.slice(0, 10)})`, ''];
-  lines.push(`Overclock v2: \`${r.overclock}\` (chain ${r.chainId}). The miners' real mainnet netlists, byte for byte, in the TapeOutLocal stand-in \`${r.standIn.processor}\` (TapeOut has no testnet). Script: \`scripts/fabx-on-chain.js\`. Throwaway accounts: poster \`${r.accounts.poster}\`, liar \`${r.accounts.liar}\`, watcher \`${r.accounts.watcher}\`, funded from and refunded to \`${r.accounts.main}\`.`, '');
+  lines.push(`Overclock v2: \`${r.overclock}\` (chain ${r.chainId}). The miners' real mainnet netlists, byte for byte, in the TapeOutLocal stand-in \`${r.standIn.processor}\` (TapeOut has no testnet). Script: \`scripts/fabx-on-chain.js\`. Overclock shows what each miner's own gates output on FabX's own published vector; it says nothing about FabX's verifier, and nothing of FabX's was touched. Throwaway accounts: poster \`${r.accounts.poster}\`, liar \`${r.accounts.liar}\`, watcher \`${r.accounts.watcher}\`, funded from and refunded to \`${r.accounts.main}\`.`, '');
   lines.push(`Net cost of the whole run: ${Number(r.totals.spentOKB).toFixed(6)} test OKB, ${r.totals.txs} transactions, ${r.totals.gas.toLocaleString('en-US')} gas.`, '');
   for (const m of r.miners) {
     lines.push(`## #${m.fabx.id} ${m.fabx.challenge}: job ${m.jobId}`, '');
@@ -600,7 +618,7 @@ async function refund(ctx) {
 
 const plans = [];
 for (const id of wanted) plans.push(await planMiner(id));
-if (opts['dry-run']) { await dryRun(plans); process.exit(0); }
+if (opts['dry-run']) { await estimate(plans, true); process.exit(0); }
 
 const ctx = await run(plans);
 if (!opts['no-refund']) await refund(ctx);
