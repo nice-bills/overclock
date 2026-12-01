@@ -152,14 +152,19 @@
     return [T('FabX\'s official reference gives 0 on every test, so matching it proves nothing. We withhold a verdict.'), x.diverge ? T('The miner also differs from that reference on {n} swept inputs, first at {input}.', { n: fmt(x.diverge.n), input: esc(x.diverge.input) }) : ''].filter(Boolean).join(sp());
   }
   const certKv = (x) => `<dl class="kv"><dt>${T('Challenge')}</dt><dd>${esc(x.task)} ${taskName(x)}</dd><dt>${T('Checked')}</dt><dd>${checkedText(x)}</dd><dt>${T('Issued')}</dt><dd>${dayOf(x)} · ${x.settled === false ? T('replayed off-chain by the TAP-02 evaluator; no job was settled') : T('on a local test chain (chain {n}), not on mainnet', { n: x.chain })}</dd></dl>`;
+  // The on-chain proof (scripts/fabx-on-chain.js, docs/fabx-on-chain.json): present only when the miner was proved wrong on X Layer testnet.
+  const proofUrl = (x) => `${x.proof.explorer}/tx/${x.proof.leaf}`;
+  const proofBtn = (x) => (x.proof ? `<a class="btn" href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')} <span class="arr">→</span></a>` : '');
+  const proofText = (x) => (x.proof ? `<p class="muted">${T('Proved on X Layer testnet: a liar claimed {e}, which is what FabX expects, a watcher proved the one wrong gate on-chain (leaf {leaf}) and took the bond, and the miner\'s own output {g} finalized. TapeOut has no testnet, so this miner\'s mainnet netlist was copied byte for byte into a stand-in.', { e: esc(x.proof.claimed), leaf: fmt(x.proof.wrongLeaf), g: esc(x.proof.finalized) })} <a href="${x.proof.explorer}/tx/${x.proof.lie}" target="_blank" rel="noopener">${T('the lie')}</a> · <a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('the proof')}</a> · <a href="${x.proof.explorer}/tx/${x.proof.finalize}" target="_blank" rel="noopener">${T('the result')}</a></p>` : '');
   // The certificate on a circuit's page: its own, or the one that covers it because the netlist is the same.
   function bundleCard(x, c) {
     const own = isOwn(x, c);
     return `<div class="card"><div class="top"><h3>${T('Certificate')}</h3>${verdictTag(x)}</div>
       <p>${verdictLine(x)}</p>
       ${own ? '' : `<p class="muted">${T('This miner has exactly the same netlist as miner <a href="{href}">#{id}</a>, which this certificate checked, so the verdict holds for it too.', { href: `#c/${x.proc}/${x.id}`, id: x.id })}</p>`}
+      ${proofText(x)}
       ${certKv(x)}
-      <div class="row"><a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
+      <div class="row">${proofBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
   }
   let certFilter = 'all', certLimit = 100;
   function renderCerts() {
@@ -178,14 +183,14 @@
         <div class="fails">${shown.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
           <p class="what"><b>${failAt(x)}.</b> ${expectedGot(x)}</p>
           <p class="muted">${x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) })} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
-          <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a><a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
+          <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
     const spec = (v, l) => `<div class="spec"><span class="v">${fmt(v)}</span><span class="label">${l}</span></div>`;
     const specs = `<div class="specs">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
       <p class="label">${T('Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).', { a: fmt(n('certified')), b: fmt(n('failed')), c: fmt(n('unsound-reference')) })}</p>`;
     const list = certFilter === 'all' ? sorted : sorted.filter((x) => x.verdict === certFilter);
     const rows = list.slice(0, certLimit).map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a>${x.covers.length > 1 ? `<small>${T('{n} miners', { n: fmt(x.covers.length) })}</small>` : ''}</td>
       <td>${esc(x.task)}<small class="tname">${taskName(x)}</small></td>
-      <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small></td>
+      <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small>${x.proof ? `<small><a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')}</a></small>` : ''}</td>
       <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a></td></tr>`).join('');
     const btn = (f, label) => `<button type="button" data-cf="${f}" aria-pressed="${certFilter === f}">${label}</button>`;
     el.innerHTML = `${finding}${specs}

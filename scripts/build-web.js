@@ -41,6 +41,25 @@ const compactCensus = ({ summary, featured, tooBig, heldBack }) => {
 const census = existsSync('docs/census.json')
   ? JSON.stringify(compactCensus(JSON.parse(readFileSync('docs/census.json', 'utf8')))).replace(/</g, '\\u003c')
   : 'null';
+// FabX miners proved wrong on X Layer testnet (scripts/fabx-on-chain.js writes docs/fabx-on-chain.json when it is run there). A
+// certificate gets a proof link only when that file is a testnet record with a real transaction for each step it links.
+// FABX_ON_CHAIN_FILE points the build at another file (the page tests).
+const onChain = (() => {
+  const file = process.env.FABX_ON_CHAIN_FILE ?? 'docs/fabx-on-chain.json';
+  const proofs = new Map();
+  if (!existsSync(file)) return proofs;
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  if (doc.chainId !== 1952 || doc.explorer !== 'https://www.oklink.com/x-layer-testnet') return proofs;
+  const real = (h) => typeof h === 'string' && /^0x[0-9a-f]{64}$/.test(h);
+  for (const m of doc.miners || []) {
+    const tx = (fn) => (m.txs || []).find((t) => t.fn === fn)?.tx;
+    const lie = (m.txs || []).find((t) => t.role === 'liar' && t.fn === 'claim')?.tx;
+    const [leaf, finalize] = [tx('resolveLeaf'), tx('finalize')];
+    if (![leaf, finalize, lie].every(real)) continue;
+    proofs.set(`${m.fabx.processor.toLowerCase()}:${m.fabx.id}`, { job: m.jobId, lie, leaf, finalize, explorer: doc.explorer, claimed: m.lie.claimedOutput, finalized: m.finalized.outputs, wrongLeaf: m.lie.firstWrongLeaf });
+  }
+  return proofs;
+})();
 // The certificates (docs/certificates/*.json, made by scripts/certify.js), compact: one row each with the verdict, what was
 // checked, the first failing input, the owner wallet (docs/certificate-meta.json) and the ids of the circuits with the same
 // netlist, which the certificate covers. The page lists them (#certs) and shows the verdict on each circuit's page.
@@ -69,6 +88,7 @@ const certBundle = (() => {
       fail: f && { index: f.index, cycle: f.cycle, input: f.input, expected: f.expected, got: f.got },
       sweepFail: !f && c.verdict === 'failed' ? { n: c.mismatches, total: c.inputs, input: c.firstFailingInput } : null,
       diverge: div ? { n: div.mismatches, input: div.firstInput } : null,
+      proof: onChain.get(`${d.processor.toLowerCase()}:${d.id}`) || null,
       issuedAt: c.issuedAt, settled: !!c.job, chain: c.chain.settlement, covers: (c.shape.covers || []).map((x) => x.id), sameNetlist: c.shape.count,
     };
   });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -1074,4 +1074,70 @@ test('e2e: one click on the landing plays the recorded mainnet run, each step li
   const run = await open('#run');
   await run.waitForSelector('#runWallet a[href="#replay?play"]');
   await run.close();
+});
+
+// ---------------------------------------------------------------- on-chain proofs (scripts/fabx-on-chain.js)
+// A certificate links its proof only when docs/fabx-on-chain.json is a testnet record with a real transaction for each step.
+const SAMPLE = 'test/fixtures/fabx-on-chain-sample.json'; // a ganache run relabelled as chain 1952
+function buildWith(file) {
+  const to = join(mkdtempSync(join(tmpdir(), 'overclock-web-proof-')), 'page.html');
+  execFileSync('node', ['scripts/build-web.js', 'web/demo-run.json', to], { cwd: new URL('..', import.meta.url), env: { ...process.env, FABX_ON_CHAIN_FILE: file } });
+  return to;
+}
+const certsOf = (file) => JSON.parse(readFileSync(file, 'utf8').match(/<script id="certs-data" type="application\/json">([\s\S]*?)<\/script>/)[1]).certs;
+const proofCerts = (file) => certsOf(file).filter((r) => r.proof);
+
+test('web: no proof link without a testnet record with real transactions', () => {
+  // docs/fabx-on-chain.json exists only after a real run on the testnet: until then the page has no proofs, and after it
+  // every proof it links is a transaction of that file
+  if (existsSync(new URL('../docs/fabx-on-chain.json', import.meta.url))) {
+    const real = read('docs/fabx-on-chain.json'), txs = new Set(real.miners.flatMap((m) => m.txs.map((t) => t.tx)));
+    assert.equal(real.chainId, 1952);
+    for (const r of proofCerts(out)) for (const h of [r.proof.lie, r.proof.leaf, r.proof.finalize]) assert.ok(txs.has(h), `${h} is in docs/fabx-on-chain.json`);
+  } else assert.equal(proofCerts(out).length, 0, 'the default page has no proofs');
+  const sample = read(SAMPLE);
+  const dir = mkdtempSync(join(tmpdir(), 'overclock-proof-'));
+  const variant = (name, edit) => { const d = JSON.parse(JSON.stringify(sample)); edit(d); const f = join(dir, name); writeFileSync(f, JSON.stringify(d)); return buildWith(f); };
+  // a local-chain record, or one whose explorer is not the testnet's, proves nothing on X Layer
+  assert.equal(proofCerts(variant('local.json', (d) => { d.chainId = 1337; })).length, 0);
+  assert.equal(proofCerts(variant('explorer.json', (d) => { d.explorer = 'https://example.com'; })).length, 0);
+  // a miner whose transaction is not a transaction hash gets no link; the others keep theirs
+  const broken = proofCerts(variant('broken.json', (d) => { d.miners[1].txs.find((t) => t.fn === 'resolveLeaf').tx = '0xnotreal'; }));
+  assert.deepEqual(broken.map((r) => r.id).sort(), [2346, 4890]);
+  // the sample: the three class-A miners, each linked to its own transactions
+  const rows = proofCerts(buildWith(SAMPLE));
+  assert.deepEqual(rows.map((r) => r.id).sort((a, b) => a - b), [2346, 4890, 4897]);
+  for (const r of rows) {
+    const m = sample.miners.find((x) => x.fabx.id === r.id);
+    assert.deepEqual(r.proof, { job: m.jobId, lie: m.txs.find((t) => t.role === 'liar' && t.fn === 'claim').tx, leaf: m.txs.find((t) => t.fn === 'resolveLeaf').tx, finalize: m.txs.find((t) => t.fn === 'finalize').tx, explorer: 'https://www.oklink.com/x-layer-testnet', claimed: m.lie.claimedOutput, finalized: m.finalized.outputs, wrongLeaf: m.lie.firstWrongLeaf });
+    assert.match(r.proof.leaf, /^0x[0-9a-f]{64}$/);
+  }
+});
+
+test('e2e: the Certificates page and the miner page link the on-chain proof, in English and 中文', e2e, async () => {
+  const withProof = new URL(`file://${buildWith(SAMPLE)}`).href;
+  const sample = read(SAMPLE);
+  const leaf = (id) => sample.miners.find((x) => x.fabx.id === id).txs.find((t) => t.fn === 'resolveLeaf').tx;
+  const page = await open('#certs', { url: withProof });
+  const card = page.locator('#certsBody .finding .fails .card:has-text("#4890")');
+  assert.equal(await card.locator('a:has-text("On-chain proof")').getAttribute('href'), `https://www.oklink.com/x-layer-testnet/tx/${leaf(4890)}`);
+  assert.equal(await page.locator('#certsBody .finding .fails .card:has-text("On-chain proof")').count(), 3, 'only the three proved miners');
+  await page.click('#certAll');
+  assert.equal(await page.locator('#certsBody tbody tr:has(a:has-text("On-chain proof"))').count(), 3);
+  // a miner with the same netlist shares the certificate and its proof
+  await page.goto(`${withProof}#c/${FAB}/4891`);
+  await page.waitForSelector('#circuitBody .card');
+  assert.equal(await page.locator('#circuitBody .card:has(h3:text("Certificate")) a:has-text("On-chain proof")').getAttribute('href'), `https://www.oklink.com/x-layer-testnet/tx/${leaf(4890)}`);
+  assert.match(await page.textContent('#circuitBody .card:has(h3:text("Certificate"))'), /a liar claimed 1, which is what FabX expects, a watcher proved the one wrong gate on-chain \(leaf 10\)/);
+  await page.goto(`${withProof}#certs`);
+  await page.waitForSelector('#certsBody .finding');
+  await page.click('.lang [data-lang=zh]');
+  assert.equal(await page.locator('#certsBody .finding .fails .card:has-text("#4890") a:has-text("链上证明")').count(), 1);
+  assert.deepEqual(await englishLeft(page, '#certsBody .finding'), []);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  // the repo's own page has none until the script has run on the testnet
+  const plain = await open('#certs');
+  assert.equal(await plain.locator('#certsBody tbody a:has-text("On-chain proof")').count(), proofCerts(out).length);
+  await plain.close();
 });

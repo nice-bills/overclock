@@ -51482,7 +51482,7 @@ function traceJob(c, { state = [], inputs = [], beats = 1, perBeat = false, faul
   return { leaves: t.buf, outputs, newState: st, ...L };
 }
 function emit2(t, v) {
-  if (t.n === t.fault) v ^= 1;
+  if (t.n === t.fault || Array.isArray(t.fault) && t.fault.includes(t.n)) v ^= 1;
   t.buf[t.n++] = v;
   return v;
 }
@@ -52424,7 +52424,7 @@ var init_agents = __esm({
             return null;
           }
         }).filter(Boolean);
-        this.log({ who: this.name, what, fn, gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });
+        this.log({ who: this.name, what, fn, arg0: String(args[0]), gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });
         return { rc, events };
       }
     };
@@ -53708,6 +53708,7 @@ async function collectCircuits(provider2, processor, id2, { fetch: fetch2 = null
   return { root: root2, order, byKey };
 }
 async function mirrorCircuit({ provider: provider2, processor, id: id2, circuits, transistors, mint: mint2 = true, fetch: fetch2 = null, log = () => {
+}, reuse = false, onTx = () => {
 } }) {
   const graph = await collectCircuits(provider2, processor, id2, { fetch: fetch2 });
   const sourceNet = await withRetry(() => provider2.getNetwork());
@@ -53727,15 +53728,17 @@ async function mirrorCircuit({ provider: provider2, processor, id: id2, circuits
     if (resolved2.nGates !== c.gateCount || resolved2.nState !== c.nState) {
       throw new Error(`rewritten ${c.processor}#${c.id} disagrees with the source: ${resolved2.nGates}/${resolved2.nState} vs ${c.gateCount}/${c.nState}`);
     }
-    if (mint2) {
+    const found = reuse ? await findCircuit(circuits, netlist, c) : null;
+    if (!found && mint2) {
       const need = burnCost(netlist, c.nIn);
       for (const [token, kind] of [[0, "nand"], [1, "latch"]]) {
         if (!need[kind]) continue;
         const have = Number(await transistors.balanceOf(signerAddress, token));
-        if (need[kind] > have) await mint(transistors, token, need[kind] - have);
+        if (need[kind] > have) onTx(`mints ${need[kind] - have} ${kind} transistors`, await mint(transistors, token, need[kind] - have));
       }
     }
-    const minted = await tapeout(circuits, { netlist, nIn: c.nIn, nOut: c.nOut });
+    const minted = found ?? await tapeout(circuits, { netlist, nIn: c.nIn, nOut: c.nOut });
+    if (!found) onTx(`tapes out ${c.processor.slice(0, 8)}\u2026#${c.id}`, minted.receipt);
     const targetId = BigInt(minted.id);
     const [nIn, nOut, nState, gateCount] = await circuits.circuitInfo(targetId);
     if (Number(nIn) !== c.nIn || Number(nOut) !== c.nOut || Number(nState) !== c.nState || Number(gateCount) !== c.gateCount) {
@@ -53752,9 +53755,10 @@ async function mirrorCircuit({ provider: provider2, processor, id: id2, circuits
       nState: c.nState,
       gateCount: c.gateCount,
       netlistBytes: netlist.length,
-      refs: c.refs.length
+      refs: c.refs.length,
+      ...found ? { reused: true } : {}
     });
-    log(`  ${c.processor}#${c.id} (${c.gateCount} gates, ${c.refs.length} REFs) -> ${targetProcessor}#${targetId}`);
+    log(`  ${c.processor}#${c.id} (${c.gateCount} gates, ${c.refs.length} REFs) -> ${targetProcessor}#${targetId}${found ? " (already there)" : ""}`);
   }
   return {
     source: { chainId: Number(sourceNet.chainId), processor: graph.root.processor, id: graph.root.id },
@@ -53763,6 +53767,16 @@ async function mirrorCircuit({ provider: provider2, processor, id: id2, circuits
     refMap,
     order: graph.order
   };
+}
+async function findCircuit(circuits, netlist, { nIn, nOut, nState, gateCount }) {
+  const last = Number(await circuits.nextId());
+  for (let id2 = last; id2 >= 1; id2--) {
+    const info = await circuits.circuitInfo(id2);
+    if (Number(info.nIn) !== nIn || Number(info.nOut) !== nOut || Number(info.nState) !== nState || Number(info.gateCount) !== gateCount) continue;
+    const have = hexToBytes2(await circuits.netlist(id2));
+    if (have.length === netlist.length && have.every((b2, i) => b2 === netlist[i])) return { id: BigInt(id2), gateCount, nState, receipt: null };
+  }
+  return null;
 }
 var MAINNET_RPC, NAND_BYTES, LATCH_BYTES, REF_HEADER_BYTES, sleep, RETRYABLE;
 var init_mirror = __esm({

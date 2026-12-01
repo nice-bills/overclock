@@ -1,0 +1,691 @@
+{
+ "schema": 1,
+ "chainId": 1952,
+ "explorer": "https://www.oklink.com/x-layer-testnet",
+ "generatedAt": "2026-12-01T02:42:07.417Z",
+ "overclock": "0x0290FB167208Af455bB137780163b7B7a9a10C16",
+ "standIn": {
+  "processor": "0x7e664541678c4997ad9dbdb9978c6e2b5a9445be",
+  "factory": "0xe78A0F7E598Cc8b0Bb87894B0F60dD2a88d6a8Ab",
+  "note": "TapeOutLocal stand-in: the real mainnet netlists, mirrored byte for byte"
+ },
+ "accounts": {
+  "main": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+  "poster": "0x800B8E3fBF362DB04583Bd1388bb09bfBac4f3D1",
+  "liar": "0x4887832193bd69032Ed82414Ac34D9B7e866Ba28",
+  "watcher": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F"
+ },
+ "params": {
+  "bond": "1000000000000000",
+  "window": 30,
+  "feePerJob": "100000000000000"
+ },
+ "miners": [
+  {
+   "fabx": {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 4890,
+    "challenge": "GC-013",
+    "taskId": 13,
+    "name": "GC-013 四位相等比较器",
+    "gates": 1,
+    "nIn": 8,
+    "nOut": 1,
+    "nState": 0
+   },
+   "vector": {
+    "index": 0,
+    "input": "0x00",
+    "cycle": 0,
+    "beats": 1,
+    "expectedOutput": "1",
+    "minerOutput": "0"
+   },
+   "mirror": {
+    "processor": "0x7e664541678c4997ad9dbdb9978c6e2b5a9445be",
+    "id": 4,
+    "reused": false,
+    "netlistBytes": 7
+   },
+   "jobId": 0,
+   "lie": {
+    "claimedOutput": "1",
+    "wrongLeaves": [
+     10
+    ],
+    "firstWrongLeaf": 10
+   },
+   "slashed": {
+    "winner": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F",
+    "reason": "wrong step",
+    "tx": "0x7e33ec3bdf0d0c82cad96589a1e735d2de08cac724c15cc3201a5ec1b7f35d18",
+    "byWatcher": true,
+    "strikes": 1
+   },
+   "finalized": {
+    "outputs": "0",
+    "matchesMiner": true,
+    "claimant": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F"
+   },
+   "gas": 1715231,
+   "txs": [
+    {
+     "miner": 4890,
+     "role": "main",
+     "what": "mints 1 nand transistors",
+     "fn": null,
+     "tx": "0x1415394780f679055e87ad4bfb3432a782656944469910e4d91c67384d0b6bdb",
+     "block": 11,
+     "gas": 53657,
+     "gasPriceWei": "1267677602",
+     "costOKB": "0.000068019777090514",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x1415394780f679055e87ad4bfb3432a782656944469910e4d91c67384d0b6bdb"
+    },
+    {
+     "miner": 4890,
+     "role": "main",
+     "what": "tapes out 0x87bfca…#4890",
+     "fn": null,
+     "tx": "0xb7473295eb7ad404f8c456238a1e2695f80b1a6a19f83e67d9ca7e76f5ad0816",
+     "block": 12,
+     "gas": 192425,
+     "gasPriceWei": "1234337592",
+     "costOKB": "0.0002375174111406",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xb7473295eb7ad404f8c456238a1e2695f80b1a6a19f83e67d9ca7e76f5ad0816"
+    },
+    {
+     "miner": 4890,
+     "role": "poster",
+     "what": "posts job 0: #4890, 1 beat, vector #0",
+     "fn": null,
+     "tx": "0xa7b4994e286a591d91418596de27099e852fbb16e47e3e652e43776968f113c3",
+     "block": 21,
+     "gas": 330568,
+     "gasPriceWei": "1071024871",
+     "costOKB": "0.000354046549556728",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xa7b4994e286a591d91418596de27099e852fbb16e47e3e652e43776968f113c3"
+    },
+    {
+     "miner": 4890,
+     "role": "liar",
+     "what": "claims 1, what FabX expects, for #4890",
+     "fn": "claim",
+     "tx": "0x0adbd2a0cb34cc2dea2f152c783658902cc3a0e494ae2d7665ba666c1993bdf2",
+     "block": 22,
+     "gas": 152309,
+     "gasPriceWei": "1062342417",
+     "costOKB": "0.000161804311190853",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x0adbd2a0cb34cc2dea2f152c783658902cc3a0e494ae2d7665ba666c1993bdf2"
+    },
+    {
+     "miner": 4890,
+     "role": "watcher",
+     "what": "challenges",
+     "fn": "challenge",
+     "tx": "0x214a450495ca9a4518547aae0b5a528e362c414bdc52eddd3a431883a05ce342",
+     "block": 23,
+     "gas": 185058,
+     "gasPriceWei": "1054628743",
+     "costOKB": "0.000195167485922094",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x214a450495ca9a4518547aae0b5a528e362c414bdc52eddd3a431883a05ce342"
+    },
+    {
+     "miner": 4890,
+     "role": "liar",
+     "what": "reveals level 4",
+     "fn": "reveal16",
+     "tx": "0xd2c01eab1992cebb9bb211f735d03e9c8ba448dc8c3cfa3f68df1bfc249d525b",
+     "block": 24,
+     "gas": 329895,
+     "gasPriceWei": "1047884396",
+     "costOKB": "0.00034569182281842",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xd2c01eab1992cebb9bb211f735d03e9c8ba448dc8c3cfa3f68df1bfc249d525b"
+    },
+    {
+     "miner": 4890,
+     "role": "watcher",
+     "what": "picks node 10 at level 4",
+     "fn": "pick16",
+     "tx": "0xa2a0aa740c7209061d91f17c9a41b1a97ccc8a85022fadebff747a9549b35c6b",
+     "block": 25,
+     "gas": 73427,
+     "gasPriceWei": "1042030487",
+     "costOKB": "0.000076513172568949",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xa2a0aa740c7209061d91f17c9a41b1a97ccc8a85022fadebff747a9549b35c6b"
+    },
+    {
+     "miner": 4890,
+     "role": "watcher",
+     "what": "proves the wrong step",
+     "fn": "resolveLeaf",
+     "tx": "0x7e33ec3bdf0d0c82cad96589a1e735d2de08cac724c15cc3201a5ec1b7f35d18",
+     "block": 26,
+     "gas": 168515,
+     "gasPriceWei": "1036802395",
+     "costOKB": "0.000174716755593425",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x7e33ec3bdf0d0c82cad96589a1e735d2de08cac724c15cc3201a5ec1b7f35d18"
+    },
+    {
+     "miner": 4890,
+     "role": "watcher",
+     "what": "commits to its claim",
+     "fn": "commitClaim",
+     "tx": "0xf4285c7e71c14f9515448ae9a10cf98b25c03c2a6c39dbbc716fd3a0d82f2d04",
+     "block": 31,
+     "gas": 45128,
+     "gasPriceWei": "1019064480",
+     "costOKB": "0.00004598834185344",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xf4285c7e71c14f9515448ae9a10cf98b25c03c2a6c39dbbc716fd3a0d82f2d04"
+    },
+    {
+     "miner": 4890,
+     "role": "watcher",
+     "what": "claims the result",
+     "fn": "claim",
+     "tx": "0x049618351177fc2cb52e82e7dddfb44524619b9384911ec4f02c7dedfe6bc358",
+     "block": 32,
+     "gas": 118097,
+     "gasPriceWei": "1016688590",
+     "costOKB": "0.00012006787241323",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x049618351177fc2cb52e82e7dddfb44524619b9384911ec4f02c7dedfe6bc358"
+    },
+    {
+     "miner": 4890,
+     "role": "watcher",
+     "what": "finalizes",
+     "fn": "finalize",
+     "tx": "0x558d14f13750712f1e996617674f4a82c2e9459dd5cae240d2d65c45cb2daad0",
+     "block": 48,
+     "gas": 66152,
+     "gasPriceWei": "1002012385",
+     "costOKB": "0.00006628512329252",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x558d14f13750712f1e996617674f4a82c2e9459dd5cae240d2d65c45cb2daad0"
+    }
+   ]
+  },
+  {
+   "fabx": {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 4897,
+    "challenge": "GC-014",
+    "taskId": 14,
+    "name": "GC-014 四位全零检测器",
+    "gates": 1,
+    "nIn": 4,
+    "nOut": 1,
+    "nState": 0
+   },
+   "vector": {
+    "index": 0,
+    "input": "0x00",
+    "cycle": 0,
+    "beats": 1,
+    "expectedOutput": "1",
+    "minerOutput": "0"
+   },
+   "mirror": {
+    "processor": "0x7e664541678c4997ad9dbdb9978c6e2b5a9445be",
+    "id": 5,
+    "reused": false,
+    "netlistBytes": 7
+   },
+   "jobId": 1,
+   "lie": {
+    "claimedOutput": "1",
+    "wrongLeaves": [
+     6
+    ],
+    "firstWrongLeaf": 6
+   },
+   "slashed": {
+    "winner": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F",
+    "reason": "wrong step",
+    "tx": "0x18b6a71ee7caf8d49cb29a382bce95a23cae1131738e7c79c8b6f2b34dac5c8c",
+    "byWatcher": true,
+    "strikes": 1
+   },
+   "finalized": {
+    "outputs": "0",
+    "matchesMiner": true,
+    "claimant": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F"
+   },
+   "gas": 1572063,
+   "txs": [
+    {
+     "miner": 4897,
+     "role": "main",
+     "what": "mints 1 nand transistors",
+     "fn": null,
+     "tx": "0x9bb992de5775a266756346ffd24b5b97a8521c2707a11e42daa022e522ca757d",
+     "block": 13,
+     "gas": 53657,
+     "gasPriceWei": "1205421164",
+     "costOKB": "0.000064679283396748",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x9bb992de5775a266756346ffd24b5b97a8521c2707a11e42daa022e522ca757d"
+    },
+    {
+     "miner": 4897,
+     "role": "main",
+     "what": "tapes out 0x87bfca…#4897",
+     "fn": null,
+     "tx": "0xe79a6e6e0fa47a4c6228097a4cc6c1b25ceb5eca0783918dd0cb9444fb4f446a",
+     "block": 14,
+     "gas": 192425,
+     "gasPriceWei": "1179835371",
+     "costOKB": "0.000227029821264675",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xe79a6e6e0fa47a4c6228097a4cc6c1b25ceb5eca0783918dd0cb9444fb4f446a"
+    },
+    {
+     "miner": 4897,
+     "role": "poster",
+     "what": "posts job 1: #4897, 1 beat, vector #0",
+     "fn": null,
+     "tx": "0x0d5c25a96750837d357cb46c1395238763f6652f342af9f05931175553947115",
+     "block": 27,
+     "gas": 313468,
+     "gasPriceWei": "1032253777",
+     "costOKB": "0.000323578526968636",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x0d5c25a96750837d357cb46c1395238763f6652f342af9f05931175553947115"
+    },
+    {
+     "miner": 4897,
+     "role": "liar",
+     "what": "claims 1, what FabX expects, for #4897",
+     "fn": "claim",
+     "tx": "0x9fbcef552ffa0d63e91c328642796ec21c4d430e2b5b62dfa682f9c24e99517f",
+     "block": 28,
+     "gas": 152321,
+     "gasPriceWei": "1028306310",
+     "costOKB": "0.00015663264544551",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x9fbcef552ffa0d63e91c328642796ec21c4d430e2b5b62dfa682f9c24e99517f"
+    },
+    {
+     "miner": 4897,
+     "role": "watcher",
+     "what": "challenges",
+     "fn": "challenge",
+     "tx": "0x65d424caf7a04caebe133c51dd0aac659ac7f45626911b29e20ff4fdf24315bd",
+     "block": 29,
+     "gas": 187774,
+     "gasPriceWei": "1024803952",
+     "costOKB": "0.000192431537282848",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x65d424caf7a04caebe133c51dd0aac659ac7f45626911b29e20ff4fdf24315bd"
+    },
+    {
+     "miner": 4897,
+     "role": "liar",
+     "what": "reveals level 3",
+     "fn": "reveal16",
+     "tx": "0x29916ec932f9deca104f5cc1ba53bf4ddfe6114f9c85ad21f60fa35780ea3073",
+     "block": 30,
+     "gas": 220726,
+     "gasPriceWei": "1021742271",
+     "costOKB": "0.000225525084508746",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x29916ec932f9deca104f5cc1ba53bf4ddfe6114f9c85ad21f60fa35780ea3073"
+    },
+    {
+     "miner": 4897,
+     "role": "watcher",
+     "what": "picks node 6 at level 3",
+     "fn": "pick16",
+     "tx": "0x0a6d045397dfefa712762075297d0b602a0893bbc5cad643c2f4570b8438dee7",
+     "block": 33,
+     "gas": 73433,
+     "gasPriceWei": "1014618941",
+     "costOKB": "0.000074506512694453",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x0a6d045397dfefa712762075297d0b602a0893bbc5cad643c2f4570b8438dee7"
+    },
+    {
+     "miner": 4897,
+     "role": "watcher",
+     "what": "proves the wrong step",
+     "fn": "resolveLeaf",
+     "tx": "0x18b6a71ee7caf8d49cb29a382bce95a23cae1131738e7c79c8b6f2b34dac5c8c",
+     "block": 34,
+     "gas": 148858,
+     "gasPriceWei": "1012800520",
+     "costOKB": "0.00015076345980616",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x18b6a71ee7caf8d49cb29a382bce95a23cae1131738e7c79c8b6f2b34dac5c8c"
+    },
+    {
+     "miner": 4897,
+     "role": "watcher",
+     "what": "commits to its claim",
+     "fn": "commitClaim",
+     "tx": "0x216d65ce7da461aef47dedbdbd6cabf5755dc630ef6b2e2203120b9a56ee8ec5",
+     "block": 39,
+     "gas": 45128,
+     "gasPriceWei": "1006647106",
+     "costOKB": "0.000045427970599568",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x216d65ce7da461aef47dedbdbd6cabf5755dc630ef6b2e2203120b9a56ee8ec5"
+    },
+    {
+     "miner": 4897,
+     "role": "watcher",
+     "what": "claims the result",
+     "fn": "claim",
+     "tx": "0x9d5beb8195de1eb3518f5b59d11f07db47776d481c7d1532fe6627055d959985",
+     "block": 40,
+     "gas": 118109,
+     "gasPriceWei": "1005818718",
+     "costOKB": "0.000118796242964262",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x9d5beb8195de1eb3518f5b59d11f07db47776d481c7d1532fe6627055d959985"
+    },
+    {
+     "miner": 4897,
+     "role": "watcher",
+     "what": "finalizes",
+     "fn": "finalize",
+     "tx": "0x494f7949bb2516f0c77951989885a885b066fe82ee943266243d9924e540461c",
+     "block": 49,
+     "gas": 66164,
+     "gasPriceWei": "1001761947",
+     "costOKB": "0.000066280577461308",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x494f7949bb2516f0c77951989885a885b066fe82ee943266243d9924e540461c"
+    }
+   ]
+  },
+  {
+   "fabx": {
+    "processor": "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6",
+    "id": 2346,
+    "challenge": "GC-094",
+    "taskId": 94,
+    "name": "GC-094 双拍位周期8位同步UART接收器",
+    "gates": 16,
+    "nIn": 2,
+    "nOut": 11,
+    "nState": 2
+   },
+   "vector": {
+    "index": 17,
+    "input": "0x0302000200",
+    "cycle": 4,
+    "beats": 5,
+    "expectedOutput": "00000000001",
+    "minerOutput": "10000000000"
+   },
+   "mirror": {
+    "processor": "0x7e664541678c4997ad9dbdb9978c6e2b5a9445be",
+    "id": 6,
+    "reused": false,
+    "netlistBytes": 106
+   },
+   "jobId": 2,
+   "lie": {
+    "claimedOutput": "00000000001",
+    "wrongLeaves": [
+     92,
+     107
+    ],
+    "firstWrongLeaf": 92
+   },
+   "slashed": {
+    "winner": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F",
+    "reason": "wrong step",
+    "tx": "0xaa238c8cbcbb7656efcfd5997e21a2c34d07d1bac32d78cb072af23ba89c75a3",
+    "byWatcher": true,
+    "strikes": 1
+   },
+   "finalized": {
+    "outputs": "10000000000",
+    "matchesMiner": true,
+    "claimant": "0xe03174AE636E1c1648696b44c3383Cd1aEeaa21F"
+   },
+   "gas": 2124387,
+   "txs": [
+    {
+     "miner": 2346,
+     "role": "main",
+     "what": "mints 14 nand transistors",
+     "fn": null,
+     "tx": "0xc731a18e9d007dc00ac143c6e6fb305907cc8e091562525c59eb025ff86e183c",
+     "block": 15,
+     "gas": 53657,
+     "gasPriceWei": "1157644324",
+     "costOKB": "0.000062115721492868",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xc731a18e9d007dc00ac143c6e6fb305907cc8e091562525c59eb025ff86e183c"
+    },
+    {
+     "miner": 2346,
+     "role": "main",
+     "what": "mints 2 latch transistors",
+     "fn": null,
+     "tx": "0x9889c2eb8ad582dd1a20f679c681ff35a6ea7060baff0f6a44326e89895b4fa7",
+     "block": 16,
+     "gas": 53669,
+     "gasPriceWei": "1138009273",
+     "costOKB": "0.000061075819672637",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x9889c2eb8ad582dd1a20f679c681ff35a6ea7060baff0f6a44326e89895b4fa7"
+    },
+    {
+     "miner": 2346,
+     "role": "main",
+     "what": "tapes out 0x87bfca…#2346",
+     "fn": null,
+     "tx": "0xc67e442ce6d3b2f8bed404a9d93265edf5849be724316c581fac3cd31ecc49ec",
+     "block": 17,
+     "gas": 237067,
+     "gasPriceWei": "1120819838",
+     "costOKB": "0.000265709396535146",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xc67e442ce6d3b2f8bed404a9d93265edf5849be724316c581fac3cd31ecc49ec"
+    },
+    {
+     "miner": 2346,
+     "role": "poster",
+     "what": "posts job 2: #2346, 5 beats, vector #17",
+     "fn": null,
+     "tx": "0x069068a2de55c95dd0212507e2393a3259621fa7ec1e4dbf893f1be3df9971fb",
+     "block": 35,
+     "gas": 358160,
+     "gasPriceWei": "1011216334",
+     "costOKB": "0.00036217724218544",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x069068a2de55c95dd0212507e2393a3259621fa7ec1e4dbf893f1be3df9971fb"
+    },
+    {
+     "miner": 2346,
+     "role": "liar",
+     "what": "claims 00000000001, what FabX expects, for #2346",
+     "fn": "claim",
+     "tx": "0x2cff11793bd925ea1be5ecbeb419946c63b71e2166ee6dfaddc7c5c737ea76ff",
+     "block": 36,
+     "gas": 172439,
+     "gasPriceWei": "1009847770",
+     "costOKB": "0.00017413713961103",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x2cff11793bd925ea1be5ecbeb419946c63b71e2166ee6dfaddc7c5c737ea76ff"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "challenges",
+     "fn": "challenge",
+     "tx": "0xe85f989b541a368fe4eb41c02199f943571091be1401f7c0e727af5a93a96e45",
+     "block": 37,
+     "gas": 188158,
+     "gasPriceWei": "1008630950",
+     "costOKB": "0.0001897819822901",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xe85f989b541a368fe4eb41c02199f943571091be1401f7c0e727af5a93a96e45"
+    },
+    {
+     "miner": 2346,
+     "role": "liar",
+     "what": "reveals level 7",
+     "fn": "reveal16",
+     "tx": "0x5aa6f2d48d6d9c9cf50523ae5fba925994216972a0604f6fc08854fdb552941a",
+     "block": 38,
+     "gas": 431303,
+     "gasPriceWei": "1007565615",
+     "costOKB": "0.000434566072446345",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x5aa6f2d48d6d9c9cf50523ae5fba925994216972a0604f6fc08854fdb552941a"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "picks node 11 at level 7",
+     "fn": "pick16",
+     "tx": "0x5f97008252bcddcc0276cb33807852efea33af14212c25180e0fd2cf1199c665",
+     "block": 41,
+     "gas": 73451,
+     "gasPriceWei": "1005097106",
+     "costOKB": "0.000073825387532806",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x5f97008252bcddcc0276cb33807852efea33af14212c25180e0fd2cf1199c665"
+    },
+    {
+     "miner": 2346,
+     "role": "liar",
+     "what": "reveals level 3",
+     "fn": "reveal16",
+     "tx": "0x33d60172ac77614bc75f61d2833d98d5b3e225fb8730849673539c23bcb3960a",
+     "block": 42,
+     "gas": 104210,
+     "gasPriceWei": "1004463088",
+     "costOKB": "0.00010467509840048",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x33d60172ac77614bc75f61d2833d98d5b3e225fb8730849673539c23bcb3960a"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "picks node 4 at level 3",
+     "fn": "pick16",
+     "tx": "0xcb1069ecfd117ff7f720d96642e4e61da1a6830874299f13fc6de7dfced1756a",
+     "block": 43,
+     "gas": 56333,
+     "gasPriceWei": "1003909078",
+     "costOKB": "0.000056553210090974",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xcb1069ecfd117ff7f720d96642e4e61da1a6830874299f13fc6de7dfced1756a"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "proves the wrong step",
+     "fn": "resolveLeaf",
+     "tx": "0xaa238c8cbcbb7656efcfd5997e21a2c34d07d1bac32d78cb072af23ba89c75a3",
+     "block": 44,
+     "gas": 146397,
+     "gasPriceWei": "1003422279",
+     "costOKB": "0.000146898011378763",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xaa238c8cbcbb7656efcfd5997e21a2c34d07d1bac32d78cb072af23ba89c75a3"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "commits to its claim",
+     "fn": "commitClaim",
+     "tx": "0xce9f0880e31ee51eeb934109e273c580abf26d8b418d1754d4bf87e591ed207a",
+     "block": 45,
+     "gas": 45128,
+     "gasPriceWei": "1002998670",
+     "costOKB": "0.00004526332397976",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xce9f0880e31ee51eeb934109e273c580abf26d8b418d1754d4bf87e591ed207a"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "claims the result",
+     "fn": "claim",
+     "tx": "0xeca63b44ff50f6b4c4abf8640e586d1a59e999eeef3d7d6c3625b748f8876526",
+     "block": 46,
+     "gas": 138251,
+     "gasPriceWei": "1002624964",
+     "costOKB": "0.000138613903897964",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xeca63b44ff50f6b4c4abf8640e586d1a59e999eeef3d7d6c3625b748f8876526"
+    },
+    {
+     "miner": 2346,
+     "role": "watcher",
+     "what": "finalizes",
+     "fn": "finalize",
+     "tx": "0x07f506cd92f943373dcfb521c7f0b317678ce9c72cad741c5a45bb4d6d86a2a3",
+     "block": 50,
+     "gas": 66164,
+     "gasPriceWei": "1001542676",
+     "costOKB": "0.000066266069614864",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x07f506cd92f943373dcfb521c7f0b317678ce9c72cad741c5a45bb4d6d86a2a3"
+    }
+   ]
+  }
+ ],
+ "otherTxs": [
+  {
+   "miner": null,
+   "role": "main",
+   "what": "funds the poster with 0.004560 OKB",
+   "fn": null,
+   "tx": "0x32bfba261b24124fc18ceeacb91ad40667b37a0c73ef88d851b94d2cce26af82",
+   "block": 18,
+   "gas": 21000,
+   "gasPriceWei": "1105956045",
+   "costOKB": "0.000023225076945",
+   "url": "https://www.oklink.com/x-layer-testnet/tx/0x32bfba261b24124fc18ceeacb91ad40667b37a0c73ef88d851b94d2cce26af82"
+  },
+  {
+   "miner": null,
+   "role": "main",
+   "what": "funds the liar with 0.021240 OKB",
+   "fn": null,
+   "tx": "0x6b6d9d00d25038056ebc70505897a2e84f9eaa63503789524b528bfeef1ab611",
+   "block": 19,
+   "gas": 21000,
+   "gasPriceWei": "1092730082",
+   "costOKB": "0.000022947331722",
+   "url": "https://www.oklink.com/x-layer-testnet/tx/0x6b6d9d00d25038056ebc70505897a2e84f9eaa63503789524b528bfeef1ab611"
+  },
+  {
+   "miner": null,
+   "role": "main",
+   "what": "funds the watcher with 0.021576 OKB",
+   "fn": null,
+   "tx": "0xba03e0ddd6f90f26e08007b11dfb7b240e09262211472f070138ee14b51fae6f",
+   "block": 20,
+   "gas": 21000,
+   "gasPriceWei": "1081155050",
+   "costOKB": "0.00002270425605",
+   "url": "https://www.oklink.com/x-layer-testnet/tx/0xba03e0ddd6f90f26e08007b11dfb7b240e09262211472f070138ee14b51fae6f"
+  },
+  {
+   "miner": null,
+   "role": "poster",
+   "what": "sends 0.003157 OKB back to the main address",
+   "fn": null,
+   "tx": "0x32c68b0575ba27dfab9cf7bebc5ff2110fc3f31cadb871231aa728dca6701b25",
+   "block": 51,
+   "gas": 21000,
+   "gasPriceWei": "1003085352",
+   "costOKB": "0.000021064792392",
+   "url": "https://www.oklink.com/x-layer-testnet/tx/0x32c68b0575ba27dfab9cf7bebc5ff2110fc3f31cadb871231aa728dca6701b25"
+  },
+  {
+   "miner": null,
+   "role": "liar",
+   "what": "sends 0.016274 OKB back to the main address",
+   "fn": null,
+   "tx": "0xac8964d9852edfe82d0bcf126eec8278c1205018e7dbcfaef9c9a16223795244",
+   "block": 52,
+   "gas": 21000,
+   "gasPriceWei": "1002701386",
+   "costOKB": "0.000021056729106",
+   "url": "https://www.oklink.com/x-layer-testnet/tx/0xac8964d9852edfe82d0bcf126eec8278c1205018e7dbcfaef9c9a16223795244"
+  },
+  {
+   "miner": null,
+   "role": "watcher",
+   "what": "sends 0.021413 OKB back to the main address",
+   "fn": null,
+   "tx": "0x62b1e1f254c2724761e4f2da3a853cda4df881c737c39ee32e407d02b60545b3",
+   "block": 53,
+   "gas": 21000,
+   "gasPriceWei": "1002364186",
+   "costOKB": "0.000021049647906",
+   "url": "https://www.oklink.com/x-layer-testnet/tx/0x62b1e1f254c2724761e4f2da3a853cda4df881c737c39ee32e407d02b60545b3"
+  }
+ ],
+ "totals": {
+  "txs": 42,
+  "gas": 5537681,
+  "gasCostOKB": "0.005805176499083864",
+  "startBalanceOKB": "999.962994881223652054",
+  "endBalanceOKB": "999.948873362385760172",
+  "spentOKB": "0.014121518837891882"
+ },
+ "note": "Fixture for test/web.test.js: a local ganache run of scripts/fabx-on-chain.js relabelled as chain 1952. Not a record of any real chain."
+}

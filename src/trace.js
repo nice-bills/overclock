@@ -40,7 +40,8 @@ export function traceBeat(c, state, inputs) {
 // A whole job. inputs: one beat's bits (repeated every beat) or, with perBeat, beats * nIn bits.
 // fault: a leaf index whose value is flipped while computing, with everything after it computed
 // from the flipped value. That is the hardest lie to catch: the trace is consistent everywhere
-// except at one step.
+// except at one step. An array of indexes flips each of them (a lie that has to reach a particular
+// result may need more than one wrong step; the first of them is the one a dispute ends on).
 export function traceJob(c, { state = [], inputs = [], beats = 1, perBeat = false, fault = -1, onBeat } = {}) {
   const L = layout(c, beats);
   const t = { buf: new Uint8Array(L.n), n: 0, fault };
@@ -59,7 +60,7 @@ export function traceJob(c, { state = [], inputs = [], beats = 1, perBeat = fals
 }
 
 function emit(t, v) {
-  if (t.n === t.fault) v ^= 1;
+  if (t.n === t.fault || (Array.isArray(t.fault) && t.fault.includes(t.n))) v ^= 1;
   t.buf[t.n++] = v;
   return v;
 }
