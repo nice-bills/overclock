@@ -4,7 +4,8 @@
 // Also: the script resumes after being killed in the middle of a dispute, and refuses chain 196.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +31,7 @@ async function stack() {
   const key = Object.values(server.provider.getInitialAccounts())[0].secretKey;
   const dir = mkdtempSync(join(tmpdir(), 'fabx-on-chain-'));
   writeFileSync(join(dir, 'key'), `${key}\n`);
-  execFileSync('node', [join(ROOT, 'scripts/deploy-stack.js'), '--window', String(WINDOW)], { cwd: dir, env: { ...process.env, RPC_URL: rpc, PRIVATE_KEY: key }, stdio: 'pipe' });
+  await promisify(execFile)('node', [join(ROOT, 'scripts/deploy-stack.js'), '--window', String(WINDOW)], { cwd: dir, env: { ...process.env, RPC_URL: rpc, PRIVATE_KEY: key } }); // async: ganache runs in this process
   const provider = new JsonRpcProvider(rpc, undefined, { cacheTimeout: -1 });
   const chainId = Number((await provider.getNetwork()).chainId);
   const deployments = join(dir, 'deployments', `${chainId}.json`);
