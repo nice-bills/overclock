@@ -509,9 +509,16 @@ async function buildRecord(ctx, plans) {
       for (const e of evs) {
         if (known.has(e.transactionHash)) continue;
         const tx = await provider.getTransaction(e.transactionHash);
-        if (!who.has(tx.from.toLowerCase())) continue;
+        const ours = who.has(tx.from.toLowerCase());
+        // the honest claim and the finalize may come from another operator watching the contract (on testnet, the
+        // operator built into the hosted MCP service): recorded too, under its address, so the record shows the result
+        const other = !ours && ['Claimed', 'Finalized'].includes(e.fragment.name);
+        if (!ours && !other) continue;
         known.add(e.transactionHash);
-        state.txs.push({ who: who.get(tx.from.toLowerCase()), what: e.fragment.name, tx: e.transactionHash, gas: 0, job: jobId, recovered: true });
+        const fn = { Claimed: 'claim', Finalized: 'finalize' }[e.fragment.name];
+        state.txs.push(other
+          ? { who: 'operator', what: `operator ${tx.from.slice(0, 6)}…${tx.from.slice(-4)} ${fn === 'claim' ? 'claims the true output' : 'finalizes'}`, fn, from: tx.from, tx: e.transactionHash, gas: 0, job: jobId, recovered: true }
+          : { who: who.get(tx.from.toLowerCase()), what: e.fragment.name, tx: e.transactionHash, gas: 0, job: jobId, recovered: true });
       }
     }
   }
@@ -534,6 +541,7 @@ async function buildRecord(ctx, plans) {
     const price = rc.gasPrice ?? 0n;
     txs.push({ miner, role: t.who, what: t.what, fn: t.fn ?? null, tx: t.tx, block: rc.blockNumber, gas: Number(rc.gasUsed), gasPriceWei: price.toString(), costOKB: formatEther(rc.gasUsed * price), url: txUrl(t.tx) });
   }
+  const ours = txs.filter((t) => t.role !== 'operator'); // another operator's gas is not ours
   const miners = [];
   for (const m of plans) {
     const s = state.miners[m.id];
@@ -567,7 +575,7 @@ async function buildRecord(ctx, plans) {
     params: { bond: dep.bond, window: Number(dep.window), feePerJob: parseEther(opts.fee ?? '0.0001').toString() },
     miners,
     otherTxs: txs.filter((t) => t.miner === null),
-    totals: { txs: txs.length, gas: txs.reduce((n, t) => n + t.gas, 0), gasCostOKB: formatEther(txs.reduce((n, t) => n + BigInt(t.gas) * BigInt(t.gasPriceWei), 0n)), startBalanceOKB: formatEther(startBalance), endBalanceOKB: formatEther(endBalance), spentOKB: formatEther(startBalance - endBalance) },
+    totals: { txs: ours.length, gas: ours.reduce((n, t) => n + t.gas, 0), gasCostOKB: formatEther(ours.reduce((n, t) => n + BigInt(t.gas) * BigInt(t.gasPriceWei), 0n)), startBalanceOKB: formatEther(startBalance), endBalanceOKB: formatEther(endBalance), spentOKB: formatEther(startBalance - endBalance) },
   };
   return record;
 }

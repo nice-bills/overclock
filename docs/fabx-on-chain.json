@@ -2,7 +2,7 @@
  "schema": 1,
  "chainId": 1952,
  "explorer": "https://www.oklink.com/x-layer-testnet",
- "generatedAt": "2026-12-01T04:11:06.911Z",
+ "generatedAt": "2026-12-01T04:40:24.805Z",
  "overclock": "0x52bD3f18263c4b05cE7550B5c601780F9A495742",
  "standIn": {
   "processor": "0x08348aec35f3a7a94fd11814f376b955e335d4e5",
@@ -67,7 +67,7 @@
     "matchesMiner": true,
     "claimant": "0x5C888375f7555b36419f1398ac62f76030ec746f"
    },
-   "gas": 1449313,
+   "gas": 1633586,
    "txs": [
     {
      "miner": 4890,
@@ -164,6 +164,30 @@
      "gasPriceWei": "20000001",
      "costOKB": "0.000003028540151427",
      "url": "https://www.oklink.com/x-layer-testnet/tx/0xd47fc700b6fc3ee94f63b2f47f42942fa552e49073c75c4cbe217f4c4221a592"
+    },
+    {
+     "miner": 4890,
+     "role": "operator",
+     "what": "operator 0x5C88…746f claims the true output",
+     "fn": "claim",
+     "tx": "0x630b99a576ece352dabf8fa6ada7104e61bb943e33702db4a25f6285f4517b06",
+     "block": 47636326,
+     "gas": 118109,
+     "gasPriceWei": "20000001",
+     "costOKB": "0.000002362180118109",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x630b99a576ece352dabf8fa6ada7104e61bb943e33702db4a25f6285f4517b06"
+    },
+    {
+     "miner": 4890,
+     "role": "operator",
+     "what": "operator 0x5C88…746f finalizes",
+     "fn": "finalize",
+     "tx": "0x581b088cce48394eacf2d0ccd507b2272891277e1d3fcfafd9eff77a383322f8",
+     "block": 47636455,
+     "gas": 66164,
+     "gasPriceWei": "20000001",
+     "costOKB": "0.000001323280066164",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x581b088cce48394eacf2d0ccd507b2272891277e1d3fcfafd9eff77a383322f8"
     }
    ]
   },
@@ -213,7 +237,7 @@
     "matchesMiner": true,
     "claimant": "0x5C888375f7555b36419f1398ac62f76030ec746f"
    },
-   "gas": 1337461,
+   "gas": 1521734,
    "txs": [
     {
      "miner": 4897,
@@ -310,6 +334,30 @@
      "gasPriceWei": "20000001",
      "costOKB": "0.000002977160148858",
      "url": "https://www.oklink.com/x-layer-testnet/tx/0xc1849169ad0bb1622bd9d39056fbb5d7fd6ae50feb4283b8fbc4bde1a7a7f7bf"
+    },
+    {
+     "miner": 4897,
+     "role": "operator",
+     "what": "operator 0x5C88…746f claims the true output",
+     "fn": "claim",
+     "tx": "0x95216495ff41961186c4dc4c1cf3f500c1c77cb9920ad2115f161c551bd441e0",
+     "block": 47636434,
+     "gas": 118109,
+     "gasPriceWei": "20000001",
+     "costOKB": "0.000002362180118109",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x95216495ff41961186c4dc4c1cf3f500c1c77cb9920ad2115f161c551bd441e0"
+    },
+    {
+     "miner": 4897,
+     "role": "operator",
+     "what": "operator 0x5C88…746f finalizes",
+     "fn": "finalize",
+     "tx": "0x17cd2b6b5bbb85991d7e4718ee1bc63ca5976ae1ea285adb46f1187b57b19816",
+     "block": 47636561,
+     "gas": 66164,
+     "gasPriceWei": "20000001",
+     "costOKB": "0.000001323280066164",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0x17cd2b6b5bbb85991d7e4718ee1bc63ca5976ae1ea285adb46f1187b57b19816"
     }
    ]
   },
@@ -360,7 +408,7 @@
     "matchesMiner": true,
     "claimant": "0x5C888375f7555b36419f1398ac62f76030ec746f"
    },
-   "gas": 2793727,
+   "gas": 2998142,
    "txs": [
     {
      "miner": 2346,
@@ -565,6 +613,30 @@
      "gasPriceWei": "20000001",
      "costOKB": "0.000002927940146397",
      "url": "https://www.oklink.com/x-layer-testnet/tx/0x607167ff545d6acd9b3cbcb4746097019741ec829871fe7e2bfcdcd6d3242b4e"
+    },
+    {
+     "miner": 2346,
+     "role": "operator",
+     "what": "operator 0x5C88…746f claims the true output",
+     "fn": "claim",
+     "tx": "0xacafefdf6aaa3aa2f2192418d76cfbe916da90cfb548654eb1ab73144fd5dd16",
+     "block": 47636792,
+     "gas": 138251,
+     "gasPriceWei": "20000001",
+     "costOKB": "0.000002765020138251",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xacafefdf6aaa3aa2f2192418d76cfbe916da90cfb548654eb1ab73144fd5dd16"
+    },
+    {
+     "miner": 2346,
+     "role": "operator",
+     "what": "operator 0x5C88…746f finalizes",
+     "fn": "finalize",
+     "tx": "0xdd6a685a5150e944a8e1353ddd73a4445507a9508f01527f65588c6e685df8f8",
+     "block": 47636924,
+     "gas": 66164,
+     "gasPriceWei": "20000001",
+     "costOKB": "0.000001323280066164",
+     "url": "https://www.oklink.com/x-layer-testnet/tx/0xdd6a685a5150e944a8e1353ddd73a4445507a9508f01527f65588c6e685df8f8"
     }
    ]
   }

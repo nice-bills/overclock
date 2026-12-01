@@ -92,6 +92,8 @@ FabX's own vector #0 (`0x00`), clock cycle 0: FabX expects `1`, the miner gives 
 - liar reveals level 4: 329907 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xf6d7f488fd6d4baa6bc68a020d50e3f5500ce4c2836f2cfbdb487590fc5eeb4c)
 - watcher picks node 10 at level 4: 73439 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x9ecfba09e3002a814b3336c24f7d8c0e22b4fc1a72331404fb778d9d161e7dd2)
 - watcher proves the wrong step: 151427 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xd47fc700b6fc3ee94f63b2f47f42942fa552e49073c75c4cbe217f4c4221a592)
+- operator operator 0x5C88…746f claims the true output: 118109 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x630b99a576ece352dabf8fa6ada7104e61bb943e33702db4a25f6285f4517b06)
+- operator operator 0x5C88…746f finalizes: 66164 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x581b088cce48394eacf2d0ccd507b2272891277e1d3fcfafd9eff77a383322f8)
 
 Result: the watcher won the game (`wrong step`), the liar's bond was slashed, and the true output `0` finalized.
 
@@ -107,6 +109,8 @@ FabX's own vector #0 (`0x00`), clock cycle 0: FabX expects `1`, the miner gives 
 - liar reveals level 3: 220726 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xacb50c994e4e63283285d7e8c01fa9d7b7707d646ae57237c15360b51e62f641)
 - watcher picks node 6 at level 3: 73433 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xfdf102f9c3c9b6d052e3d7be49b7f01d12e726504f73d49116a00c5cf282888b)
 - watcher proves the wrong step: 148858 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xc1849169ad0bb1622bd9d39056fbb5d7fd6ae50feb4283b8fbc4bde1a7a7f7bf)
+- operator operator 0x5C88…746f claims the true output: 118109 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x95216495ff41961186c4dc4c1cf3f500c1c77cb9920ad2115f161c551bd441e0)
+- operator operator 0x5C88…746f finalizes: 66164 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x17cd2b6b5bbb85991d7e4718ee1bc63ca5976ae1ea285adb46f1187b57b19816)
 
 Result: the watcher won the game (`wrong step`), the liar's bond was slashed, and the true output `0` finalized.
 
@@ -131,10 +135,10 @@ FabX's own vector #17 (`0x0302000200`), clock cycle 4: FabX expects `00000000001
 - liar reveals level 3: 104210 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x8e9fe6c4eded3a8a7c716b61e9254253aaac655aefa5e6beec6c3c13287b5777)
 - watcher picks node 4 at level 3: 56333 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xd4c6dfa7f11790442913c030dc2905070e05e9e24e6b9dcd6a6b853455e6091a)
 - watcher proves the wrong step: 146397 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x607167ff545d6acd9b3cbcb4746097019741ec829871fe7e2bfcdcd6d3242b4e)
+- operator operator 0x5C88…746f claims the true output: 138251 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xacafefdf6aaa3aa2f2192418d76cfbe916da90cfb548654eb1ab73144fd5dd16)
+- operator operator 0x5C88…746f finalizes: 66164 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0xdd6a685a5150e944a8e1353ddd73a4445507a9508f01527f65588c6e685df8f8)
 
 Result: the watcher won the game (`wrong step`), the liar's bond was slashed, and the true output `10000000000` finalized.
-
-**What went wrong first, and the fix.** The first game on this job (game 3) was lost: the watcher process restarted mid-dispute and looked for its open game with one `eth_getLogs` over the whole chain. X Layer's public RPC answers at most 100 blocks per call, so the watcher never found the game, stopped playing, and the liar won it on time and kept its bond. The watcher then challenged the same claim again (game 4) and proved the wrong step. Fixed in `src/chain.js` (`queryLogs` walks a refused range in 100-block chunks; the watcher looks back only as far as a game can last), with `test/logs.test.js`.
 
 ## Funding and refunds
 
@@ -148,3 +152,5 @@ Result: the watcher won the game (`wrong step`), the liar's bond was slashed, an
 - watcher sends 0.010532 OKB back to the main address: 21000 gas, [tx](https://www.oklink.com/x-layer-testnet/tx/0x21b6bb5cfd19a6dd362f6a5a86bc756ba26452f943237eecb848bffbb657bc12)
 
 <!-- fabx-on-chain:end -->
+
+**What went wrong first in the FabX run, and the fix.** The first game on job 4 (#2346, game 3) was lost: the watcher process restarted mid-dispute and looked for its open game with one `eth_getLogs` over the whole chain. X Layer's public RPC answers at most 100 blocks per call, so the watcher never found the game, stopped playing, and the liar won it on time and kept that bond. The watcher then challenged the same claim again (game 4) and proved the wrong step. Fixed in `src/chain.js` (`queryLogs` walks a refused range in 100-block chunks; the watcher looks back only as far as a game can last), with `test/logs.test.js`. The final honest claims and finalizes came from another operator watching the contract (`0x5C88…746f`), and are recorded under its address.
