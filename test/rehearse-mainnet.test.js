@@ -37,7 +37,7 @@ test('the committed rehearsal record is complete and has no holes', () => {
   assert.ok(existsSync(doc), 'run `npm run rehearse:mainnet` to write docs/mainnet-rehearsal.md');
   const text = readFileSync(doc, 'utf8');
   assert.doesNotMatch(text, /undefined|NaN|\[object|null OKB/);
-  for (const part of ['Deploy, exactly as the planned mainnet command', 'The real 8x8 Life board', 'The three real failing FabX miners', 'Gas per step', 'What it costs on mainnet', 'What the owner', 'What a fork cannot prove']) assert.ok(text.includes(part), part);
+  for (const part of ['Deploy, exactly as the planned mainnet command', 'The real 8x8 Life board', 'The three real failing FabX miners', 'Gas per step', 'The Certificates registry', 'What it costs on mainnet', 'What the owner', 'What a fork cannot prove']) assert.ok(text.includes(part), part);
   for (const id of [4890, 4897, 2346]) assert.ok(text.includes(`#${id}`), `#${id}`);
   assert.match(text, /0 failed/);
   assert.doesNotMatch(text, /\*\*FAIL\*\*/);
@@ -65,4 +65,11 @@ test('a short rehearsal on a fork of chain 196 passes every step', { timeout: 1_
   assert.notEqual(r.miners[0].minerOutput, r.miners[0].expected, 'the miner fails what FabX expects');
   assert.ok(r.restarts >= 1 && r.getLogs.refused >= 1 && r.getLogs.chunks > 100, `the watcher restarted behind a 100-block log cap: ${JSON.stringify(r.getLogs)}`);
   assert.ok(BigInt(r.gasPriceWei) > 0n && BigInt(r.budgetWei) > 0n);
+  // the Certificates registry, deployed with the guard on and filled against the real TapeOut
+  for (const name of [/Certificates deploy succeeds on the fork, with the netlist guard ON/, /refuses a tampered netlistHash/, /refuses a circuit id TapeOut does not have/, /refuses an address that is no processor/, /carries the netlist-checked flag/, /equals its certificate/, /#2346: the on-chain record says failed at vector 17, cycle 4/, /keyed by attester/]) {
+    assert.ok(r.checks.some((c) => name.test(c.name) && c.ok), String(name));
+  }
+  assert.equal(r.certificates.records, 12);
+  assert.ok(r.certificates.perRecord > 100_000 && r.certificates.perRecord < 400_000, `gas per record ${r.certificates.perRecord}`);
+  assert.ok(r.certificates.runtimeBytes < 4_000);
 });

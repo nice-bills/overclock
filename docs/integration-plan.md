@@ -38,6 +38,8 @@ So "test before mainnet" means two free rehearsals:
 
 Item 2 is built: `npm run rehearse:mainnet`, result in [mainnet-rehearsal.md](mainnet-rehearsal.md).
 
+Item 3 is built and tested on local chains and on the fork, not yet filed on testnet: [certificates-on-chain.md](certificates-on-chain.md) (a registry contract, `scripts/attest-certificates.js`, the site's "Recorded on X Layer" links, `get_certificate` and overclock-js `readCertificate`). The owner's two commands are in that file.
+
 Not proposed: OnchainOS agentic wallets (no clear testnet support, large), npm publish (owner, 1 command).
 
 ## Testnet test plan (after building)

@@ -257,7 +257,7 @@ All of it. The first commit is from Oct 17, 2026.
   no owner or upgrade path, and held 0 OKB when checked. Its bond (0.001 OKB) and window (10 minutes) are
   demo parameters, as is the testnet's 120 s. `deploy.js` defaults to 3,600 s, and on mainnet it refuses less. The window for the v2 mainnet
   deployment is not fixed yet; the audit says hours ([L-2](security-audit.md)).
-- **Certificates are issued on a local chain so far,** not on X Layer: of the 1,317 verdicts, 600 were settled
+- **Certificates are issued on a local chain so far,** not on X Layer (the on-chain registry, [`contracts/Certificates.sol`](../contracts/Certificates.sol), and the script that files all 1,317 are built and tested on local chains and on a fork of mainnet against the real TapeOut, but nothing has been sent to X Layer yet: [certificates-on-chain.md](certificates-on-chain.md)): of the 1,317 verdicts, 600 were settled
   as Overclock jobs on a local chain and 717 were replayed off-chain with no job. "Every input" holds for 567
   combinational groups; the others were checked on sampled sequences or published vectors plus a capped sweep. The mainnet deployer wallet is
   small, so volume runs go to the testnet against mirrors of mainnet circuits until it is funded.

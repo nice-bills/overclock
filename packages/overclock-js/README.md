@@ -24,7 +24,7 @@ const { outputs, newState } = await app.getResult(jobId); // bits
 
 ## API
 
-All of it hangs off `connect({ signer | provider, overclock, abi?, stream? })`. Reads work with a provider alone.
+All of it hangs off `connect({ signer | provider, overclock, abi?, stream?, certificates? })`. Reads work with a provider alone.
 
 | Call | What it does |
 |---|---|
@@ -34,6 +34,7 @@ All of it hangs off `connect({ signer | provider, overclock, abi?, stream? })`. 
 | `finalize(jobId)` | Settles a job whose window is over. Pays the operator. |
 | `getResult(jobId, { verify? })` | The finalized `outputs` and `newState`, as bits and packed hex. Throws `NotFinalizedError` before that. `verify: true` also recomputes the job and sets `verified`. |
 | `runLocally({ processor, circuitId, beats, inputs, state?, perBeat? })` or `runLocally({ jobId })` | Runs the circuit on this machine with the TAP-02 evaluator. Returns `outputs`, `newState` and the `traceRoot` an honest claim commits to. |
+| `readCertificate(processor, circuitId, { attester?, attesters?, registry? })` | The on-chain certificate of a circuit (a FabX miner, say) from the Certificates registry: verdict, official-vector counts, first failing vector and cycle, whether the contract checked the netlist against TapeOut, and the job that settled it. Records are filed per attester, so name whom you trust, in `connect({ certificates: { registry, attesters } })` or here; the first attester with a record wins. Resolves `null` when none has filed one. See [docs/certificates-on-chain.md](../../docs/certificates-on-chain.md). |
 | `verifyClaim(jobId)` | Recomputes the trace root and result and compares them with the operator's claim: `honest`, `cheating` (with a `reason`) or `no-claim`. |
 
 The package also re-exports the pieces it is built from (`Operator`, `Challenger`, `loadCircuit`, `traceJob`, `Tree`, `pack`/`unpack` and others from the repository's `src/`), so an app that wants to run its own operator or watcher needs no second import.

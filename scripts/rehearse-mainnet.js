@@ -20,14 +20,18 @@
 //               an RPC that caps eth_getLogs at 100 blocks like X Layer's), proves the wrong gate with resolveLeaf
 //               reading the real TapeOut netlist; the liar is slashed, the honest claim finalizes
 //   4. edges    withdraw (the owed ledger), cancel of an unclaimed job after CANCEL_WINDOWS, the sweep, the bytecode guard
-//   5. cost     gas per step, priced at the current mainnet gas price, into docs/mainnet-rehearsal.md
+//   5. certificates  the Certificates registry (contracts/Certificates.sol) deployed with the netlist guard ON, and every FabX
+//               miner certificate (docs/certificates/*.json, 1,317 of them) filed by scripts/attest-certificates.js against the
+//               real TapeOut: each record is checked on-chain against the real processor's netlist; tampered, unknown and
+//               fake-processor records are refused; the gas of all of them prices the real filing
+//   6. cost     gas per step, priced at the current mainnet gas price, into docs/mainnet-rehearsal.md
 //
 // Options: --rpc <local url>  --short  --beats <n> (Life generations, default 40)  --miners <ids>  --fee <okb>
-//          --gwei <price> (instead of reading eth_gasPrice)  --doc <file> | --no-doc  --out <file> (the run as JSON)
+//          --certs <n|all> (certificates filed: 60 by default, 12 with --short, all 1,317 with `all`, which takes hours on a fork)  --gwei <price> (instead of reading eth_gasPrice)  --doc <file> | --no-doc  --out <file> (the run as JSON)
 import { spawn, execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import { promisify } from 'node:util';
-import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +44,7 @@ import { board, PATTERNS, lifeStep } from '../src/life.js';
 import { CIRCUITS_FULL_ABI, FACTORY_ABI, XLAYER } from '../src/tapeout.js';
 import { officialCheck, vectorFrames, MINER_PROCESSOR, KNOWN_FAILING, MAINNET_RPC } from '../src/certify.js';
 import { deployProblems, factoryProblems, MIN_MAINNET_BOND, MIN_MAINNET_WINDOW } from '../src/deploy-checks.js';
+import { CERTIFICATES_ABI, attestationOf, describeRecord, NONE, FLAG_EVERY_INPUT, FLAG_NETLIST_CHECKED } from '../src/certificates-onchain.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const exec = promisify(execFile);
@@ -119,7 +124,7 @@ const chainNow = async () => Number((await provider.send('eth_getBlockByNumber',
 const revert = async (p) => { try { await p; return null; } catch (e) { return e.shortMessage ?? e.reason ?? e.message; } };
 
 // throwaway keys, funded on the fork; the treasury is a different address from the deployer's (mainnet checklist 4)
-const names = ['deployer', 'treasury', 'poster', 'operator', 'liar', 'watcher', 'canceller', 'sink'];
+const names = ['deployer', 'treasury', 'poster', 'operator', 'liar', 'watcher', 'canceller', 'sink', 'attester'];
 const who = {};
 for (const n of names) {
   who[n] = Wallet.createRandom().connect(provider);
@@ -412,9 +417,145 @@ const posterOc = (w) => oc.connect(w);
   const left = await provider.getBalance(ocAddr);
   check('after every job settled, the contract holds nothing', left === 0n, `${formatEther(left)} OKB left`);
 }
+
+// ---------------------------------------------------------------------------------------- 5. the Certificates registry
+
+phase = 'certificates';
+const SHORT_CERTS = [4890, 4897, 2346, 1648, 54, 325, 310, 4832, 1, 979, 1613, 1262]; // the three failures of class A, class B failures, an unsound pair, certified ones
+const certsDir = join(ROOT, 'docs/certificates');
+const certFiles = readdirSync(certsDir).filter((f) => f.endsWith('.json')).sort();
+// The fork fetches every netlist from mainnet one storage read at a time (3 to 12 s each the first time), so the default
+// files a spread of 60 certificates (the 12 above, the five largest netlists, then an even spread of the rest); --certs all
+// files all 1,317 and takes hours; --short files the 12.
+const certMeta = certFiles.map((f) => { const c = JSON.parse(readFileSync(join(certsDir, f), 'utf8')); return { f, id: Number(f.match(/-(\d+)\.json$/)[1]), bytes: c.design.netlistBytes, covers: c.shape.covers.length }; });
+const certN = opts.certs === 'all' ? certMeta.length : Number(opts.certs ?? (short ? SHORT_CERTS.length : 60));
+const onlyIds = opts.certs === 'all' ? null : (() => {
+  const pick = new Set(SHORT_CERTS);
+  if (!short || opts.certs !== undefined) {
+    for (const m of [...certMeta].sort((x, y) => y.bytes - x.bytes).slice(0, 5)) pick.add(m.id);
+    for (let i = 0; pick.size < certN && i < certMeta.length * 4; i += Math.max(1, Math.floor(certMeta.length / certN))) pick.add(certMeta[i % certMeta.length].id);
+  }
+  return [...pick].slice(0, Math.max(certN, SHORT_CERTS.length));
+})();
+const runScript = (script, args, key, cwd = dir) => exec(process.execPath, [join(ROOT, 'scripts', script), ...args], { cwd, env: { ...process.env, RPC_URL: url, PRIVATE_KEY: key }, maxBuffer: 64 * 1024 * 1024 }).then((r) => ({ code: 0, out: r.stdout + r.stderr }), (e) => ({ code: e.code, out: (e.stdout ?? '') + (e.stderr ?? '') }));
+const certKey = who.attester.privateKey;
+const nonce0 = await provider.getTransactionCount(who.attester.address);
+
+// the deploy: refused without --mainnet, refused without the netlist guard, refused without a confirmation; no transaction for any of them
+for (const [label, args, want] of [
+  ['no --mainnet', [], /pass --mainnet/],
+  ['the netlist guard turned off', ['--mainnet', '--no-netlist-check', '--yes'], /netlist guard must be on/],
+  ['no confirmation (no terminal, no --yes)', ['--mainnet'], /needs a confirmation/],
+]) {
+  const r = await runScript('deploy-certificates.js', args, certKey);
+  check(`deploy-certificates.js refuses ${label} on chain 196`, r.code === 1 && want.test(r.out), r.out.trim().split('\n').pop());
+}
+check('no refused Certificates deploy sent a transaction', (await provider.getTransactionCount(who.attester.address)) === nonce0);
+const certDeploy = await runScript('deploy-certificates.js', ['--mainnet', '--yes'], certKey);
+check('the Certificates deploy succeeds on the fork, with the netlist guard ON', certDeploy.code === 0 && /netlist guard ON/.test(certDeploy.out), certDeploy.out.trim().split('\n').slice(-3, -2)[0]);
+const certDep = JSON.parse(readFileSync(join(dir, 'deployments/196.json'), 'utf8')).certificates;
+const registry = certDep.address;
+const reg = new Contract(registry, CERTIFICATES_ABI, provider);
+const certRuntime = (await provider.getCode(registry)).length / 2 - 1;
+check('the registry is immutable and takes no money: guard on, no owner, no payable function, no receive', (await reg.checkNetlist()) === true && !artifact('Certificates').abi.some((x) => /owner|upgrade|admin|withdraw|set[A-Z]/.test(x.name ?? '') || x.stateMutability === 'payable' || x.type === 'receive' || x.type === 'fallback'), `${certRuntime} bytes of runtime, deploy ${certDep.gas.toLocaleString('en-US')} gas`);
+step('deployer', 'deploys the Certificates registry', { gasUsed: certDep.gas, hash: certDep.tx }, 'deploy');
+
+// the guard, against the real TapeOut: a tampered netlist hash, a circuit id that is not there, an address with no processor are refused by the contract
+{
+  const sample = JSON.parse(readFileSync(join(certsDir, `${MINER_PROCESSOR.toLowerCase()}-2346.json`), 'utf8'));
+  const bad = join(dir, 'bad-certs');
+  mkdirSync(bad, { recursive: true });
+  const variants = {
+    'a tampered netlistHash': { name: 'tamper', edit: (c) => { c.design.netlistHash = `0x${'ab'.repeat(32)}`; }, want: /NetlistMismatch/ },
+    'a circuit id TapeOut does not have': { name: 'noid', edit: (c) => { c.design.id = 99_999_999; }, want: /NoNetlist|NetlistMismatch/ },
+    'an address that is no processor': { name: 'noproc', edit: (c) => { c.design.processor = who.sink.address; }, want: /NoNetlist/ },
+  };
+  for (const [label, v] of Object.entries(variants)) {
+    const c = JSON.parse(JSON.stringify(sample));
+    v.edit(c);
+    const d = join(bad, v.name);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'x.json'), JSON.stringify(c));
+    const r = await runScript('attest-certificates.js', ['--registry', registry, '--mainnet', '--yes', '--dir', d, '--state', join(dir, `${v.name}.state.json`), '--snapshot', join(dir, `${v.name}.snap.json`)], certKey);
+    check(`the registry refuses ${label}: nothing filed`, r.code === 1 && v.want.test(r.out), r.out.trim().split('\n').pop().slice(0, 160));
+  }
+  const noMainnet = await runScript('attest-certificates.js', ['--registry', registry, '--dir', certsDir, '--only', '4890'], certKey);
+  check('attest-certificates.js refuses chain 196 without --mainnet, and without a confirmation', noMainnet.code === 1 && /pass --mainnet/.test(noMainnet.out)
+    && (await runScript('attest-certificates.js', ['--registry', registry, '--mainnet', '--dir', certsDir, '--only', '4890'], certKey)).out.includes('needs a confirmation'));
+  check('no refused filing sent a transaction', (await provider.getTransactionCount(who.attester.address)) === nonce0 + 1, 'only the deploy');
+}
+
+// the filing itself
+log(`filing ${onlyIds ? onlyIds.length : certFiles.length} certificates against the real TapeOut on the fork (the first run reads every netlist from mainnet: minutes)`);
+const stateFile = join(dir, 'attest.state.json'), snapFile = join(dir, 'attest.snap.json');
+const attestArgs = ['--registry', registry, '--mainnet', '--yes', '--dir', certsDir, '--batch', '20', '--state', stateFile, '--snapshot', snapFile, ...(onlyIds ? ['--only', onlyIds.join(',')] : [])];
+const tAttest = Date.now();
+const filed = await runScript('attest-certificates.js', attestArgs, certKey);
+check('attest-certificates.js files the certificates', filed.code === 0 && /filed \d+ records/.test(filed.out), filed.out.trim().split('\n').slice(-2, -1)[0] ?? filed.out.slice(-300));
+const attState = JSON.parse(readFileSync(stateFile, 'utf8'));
+const attIds = attState.batches.flatMap((b) => b.ids);
+const attGas = attState.batches.reduce((a, b) => a + b.gas, 0);
+for (const b of attState.batches) step('attester', `files ${b.ids.length} certificates`, { gasUsed: b.gas, hash: b.tx }, 'attestMany');
+check(`${attIds.length} records filed in ${attState.batches.length} transactions`, attIds.length === (onlyIds ? onlyIds.length : certFiles.length) && new Set(attIds).size === attIds.length, `${attGas.toLocaleString('en-US')} gas, ${Math.round(attGas / attIds.length).toLocaleString('en-US')} per record, ${((Date.now() - tAttest) / 60000).toFixed(1)} min`);
+
+// every record read back from the chain equals its certificate; every one carries the guard's flag
+const wantFiles = certFiles.filter((f) => !onlyIds || onlyIds.includes(Number(f.match(/-(\d+)\.json$/)[1])));
+let flagged = 0, every = 0, failuresChecked = 0;
+const counts = { certified: 0, failed: 0, 'unsound-reference': 0 };
+const mismatches = [];
+for (let i = 0; i < wantFiles.length; i += 25) {
+  await Promise.all(wantFiles.slice(i, i + 25).map(async (f) => {
+    const raw = readFileSync(join(certsDir, f));
+    const a = attestationOf(raw);
+    const r = await reg.latest(who.attester.address, a.processor, a.circuitId);
+    const d = describeRecord(who.attester.address, a.processor, a.circuitId, r);
+    counts[d?.verdict] = (counts[d?.verdict] ?? 0) + 1;
+    const flags = Number(r.flags);
+    if (flags & FLAG_NETLIST_CHECKED) flagged++;
+    if (flags & FLAG_EVERY_INPUT) every++;
+    const ok = r.netlistHash === a.netlistHash && r.vectorsRoot === a.vectorsRoot && r.certHash === a.certHash && Number(r.verdict) === a.verdict && Number(r.passed) === a.passed && Number(r.total) === a.total
+      && Number(r.failVector) === a.failVector && Number(r.failCycle) === a.failCycle && Number(r.challenge) === a.challenge && !!(flags & FLAG_EVERY_INPUT) === a.everyInput && r.overclock.toLowerCase() === a.overclock.toLowerCase() && BigInt(r.jobId) === a.jobId && BigInt(r.jobChainId) === a.jobChainId;
+    if (!ok) mismatches.push(f);
+    if (a.verdict === 2) failuresChecked++;
+  }));
+}
+check(`every record read back from the registry equals its certificate (${wantFiles.length}, all fields)`, mismatches.length === 0, mismatches.slice(0, 3).join(', '));
+check('every record carries the netlist-checked flag: the contract compared it with the real TapeOut', flagged === wantFiles.length, `${flagged} of ${wantFiles.length}`);
+if (!onlyIds) check('the verdict counts are 1,204 certified, 71 failed, 42 unsound reference (docs/fabx-findings.md)', counts.certified === 1204 && counts.failed === 71 && counts['unsound-reference'] === 42, `${counts.certified}/${counts.failed}/${counts['unsound-reference']}; ${every} on every input`);
+// the three failing miners, by the MCP-visible reader and with their first failing vector and cycle
+for (const [id, vec, cyc] of [[4890, 0, 0], [4897, 0, 0], [2346, 17, 4]]) {
+  if (onlyIds && !onlyIds.includes(id)) continue;
+  const d = describeRecord(who.attester.address, MINER_PROCESSOR, id, await reg.latest(who.attester.address, MINER_PROCESSOR, id));
+  check(`#${id}: the on-chain record says failed at vector ${vec}, cycle ${cyc}`, d.verdict === 'failed' && d.firstFailure.vector === vec && d.firstFailure.cycle === cyc && d.netlistCheckedOnChain, `${d.official.passed}/${d.official.total} official vectors pass`);
+}
+// records are per attester: another attester's slot is empty, and a second attester can file the same circuit without touching the first
+{
+  const other = who.sink;
+  const rec0 = await reg.latest(other.address, MINER_PROCESSOR, 2346);
+  const a = attestationOf(readFileSync(join(certsDir, `${MINER_PROCESSOR.toLowerCase()}-2346.json`)), { uri: 'rehearsal' });
+  const rc = await wait('sink', 'files one record as a second attester', new Contract(registry, CERTIFICATES_ABI, other).attest(a), 'attest');
+  const first = await reg.latest(who.attester.address, MINER_PROCESSOR, 2346);
+  check('records are keyed by attester: a second attester files its own and the first one\'s is unchanged', Number(rec0.verdict) === 0 && Number((await reg.latest(other.address, MINER_PROCESSOR, 2346)).verdict) === 2 && Number(first.verdict) === 2 && first.certHash === a.certHash, `${rc.gasUsed} gas for a single filing`);
+}
+// A record's gas is a fixed part (five storage writes, the event) plus a part that grows with the netlist the guard reads and
+// hashes. Fit gas = F x records + P x netlist bytes over the batches just filed, to price all 1,317 without filing them all.
+const bytesOf = new Map(certMeta.map((m) => [m.id, m.bytes]));
+const fitRows = attState.batches.map((b) => ({ n: b.ids.length, bytes: b.ids.reduce((t, id) => t + bytesOf.get(Number(id.split('#')[1])), 0), gas: b.gas }));
+let fit = null;
+{
+  const [sNN, sNB, sBB, sNG, sBG] = fitRows.reduce((a, r) => [a[0] + r.n * r.n, a[1] + r.n * r.bytes, a[2] + r.bytes * r.bytes, a[3] + r.n * r.gas, a[4] + r.bytes * r.gas], [0, 0, 0, 0, 0]);
+  const det = sNN * sBB - sNB * sNB;
+  if (fitRows.length >= 3 && Math.abs(det) > 1e-6) {
+    const F = (sNG * sBB - sBG * sNB) / det, P = (sBG * sNN - sNG * sNB) / det;
+    const err = Math.max(...fitRows.map((r) => Math.abs(F * r.n + P * r.bytes - r.gas) / r.gas));
+    fit = { perRecord: Math.round(F), perByte: Number(P.toFixed(1)), maxError: Number(err.toFixed(4)), totalBytes: certMeta.reduce((t, m) => t + m.bytes, 0), allGas: Math.round(F * certMeta.length + P * certMeta.reduce((t, m) => t + m.bytes, 0)), coveredGas: Math.round(certMeta.reduce((t, m) => t + m.covers * (F + P * m.bytes), 0)), coveredRecords: certMeta.reduce((t, m) => t + m.covers, 0) };
+  }
+}
+if (fit) check('the cost of a filing is a fixed part plus the netlist bytes read (a two-term fit of the batches)', fit.maxError < 0.1 && fit.perRecord > 0 && fit.perByte >= 0, `${fit.perRecord.toLocaleString('en-US')} gas a record + ${fit.perByte} gas a netlist byte; worst batch off by ${(fit.maxError * 100).toFixed(1)}%`);
+const attestMeasured = { fit, records: attIds.length, batches: attState.batches.length, gas: attGas, perRecord: Math.round(attGas / attIds.length), maxBatchGas: Math.max(...attState.batches.map((b) => b.gas)), minutes: Number(((Date.now() - tAttest) / 60000).toFixed(1)), full: !onlyIds, counts, every, registry, deployGas: certDep.gas, runtimeBytes: certRuntime };
 phase = 'done';
 
-// ---------------------------------------------------------------------------------------- 5. cost
+// ---------------------------------------------------------------------------------------- 6. cost
 
 const readOnly = new JsonRpcProvider(MAINNET_RPC, undefined, { staticNetwork: false });
 let gasPrice = null, gasSource = '', budget = null, budgetSource = '', mainnetBlock = null;
@@ -451,6 +592,7 @@ const summary = {
   deploy: { gas: deployment.gas, runtimeBytes: runtime, initcodeBytes: initcode, address: ocAddr },
   life: { beats: BEATS, postGas: lifePost.gas, operatorGas: gasOf(lifeOps), steps: lifeSteps.map(({ who: w, what, gas }) => ({ who: w, what, gas })) },
   miners: results,
+  certificates: attestMeasured,
   restarts,
   getLogs: capped,
   peakLockedWei: peakLocked.toString(),
@@ -524,6 +666,21 @@ function renderDoc(s) {
   L.push(`- **withdraw**: a refund sent to an address that refuses money is credited to the \`owed\` ledger instead of being lost; only that address can withdraw it, to any address, once.`);
   L.push(`- **sweep**: the treasury's half of every slashed bond reaches the treasury; with every job settled the contract holds 0 OKB.`);
   L.push(`- **bytecode guard**: ${n(s.deploy.runtimeBytes)} bytes of runtime, ${n(24576 - s.deploy.runtimeBytes)} spare.`, '');
+  if (s.certificates) {
+    const k = s.certificates, cg = BigInt(k.gas);
+    L.push('### 5. The Certificates registry', '');
+    L.push(`[contracts/Certificates.sol](../contracts/Certificates.sol) (an open, immutable record of circuit verdicts, no owner, no money) deployed with the netlist guard **on**, by [scripts/deploy-certificates.js](../scripts/deploy-certificates.js), which refuses chain 196 without \`--mainnet\`, without the guard and without a confirmation. The runtime is ${n(k.runtimeBytes)} bytes. [scripts/attest-certificates.js](../scripts/attest-certificates.js) then filed ${k.full ? 'all' : 'a sample of'} **${n(k.records)} FabX miner certificates** in ${n(k.batches)} transactions of up to 20 against the real TapeOut: for each record the contract reads the circuit's netlist from the real processor, hashes it and requires it to equal the record's \`netlistHash\`. A tampered hash, a circuit id TapeOut does not have and an address that is no processor were each refused with nothing filed. Every record read back from the chain equals its certificate in every field, and each carries the netlist-checked flag${k.full ? `; the verdicts are ${n(k.counts.certified)} certified, ${n(k.counts.failed)} failed, ${n(k.counts['unsound-reference'])} unsound reference, ${n(k.every)} checked on every input` : ''}. Records are keyed by attester: a second attester filed the same circuit without touching the first one's record.`, '');
+    L.push(`| | Gas | OKB at ${gwei.toFixed(4)} gwei |`, '|---|---:|---:|');
+    L.push(`| Deploy the registry (once) | ${n(k.deployGas)} | ${o(k.deployGas)} |`);
+    L.push(`| **${n(k.records)} records, ${n(k.batches)} transactions (measured)** | ${n(k.gas)} | **${o(k.gas, 6)}** |`);
+    L.push(`| One record, on average | ${n(k.perRecord)} | ${o(k.perRecord, 8)} |`);
+    L.push(`| The largest batch (20 records) | ${n(k.maxBatchGas)} | ${o(k.maxBatchGas, 6)} |`);
+    const all1317 = k.full ? k.gas : k.fit ? k.fit.allGas : k.perRecord * 1317;
+    const covered = k.fit ? k.fit.coveredGas : k.perRecord * 7027;
+    L.push(`| For all 1,317 certificates (${k.full ? 'measured above' : k.fit ? `projected: ${n(k.fit.perRecord)} gas a record + ${k.fit.perByte} gas a netlist byte over their ${n(k.fit.totalBytes)} netlist bytes` : `projected: ${n(k.perRecord)} x 1,317`}) | ${n(all1317)} | ${o(all1317, 6)} |`);
+    L.push(`| For one record per covered miner, \`--covered\` (7,027 records, one per miner, projected from the same fit) | ${n(covered)} | ${o(covered, 6)} |`);
+    L.push('', `The gas is the fork's measurement (same EVM rules, the real TapeOut netlist reads included), so it is exact for the contract; the price is today's. X Layer's receipts showed no L1 data fee on the v1 deploy, but a calldata-heavy filing is the thing to measure first on the testnet (about ${n(Math.round(k.perRecord * 1317 / 1e6))}M gas for the 1,317). The filing took ${k.minutes} minutes on the fork, almost all of it the fork fetching each netlist from mainnet one read at a time.`, '');
+  }
   L.push('## Gas per step', '');
   L.push(`| Step | Who | Gas | OKB at ${gwei.toFixed(4)} gwei |`, '|---|---|---:|---:|');
   const row = (ph) => { for (const x of phaseSteps(ph)) L.push(`| ${x.what} | ${x.who} | ${n(x.gas)} | ${o(x.gas)} |`); };

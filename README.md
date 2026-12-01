@@ -29,6 +29,7 @@ A **certificate** says: *this design matched its reference on the inputs listed 
 - `src/bench.js` builds a **test bench** circuit that REFs the design and a reference and steps a counter through every input (for designs with state, it replays FabX's official per-cycle vectors and an LFSR sequence from reset). It compares outputs and latches a sticky mismatch flag plus the first failing input. The job needs no inputs: one bench, 2^n beats.
 - The reference is FabX's own: every Gate Challenge has an official reference circuit on-chain and 256 official vectors ([docs/fabx-research.md](docs/fabx-research.md)). For the 46 challenges with 8 or fewer inputs the 256 vectors are already every input, so the sweep is a truth-table certificate. For the other 53 sound ones, the certificate is equivalence to the official reference.
 - A certificate document records the verdict (`certified`, `failed`, or `unsound-reference`), the inputs covered, the exact failing input if there is one, and the job's transactions. Every claimed FabX miner on X Layer (7,027 miners in 1,317 groups of identical netlist) has a verdict in [`docs/certificates/`](docs/certificates/), 600 of the groups settled as jobs and 717 replayed off-chain with no Overclock job; the results and how to re-run them are in [`docs/fabx-findings.md`](docs/fabx-findings.md).
+- **On-chain records (built and tested, not filed yet).** [`contracts/Certificates.sol`](contracts/Certificates.sol) is an open registry (no owner, no money) where anyone can file a verdict, keyed by attester, processor and circuit id, so FabX, TapeOut or a wallet can read it with one call; `scripts/attest-certificates.js` files the 1,317 verdicts in batches. It is tested on local chains and, with the netlist guard on, against the real TapeOut on a fork of mainnet. **Nothing has been sent to X Layer yet**, so the site shows no "Recorded on X Layer" link until the owner runs it ([docs/certificates-on-chain.md](docs/certificates-on-chain.md)).
 
 So far these are **issued on a local chain** (`scripts/certify.js` uses a throwaway in-process node, no keys, no network), not yet on X Layer. They show what the product says:
 
@@ -286,7 +287,7 @@ What the server offers depends on its configuration:
 | `find_my_circuits` | The circuits (FabX miners included) an address owns, with their runs and saved certificate verdicts |
 | `run_circuit` | Runs any circuit (processor + id) for free; `post=true` also posts it on-chain exactly as `post_job` does, approved in your wallet |
 | `certify` | Checks a FabX miner against FabX's official vectors, live: `pass`, `fail` (first failing vector and cycle) or `unsound-reference` |
-| `get_certificate` | The saved certificate for a circuit (`docs/certificates/`): verdict, vector counts, the job that settled it |
+| `get_certificate` | The saved certificate for a circuit (`docs/certificates/`): verdict, vector counts, the job that settled it; plus the on-chain record when a Certificates registry is configured |
 | `verify_claim` | Re-runs a claimed job and says whether to trust it |
 | `post_job`, `continue_job` | Posts a job, or more beats from a finalized job's final state |
 | `claim_job`, `challenge_claim`, `advance_disputes`, `finalize_job` | Operator and watcher: claim with a bond, dispute a wrong claim down to one gate and prove it, settle |
