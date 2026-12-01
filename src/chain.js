@@ -104,3 +104,31 @@ export async function cancelStatus(oc, jobId, who) {
   if (block.timestamp < from) return no(`job ${jobId} can be cancelled from ${new Date(from * 1000).toISOString()} (${windows} challenge windows after it was last open), ${from - block.timestamp} s from now`);
   return { ok: true, from, fee: j.fee };
 }
+
+// X Layer's public RPCs answer eth_getLogs over at most 100 blocks ("block range greater than 100 max").
+// Ask for the whole range first (local chains, generous nodes); when the node refuses the range, walk it
+// in chunks. Callers pass a sensible fromBlock: from block 0 on a live chain that is millions of calls.
+export const LOG_CHUNK = 100;
+export async function queryLogs(contract, filter, fromBlock = 0, toBlock = 'latest') {
+  try {
+    return await contract.queryFilter(filter, fromBlock, toBlock);
+  } catch (e) {
+    if (!/block range|range .*max|too many blocks|limit exceeded/i.test(`${e?.message} ${e?.error?.message ?? ''}`)) throw e;
+  }
+  const provider = contract.runner?.provider ?? contract.runner;
+  const to = toBlock === 'latest' ? await provider.getBlockNumber() : Number(toBlock);
+  const out = [];
+  for (let a = Number(fromBlock); a <= to; a += LOG_CHUNK) out.push(...await contract.queryFilter(filter, a, Math.min(a + LOG_CHUNK - 1, to)));
+  return out;
+}
+
+// The first block at or after a unix time (binary search over block timestamps).
+export async function blockAt(provider, ts) {
+  let lo = 0, hi = await provider.getBlockNumber();
+  if (Number((await provider.getBlock(hi)).timestamp) < ts) return hi;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (Number((await provider.getBlock(mid)).timestamp) < ts) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}

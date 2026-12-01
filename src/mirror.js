@@ -230,7 +230,15 @@ export async function mirrorCircuit({ provider, processor, id, circuits, transis
     const minted = found ?? await tapeout(circuits, { netlist, nIn: c.nIn, nOut: c.nOut });
     if (!found) onTx(`tapes out ${c.processor.slice(0, 8)}…#${c.id}`, minted.receipt);
     const targetId = BigInt(minted.id);
-    const [nIn, nOut, nState, gateCount] = await circuits.circuitInfo(targetId);
+    // a load-balanced RPC can answer from a node that hasn't seen the tape-out block yet: retry "no circuit" briefly
+    let info;
+    for (let i = 0; ; i++) {
+      try { info = await circuits.circuitInfo(targetId); break; } catch (e) {
+        if (i >= 20 || !/no circuit/.test(e?.shortMessage ?? e?.message ?? '')) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+    const [nIn, nOut, nState, gateCount] = info;
     if (Number(nIn) !== c.nIn || Number(nOut) !== c.nOut || Number(nState) !== c.nState || Number(gateCount) !== c.gateCount) {
       throw new Error(`mirror ${targetProcessor}#${targetId} stored different sizes`);
     }

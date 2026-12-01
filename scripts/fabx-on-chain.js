@@ -43,7 +43,7 @@ import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync } from '
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Contract, JsonRpcProvider, Wallet, formatEther, parseEther, keccak256, solidityPacked } from 'ethers';
-import { artifact, loadCircuit, readJob, waitForBlock } from '../src/chain.js';
+import { artifact, loadCircuit, readJob, waitForBlock, queryLogs } from '../src/chain.js';
 import { Operator, Challenger } from '../src/agents.js';
 import { Tree, traceJob, layout } from '../src/trace.js';
 import { rounds } from '../src/game.js';
@@ -500,11 +500,11 @@ async function buildRecord(ctx, plans) {
   for (const m of plans) {
     const s = state.miners[m.id];
     for (const jobId of s.jobs) {
-      const games = (await oc.queryFilter(oc.filters.Challenged(jobId), from)).map((e) => Number(e.args.gameId));
+      const games = (await queryLogs(oc, oc.filters.Challenged(jobId), from)).map((e) => Number(e.args.gameId));
       const evs = [
-        ...(await oc.queryFilter(oc.filters.JobPosted(jobId), from)), ...(await oc.queryFilter(oc.filters.Claimed(jobId), from)), ...(await oc.queryFilter(oc.filters.Challenged(jobId), from)),
-        ...(await oc.queryFilter(oc.filters.Resolved(jobId), from)), ...(await oc.queryFilter(oc.filters.Finalized(jobId), from)),
-        ...(await Promise.all(games.flatMap((g) => [oc.queryFilter(oc.filters.Revealed16(g), from), oc.queryFilter(oc.filters.Picked(g), from)]))).flat(),
+        ...(await queryLogs(oc, oc.filters.JobPosted(jobId), from)), ...(await queryLogs(oc, oc.filters.Claimed(jobId), from)), ...(await queryLogs(oc, oc.filters.Challenged(jobId), from)),
+        ...(await queryLogs(oc, oc.filters.Resolved(jobId), from)), ...(await queryLogs(oc, oc.filters.Finalized(jobId), from)),
+        ...(await Promise.all(games.flatMap((g) => [queryLogs(oc, oc.filters.Revealed16(g), from), queryLogs(oc, oc.filters.Picked(g), from)]))).flat(),
       ];
       for (const e of evs) {
         if (known.has(e.transactionHash)) continue;
@@ -538,7 +538,7 @@ async function buildRecord(ctx, plans) {
   for (const m of plans) {
     const s = state.miners[m.id];
     const mine = txs.filter((t) => t.miner === m.id);
-    const resolved = (await oc.queryFilter(oc.filters.Resolved(s.jobs.at(-1)), from)).map((e) => ({ winner: e.args.winner, reason: e.args.reason, tx: e.transactionHash }));
+    const resolved = (await queryLogs(oc, oc.filters.Resolved(s.jobs.at(-1)), from)).map((e) => ({ winner: e.args.winner, reason: e.args.reason, tx: e.transactionHash }));
     const slash = resolved.find((r) => r.winner.toLowerCase() === addr.watcher.toLowerCase()) ?? resolved[0] ?? null;
     miners.push({
       fabx: { processor: MINER_PROCESSOR.toLowerCase(), id: m.id, challenge: m.task, taskId: m.taskId, name: m.taskName, gates: m.gates, nIn: m.nIn, nOut: m.nOut, nState: m.nState },

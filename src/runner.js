@@ -18,7 +18,7 @@
 import { Contract, JsonRpcProvider, Wallet, formatEther, parseEther, keccak256, toUtf8Bytes, getBytes } from 'ethers';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { artifact, loadCircuit, readJob } from './chain.js';
+import { artifact, loadCircuit, readJob, queryLogs } from './chain.js';
 import { Operator } from './agents.js';
 import { layout } from './trace.js';
 import { beat, bytesToHex, hexToBytes, pack, unpack } from './tap02.js';
@@ -477,7 +477,7 @@ export class Runner {
     try {
       for (const [want, name, what] of [[claim, 'Claimed', 'claim'], [fin, 'Finalized', 'finalize']]) {
         if (!want) continue;
-        const [ev] = await this.oc.queryFilter(this.oc.filters[name](it.jobId), it.postBlock ?? 0);
+        const [ev] = await queryLogs(this.oc, this.oc.filters[name](it.jobId), it.postBlock ?? 0);
         if (ev) it.txs.push({ what, tx: ev.transactionHash, gas: Number((await this.provider.getTransactionReceipt(ev.transactionHash)).gasUsed) });
       }
     } catch (e) {
