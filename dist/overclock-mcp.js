@@ -54921,6 +54921,56 @@ var init_certify = __esm({
   }
 });
 
+// src/certificates-onchain.js
+function describeRecord(attester, processor, circuitId, r) {
+  const flags = Number(r.flags);
+  const verdict2 = VERDICT_NAMES[Number(r.verdict)];
+  if (!verdict2) return null;
+  return {
+    attester: getAddress(attester),
+    processor: getAddress(processor),
+    circuitId: Number(circuitId),
+    verdict: verdict2,
+    challenge: Number(r.challenge),
+    checked: flags & FLAG_EVERY_INPUT ? "every input" : "sampled sequences",
+    netlistHash: r.netlistHash,
+    netlistCheckedOnChain: !!(flags & FLAG_NETLIST_CHECKED),
+    vectorsRoot: r.vectorsRoot,
+    official: { passed: Number(r.passed), total: Number(r.total) },
+    ...Number(r.verdict) === VERDICTS.failed ? { firstFailure: { vector: Number(r.failVector) === NONE ? null : Number(r.failVector), cycle: Number(r.failCycle) } } : {},
+    ...r.overclock !== ZERO2 ? { job: { overclock: getAddress(r.overclock), chainId: Number(r.jobChainId), jobId: Number(r.jobId) } } : {},
+    certHash: r.certHash,
+    filedAt: new Date(Number(r.timestamp) * 1e3).toISOString()
+  };
+}
+async function readRecord(provider2, registry2, attester, processor, circuitId) {
+  const c = new Contract(registry2, CERTIFICATES_ABI, provider2);
+  const r = await c.latest(attester, processor, circuitId);
+  return describeRecord(attester, processor, circuitId, r);
+}
+var NONE, VERDICTS, VERDICT_NAMES, FLAG_EVERY_INPUT, FLAG_NETLIST_CHECKED, ZERO2, RECORD, ATTESTATION, CERTIFICATES_ABI, certificatesInterface;
+var init_certificates_onchain = __esm({
+  "src/certificates-onchain.js"() {
+    init_lib2();
+    NONE = 4294967295;
+    VERDICTS = Object.freeze({ certified: 1, failed: 2, "unsound-reference": 3 });
+    VERDICT_NAMES = Object.freeze({ 1: "certified", 2: "failed", 3: "unsound-reference" });
+    FLAG_EVERY_INPUT = 1;
+    FLAG_NETLIST_CHECKED = 2;
+    ZERO2 = "0x0000000000000000000000000000000000000000";
+    RECORD = "tuple(bytes32 netlistHash, bytes32 vectorsRoot, bytes32 certHash, uint32 challenge, uint8 verdict, uint8 flags, uint16 passed, uint16 total, uint32 failVector, uint16 failCycle, uint40 timestamp, address overclock, uint64 jobChainId, uint32 jobId)";
+    ATTESTATION = "tuple(address processor, uint256 circuitId, bytes32 netlistHash, uint32 challenge, uint8 verdict, bool everyInput, bytes32 vectorsRoot, uint16 passed, uint16 total, uint32 failVector, uint16 failCycle, address overclock, uint64 jobChainId, uint32 jobId, bytes32 certHash, string uri, bytes failInput)";
+    CERTIFICATES_ABI = [
+      `function attest(${ATTESTATION} a)`,
+      `function attestMany(${ATTESTATION}[] list)`,
+      `function latest(address attester, address processor, uint256 circuitId) view returns (${RECORD})`,
+      "function checkNetlist() view returns (bool)",
+      `event Attested(address indexed attester, address indexed processor, uint256 indexed circuitId, ${RECORD} record, string uri, bytes failInput)`
+    ];
+    certificatesInterface = new Interface(CERTIFICATES_ABI);
+  }
+});
+
 // src/mcp.js
 var mcp_exports = {};
 __export(mcp_exports, {
@@ -55090,11 +55140,47 @@ function createServer2(ctx2) {
     const t = traceJob(c, { state: bitsOf2(state, c.nState), inputs: bitsOf2(inputs, perBeat ? beats * c.nIn : c.nIn), beats, perBeat });
     return { processor, id: id2, beats, outputs: bytesToHex2(pack2(t.outputs)), finalState: bytesToHex2(pack2(t.newState)), traceRoot: new Tree(t.leaves).root, traceLeaves: t.n };
   }
+  const certificateAttesters = async () => {
+    if (ctx2.certificateAttesters?.length) return ctx2.certificateAttesters;
+    try {
+      const snap = JSON.parse(readFileSync4(join3(repo, "docs/certificates-on-chain.json"), "utf8"));
+      if (snap.chainId === Number((await ctx2.provider.getNetwork()).chainId) && /^0x[0-9a-fA-F]{40}$/.test(snap.attester ?? "")) return [snap.attester];
+    } catch {
+    }
+    return [];
+  };
+  async function onChainCertificate(processor, id2, saved, attester) {
+    if (!ctx2.certificates) return null;
+    const registry2 = ctx2.certificates, chainId2 = Number((await ctx2.provider.getNetwork()).chainId);
+    const attesters = attester ? [attester] : await certificateAttesters();
+    if (!attesters.length) return { registry: registry2, chainId: chainId2, records: [], note: "No attester to read: records are filed per attester. Pass attester (an address) to choose whom to trust." };
+    const records = [];
+    for (const a of attesters) {
+      try {
+        let rec = await readRecord(ctx2.provider, registry2, a, processor, id2);
+        if (!rec && saved?.coversThis) {
+          rec = await readRecord(ctx2.provider, registry2, a, saved.design.processor, saved.design.id);
+          if (rec) rec = { ...rec, sameNetlistAs: { processor: saved.design.processor, id: saved.design.id }, note: `Filed under #${saved.design.id}, which has exactly this miner's netlist and challenge.` };
+        }
+        records.push(rec ?? { attester: a, status: "no record filed by this attester" });
+      } catch (e) {
+        records.push({ attester: a, error: e.shortMessage ?? e.message });
+      }
+    }
+    return { registry: registry2, chainId: chainId2, records };
+  }
   server.registerTool("get_certificate", {
     title: "Get a circuit certificate",
-    description: "The saved certificate for a circuit (a FabX miner, say): the verdict (certified, failed or unsound-reference), the official-vector counts, and for a failure the first failing vector and cycle, plus the Overclock job that settled it. Free.",
-    inputSchema: { processor: address, id: external_exports.number().int().min(1) }
-  }, safe(async ({ processor, id: id2 }) => certificateSummary(certificate(processor, id2)) ?? { status: "not certified", message: `No saved certificate for ${processor}#${id2}. certify checks a FabX miner now.` }));
+    description: "The certificate for a circuit (a FabX miner, say): the verdict (certified, failed or unsound-reference), the official-vector counts, and for a failure the first failing vector and cycle, plus the Overclock job that settled it. When this server knows a Certificates registry on X Layer it also returns the on-chain record (onChain), which any app can read the same way; records are filed per attester, so pass attester to choose whom to read. Free.",
+    inputSchema: { processor: address, id: external_exports.number().int().min(1), attester: address.optional().describe("whose on-chain record to read (default: the attester this server knows)") }
+  }, safe(async ({ processor, id: id2, attester }) => {
+    const saved = certificate(processor, id2);
+    const onChain = await onChainCertificate(processor, id2, saved, attester);
+    const summary2 = certificateSummary(saved);
+    if (summary2) return { ...summary2, ...onChain ? { onChain } : {} };
+    if (onChain?.records.some((r) => r.verdict)) return { status: "recorded on-chain only", onChain };
+    return { status: "not certified", message: `No saved certificate for ${processor}#${id2}. certify checks a FabX miner now.`, ...onChain ? { onChain } : {} };
+  }));
   server.registerTool("certify", {
     title: "Certify a FabX miner",
     description: "Check a FabX miner (its TapeOut processor and circuit id) against FabX's official test vectors, live from X Layer and the FabX API, and say whether it is correct: pass, fail (with the first failing vector and cycle) or unsound-reference (the challenge's reference is constant, so a pass would prove nothing). Free; sends no transaction. The saved certificate, if any, comes back alongside.",
@@ -55145,7 +55231,7 @@ function createServer2(ctx2) {
   };
   function status(j, t, window2) {
     if (j.finalized) return "final";
-    if (j.claimant === ZERO2) return "open";
+    if (j.claimant === ZERO3) return "open";
     if (j.challenged) return "disputed";
     return t >= j.claimedAt + window2 ? "ready to finalize" : "claimed";
   }
@@ -55153,7 +55239,7 @@ function createServer2(ctx2) {
     const j = await readJob(oc, jobId);
     const { window: window2 } = await params();
     const t = await now();
-    const forced = j.claimant !== ZERO2 && !j.finalized && await underForced(jobId);
+    const forced = j.claimant !== ZERO3 && !j.finalized && await underForced(jobId);
     const wait2 = forced ? 2 * window2 : window2;
     return {
       jobId: Number(jobId),
@@ -55162,8 +55248,8 @@ function createServer2(ctx2) {
       circuitId: Number(j.id),
       beats: j.beats,
       fee: formatEther(j.fee),
-      claimant: j.claimant === ZERO2 ? null : j.claimant,
-      challengeWindowEndsIn: j.claimant !== ZERO2 && !j.finalized ? Math.max(0, j.claimedAt + window2 - t) : null,
+      claimant: j.claimant === ZERO3 ? null : j.claimant,
+      challengeWindowEndsIn: j.claimant !== ZERO3 && !j.finalized ? Math.max(0, j.claimedAt + window2 - t) : null,
       ...forced ? { finalizableIn: Math.max(0, j.claimedAt + wait2 - t), note: "the forced-error runner committed to this claim: it is final for anyone else only after two challenge windows" } : {}
     };
   }
@@ -55186,7 +55272,7 @@ function createServer2(ctx2) {
         bondShareOfFeeBps: p.bondBps,
         maxLeafGas: p.maxLeafGas,
         slashedPool: formatEther(await oc.slashed()),
-        forcedErrorRunner: p.runner === ZERO2 ? null : p.runner
+        forcedErrorRunner: p.runner === ZERO3 ? null : p.runner
       },
       jobs: Number(await oc.jobCount()),
       wallet: await walletInfo()
@@ -55224,10 +55310,10 @@ function createServer2(ctx2) {
       inputs: raw.inputs,
       startState: raw.state,
       traceLeaves: j.beats * (j.flat + j.nState),
-      traceRoot: j.claimant === ZERO2 ? null : j.traceRoot,
-      claimedOutputs: j.claimant === ZERO2 ? null : { hex: j.outputs, bits: bitString(bitsOf2(j.outputs, j.nOut)) },
-      claimedFinalState: j.claimant === ZERO2 ? null : { hex: j.newState, bits: bitString(bitsOf2(j.newState, j.nState)) },
-      ...machine(j) && j.claimant !== ZERO2 ? { machine: machine(j)[0], claimedResult: machine(j)[1].show(bitsOf2(j.newState, j.nState)) } : {}
+      traceRoot: j.claimant === ZERO3 ? null : j.traceRoot,
+      claimedOutputs: j.claimant === ZERO3 ? null : { hex: j.outputs, bits: bitString(bitsOf2(j.outputs, j.nOut)) },
+      claimedFinalState: j.claimant === ZERO3 ? null : { hex: j.newState, bits: bitString(bitsOf2(j.newState, j.nState)) },
+      ...machine(j) && j.claimant !== ZERO3 ? { machine: machine(j)[0], claimedResult: machine(j)[1].show(bitsOf2(j.newState, j.nState)) } : {}
     };
   }));
   server.registerTool("describe_circuit", {
@@ -55282,7 +55368,7 @@ function createServer2(ctx2) {
     inputSchema: { jobId: external_exports.number().int().min(0) }
   }, safe(async ({ jobId }) => {
     const j = await readJob(oc, jobId);
-    if (j.claimant === ZERO2) return { jobId, verdict: "no claim yet" };
+    if (j.claimant === ZERO3) return { jobId, verdict: "no claim yet" };
     const c = await circuit(j.cpu, j.id);
     const t = traceJob(c, { state: j.stateBits, inputs: j.inputBits, beats: j.beats, perBeat: j.perBeat });
     const root2 = new Tree(t.leaves).root;
@@ -55295,8 +55381,8 @@ function createServer2(ctx2) {
   server.registerTool("life_circuits", {
     title: "Game of Life netlists",
     description: "TAP-02 netlists for Conway's Game of Life: a 57-gate cell rule and a w x h board that REFs it once per cell. Tape out the cell first, then the board with that processor and cell id.",
-    inputSchema: { w: external_exports.number().int().min(3).max(64).default(16), h: external_exports.number().int().min(3).max(64).default(16), processor: address.default(ZERO2), cellId: external_exports.number().int().min(0).default(0) }
-  }, safe(async ({ w = 16, h = 16, processor = ZERO2, cellId = 0 }) => {
+    inputSchema: { w: external_exports.number().int().min(3).max(64).default(16), h: external_exports.number().int().min(3).max(64).default(16), processor: address.default(ZERO3), cellId: external_exports.number().int().min(0).default(0) }
+  }, safe(async ({ w = 16, h = 16, processor = ZERO3, cellId = 0 }) => {
     const cell = cellCircuit();
     const bd = boardCircuit(w, h, processor.toLowerCase(), cellId);
     return { cell: { netlist: bytesToHex2(cell.netlist), nIn: 9, nOut: 1 }, board: { netlist: bytesToHex2(bd.netlist), nIn: 0, nOut: w * h, nState: w * h } };
@@ -55344,7 +55430,7 @@ function createServer2(ctx2) {
   };
   async function worldNow() {
     const who = await me();
-    const s = await world.status(who ?? ZERO2);
+    const s = await world.status(who ?? ZERO3);
     const p = await worldParams();
     const board_ = cellsOf(s.alive_, s.blue_), pending = cellsOf(s.pendingAlive_, s.pendingBlue_);
     return { s, p, who, board: board_, pending, next: board_.map((v, k) => pending[k] || v) };
@@ -55377,7 +55463,7 @@ function createServer2(ctx2) {
       canMoveOn: job ? job.status === "final" : pend.size > 0 || b2.some(Boolean),
       you: who ? { address: who, team: TEAM_NAME[Number(s.team)], cellsThisSeason: Number(s.placed) } : null,
       pastSeasons: past,
-      worldAccount: p.container !== ZERO2 ? p.container : null,
+      worldAccount: p.container !== ZERO3 ? p.container : null,
       rules: `Pick a team and buy cells (up to 12 at a time); they join the board at the next epoch. Each epoch runs ${p.epochBeats} generations of two-colour Life as one Overclock job; survivors keep their colour, newborns take their parents' majority colour. After ${p.epochsPerSeason} epochs the team with more live cells splits the pot by cells bought. x is the column (0 left), y the row (0 top).`
     };
   }));
@@ -55525,7 +55611,7 @@ function createServer2(ctx2) {
     const before = (ctx2.log ?? []).length;
     await ctx2.operator.tick();
     const j = await readJob(oc, jobId);
-    if (j.claimant === ZERO2 && ctx2.operator.lastError.has(jobId)) throw ctx2.operator.lastError.get(jobId);
+    if (j.claimant === ZERO3 && ctx2.operator.lastError.has(jobId)) throw ctx2.operator.lastError.get(jobId);
     return { jobId, claimant: j.claimant, traceRoot: j.traceRoot, actions: (ctx2.log ?? []).slice(before) };
   }));
   ocTool("challenge_claim", {
@@ -55678,7 +55764,7 @@ function createServer2(ctx2) {
   }));
   return server;
 }
-var ZERO2, hex2, address, ok, fail, safe, bitsOf2, bitString, sleep3, SPEND_DEFAULTS, MACHINES;
+var ZERO3, hex2, address, ok, fail, safe, bitsOf2, bitString, sleep3, SPEND_DEFAULTS, MACHINES;
 var init_mcp2 = __esm({
   "src/mcp.js"() {
     init_mcp();
@@ -55695,7 +55781,8 @@ var init_mcp2 = __esm({
     init_wallet3();
     init_owners();
     init_certify();
-    ZERO2 = "0x0000000000000000000000000000000000000000";
+    init_certificates_onchain();
+    ZERO3 = "0x0000000000000000000000000000000000000000";
     hex2 = external_exports.string().regex(/^0x([0-9a-fA-F]{2})*$/, "a 0x-prefixed hex string of whole bytes");
     address = external_exports.string().regex(/^0x[0-9a-fA-F]{40}$/, "a 0x-prefixed address");
     ok = (data4) => ({ content: [{ type: "text", text: JSON.stringify(data4, (k, v) => typeof v === "bigint" ? v.toString() : v, 1) }] });
@@ -55757,6 +55844,8 @@ function resolveDeployment(chainId2, { env: env2 = process.env, dir = DEPLOYMENT
     overclock,
     factory: e("FACTORY") ?? (mainnet ? void 0 : dep2.factory),
     machines: dep2.machines,
+    // the Certificates registry (contracts/Certificates.sol): CERTIFICATES overrides, else deployments/<chainId>.json
+    certificates: e("CERTIFICATES") ?? dep2.certificates?.address,
     version: e("OVERCLOCK") ? null : deploymentVersion(dep2)
   };
 }
@@ -55925,7 +56014,7 @@ async function runnerFromEnv({ env: env2 = process.env, opts = {}, log = () => {
     ...opts
   });
 }
-var GAS_PER_GATE, BLOCK_GAS, ZERO3, TERMINAL, NETWORKS, isFab, itemKey, shapeKey2, readRuns, writeRuns, upsert, Runner2, REPO;
+var GAS_PER_GATE, BLOCK_GAS, ZERO4, TERMINAL, NETWORKS, isFab, itemKey, shapeKey2, readRuns, writeRuns, upsert, Runner2, REPO;
 var init_runner = __esm({
   "src/runner.js"() {
     init_lib2();
@@ -55938,7 +56027,7 @@ var init_runner = __esm({
     init_bench();
     GAS_PER_GATE = 2400;
     BLOCK_GAS = 21e7;
-    ZERO3 = "0x0000000000000000000000000000000000000000";
+    ZERO4 = "0x0000000000000000000000000000000000000000";
     TERMINAL = /* @__PURE__ */ new Set(["done", "failed", "skipped"]);
     NETWORKS = {
       196: { name: "X Layer", explorer: "https://www.oklink.com/x-layer" },
@@ -56275,12 +56364,12 @@ var init_runner = __esm({
           await this.operator(it).tick();
           job = await readJob(this.oc, it.jobId);
         }
-        if (job.claimant !== ZERO3 && it.phase === "posted") {
+        if (job.claimant !== ZERO4 && it.phase === "posted") {
           it.phase = "claimed";
           it.claimedByMe = job.claimant.toLowerCase() === this.me;
         }
         if (job.challenged) it.disputes = Math.max(it.disputes ?? 0, 1);
-        if (!job.finalized && job.claimant !== ZERO3 && job.claimant.toLowerCase() !== this.me && !job.challenged && await this.chainNow() >= job.claimedAt + this.window) {
+        if (!job.finalized && job.claimant !== ZERO4 && job.claimant.toLowerCase() !== this.me && !job.challenged && await this.chainNow() >= job.claimedAt + this.window) {
           const rc = await this.send(it, "finalizes", "finalize", it.jobId);
           it.txs.push({ what: "finalize", tx: rc.hash, gas: Number(rc.gasUsed) });
           job = await readJob(this.oc, it.jobId);
@@ -57864,6 +57953,10 @@ var ctx = {
   overclock: resolved.overclock,
   factory: resolved.factory,
   machines: resolved.machines,
+  certificates: resolved.certificates,
+  // the Certificates registry (contracts/Certificates.sol): get_certificate also returns the on-chain record
+  certificateAttesters: env("CERTIFICATE_ATTESTERS")?.split(",").map((x) => x.trim()).filter(Boolean),
+  // whose records to read (default: the attester of docs/certificates-on-chain.json)
   world: env("WORLD") ?? dep.world?.address,
   processors: env("PROCESSORS")?.split(",").map((x) => x.trim()).filter(Boolean)
   // find_my_circuits searches these (default: the ready-made machines' processor, and FabX's miner contract on X Layer)

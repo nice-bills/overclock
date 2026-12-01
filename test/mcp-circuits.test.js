@@ -176,3 +176,43 @@ test('get_certificate reads the saved certificates, and says so when there is no
   const none = await call(client, 'get_certificate', { processor: stack.processor, id: stack.ids.design });
   assert.equal(none.status, 'not certified');
 });
+
+test('get_certificate also returns the on-chain record when a Certificates registry is configured', async () => {
+  const { ContractFactory } = await import('ethers');
+  const { artifact } = await import('../src/chain.js');
+  const { attestationOf } = await import('../src/certificates-onchain.js');
+  const a = artifact('Certificates');
+  const cert = (id) => readFileSync(new URL(`../docs/certificates/${MINER_PROCESSOR.toLowerCase()}-${id}.json`, import.meta.url));
+  const open = await new ContractFactory(a.abi, a.bytecode, stack.owner).deploy(false); // the testnet kind: records about mainnet circuits, unchecked
+  await open.waitForDeployment();
+  const guarded = await new ContractFactory(a.abi, a.bytecode, stack.owner).deploy(true);
+  await guarded.waitForDeployment();
+  // a record for a circuit that exists here (the stand-in holds miner #2346's netlist), in the guarded registry
+  await (await guarded.attest({ ...attestationOf(cert(2346)), processor: stack.processor, circuitId: BigInt(stack.ids.design) })).wait();
+  // records for real FabX miners (by the real processor's address), in the open one: #2346 itself, and #4890, whose netlist #4891 shares
+  await (await open.attestMany([attestationOf(cert(2346)), attestationOf(cert(4890))])).wait();
+  const base = { provider: stack.provider, overclock: stack.overclock, processors: [stack.processor], readOnly: true };
+  const mine = [stack.owner.address];
+  const onlyOnChain = await connect({ ...base, certificates: await guarded.getAddress(), certificateAttesters: mine });
+  const r = await call(onlyOnChain, 'get_certificate', { processor: stack.processor, id: stack.ids.design });
+  assert.equal(r.status, 'recorded on-chain only');
+  assert.equal(r.onChain.registry, await guarded.getAddress());
+  assert.deepEqual([r.onChain.records[0].verdict, r.onChain.records[0].firstFailure, r.onChain.records[0].netlistCheckedOnChain, r.onChain.records[0].attester], ['failed', { vector: 17, cycle: 4 }, true, stack.owner.address]);
+  // a saved certificate and its record together
+  const both = await connect({ ...base, certificates: await open.getAddress(), certificateAttesters: mine });
+  const c = await call(both, 'get_certificate', { processor: MINER_PROCESSOR, id: 2346 });
+  assert.equal(c.verdict, 'failed');
+  assert.equal(c.officialVectors.firstFailure.index, 17);
+  assert.deepEqual([c.onChain.records[0].verdict, c.onChain.records[0].firstFailure, c.onChain.records[0].netlistCheckedOnChain], ['failed', { vector: 17, cycle: 4 }, false]);
+  // a miner the certificate covers (same netlist and challenge): the record is found under the id that was checked
+  const covered = await call(both, 'get_certificate', { processor: MINER_PROCESSOR, id: 4891 });
+  assert.equal(covered.onChain.records[0].sameNetlistAs.id, 4890);
+  assert.equal(covered.onChain.records[0].verdict, 'failed');
+  // the attester is the caller's choice
+  const other = await call(both, 'get_certificate', { processor: MINER_PROCESSOR, id: 2346, attester: new Wallet(stack.keys[2]).address });
+  assert.equal(other.onChain.records[0].status, 'no record filed by this attester');
+  const noWho = await call(await connect({ ...base, certificates: await open.getAddress() }), 'get_certificate', { processor: MINER_PROCESSOR, id: 2346 });
+  assert.match(noWho.onChain.note, /Pass attester/);
+  // no registry configured: the answer is the saved certificate alone, as before
+  assert.equal((await call(readOnlyClient, 'get_certificate', { processor: MINER_PROCESSOR, id: 2346 })).onChain, undefined);
+});
