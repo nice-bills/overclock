@@ -168,7 +168,7 @@ class Agent {
     const rc = await tx.wait(this.confirmations);
     if (this.settle) await this.settle(rc);
     const events = rc.logs.map((l) => { try { return this.oc.interface.parseLog(l); } catch { return null; } }).filter(Boolean);
-    this.log({ who: this.name, what, fn, gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });
+    this.log({ who: this.name, what, fn, arg0: String(args[0]), gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });
     return { rc, events };
   }
 }

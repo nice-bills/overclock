@@ -190,7 +190,12 @@ export function previewMapping(order, processor, startId = 1n) {
 /// `circuits` and `transistors` are the TapeOutLocal contracts from src/tapeout.js (createCPU),
 /// connected to the funded signer that pays the tapeout fees. Returns the source/target identity,
 /// one mapping entry per circuit, and the rewritten netlists.
-export async function mirrorCircuit({ provider, processor, id, circuits, transistors, mint = true, fetch = null, log = () => {} }) {
+///
+/// reuse: look in the destination processor first and use a circuit that already holds exactly the
+/// rewritten netlist (same sizes, same bytes) instead of taping out another copy, so running a
+/// mirror twice costs nothing the second time. Each entry then says `reused: true`.
+/// onTx(what, receipt, entry): called for every transaction the mirror sends (mint, tapeout).
+export async function mirrorCircuit({ provider, processor, id, circuits, transistors, mint = true, fetch = null, log = () => {}, reuse = false, onTx = () => {} }) {
   const graph = await collectCircuits(provider, processor, id, { fetch });
   const sourceNet = await withRetry(() => provider.getNetwork());
   const signer = circuits.runner;
@@ -212,16 +217,18 @@ export async function mirrorCircuit({ provider, processor, id, circuits, transis
       throw new Error(`rewritten ${c.processor}#${c.id} disagrees with the source: ${resolved.nGates}/${resolved.nState} vs ${c.gateCount}/${c.nState}`);
     }
 
-    if (mint) {
+    const found = reuse ? await findCircuit(circuits, netlist, c) : null;
+    if (!found && mint) {
       const need = burnCost(netlist, c.nIn);
       for (const [token, kind] of [[0, 'nand'], [1, 'latch']]) {
         if (!need[kind]) continue;
         const have = Number(await transistors.balanceOf(signerAddress, token));
-        if (need[kind] > have) await mintTokens(transistors, token, need[kind] - have);
+        if (need[kind] > have) onTx(`mints ${need[kind] - have} ${kind} transistors`, await mintTokens(transistors, token, need[kind] - have));
       }
     }
 
-    const minted = await tapeout(circuits, { netlist, nIn: c.nIn, nOut: c.nOut });
+    const minted = found ?? await tapeout(circuits, { netlist, nIn: c.nIn, nOut: c.nOut });
+    if (!found) onTx(`tapes out ${c.processor.slice(0, 8)}…#${c.id}`, minted.receipt);
     const targetId = BigInt(minted.id);
     const [nIn, nOut, nState, gateCount] = await circuits.circuitInfo(targetId);
     if (Number(nIn) !== c.nIn || Number(nOut) !== c.nOut || Number(nState) !== c.nState || Number(gateCount) !== c.gateCount) {
@@ -240,8 +247,9 @@ export async function mirrorCircuit({ provider, processor, id, circuits, transis
       gateCount: c.gateCount,
       netlistBytes: netlist.length,
       refs: c.refs.length,
+      ...(found ? { reused: true } : {}),
     });
-    log(`  ${c.processor}#${c.id} (${c.gateCount} gates, ${c.refs.length} REFs) -> ${targetProcessor}#${targetId}`);
+    log(`  ${c.processor}#${c.id} (${c.gateCount} gates, ${c.refs.length} REFs) -> ${targetProcessor}#${targetId}${found ? ' (already there)' : ''}`);
   }
 
   return {
@@ -251,6 +259,19 @@ export async function mirrorCircuit({ provider, processor, id, circuits, transis
     refMap,
     order: graph.order,
   };
+}
+
+/// A circuit of `circuits` whose netlist is exactly `netlist` (and whose sizes are the source's), or
+/// null. Free view calls only; newest first, since a mirror we made last is likelier to be the match.
+export async function findCircuit(circuits, netlist, { nIn, nOut, nState, gateCount }) {
+  const last = Number(await circuits.nextId());
+  for (let id = last; id >= 1; id--) {
+    const info = await circuits.circuitInfo(id);
+    if (Number(info.nIn) !== nIn || Number(info.nOut) !== nOut || Number(info.nState) !== nState || Number(info.gateCount) !== gateCount) continue;
+    const have = hexToBytes(await circuits.netlist(id));
+    if (have.length === netlist.length && have.every((b, i) => b === netlist[i])) return { id: BigInt(id), gateCount, nState, receipt: null };
+  }
+  return null;
 }
 
 /// The JSON shape written by scripts/mirror.js: mainnet processor/id -> mirror processor/id.

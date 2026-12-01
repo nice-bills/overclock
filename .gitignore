@@ -1,2 +1,3 @@
 node_modules/
 cache/
+.fabx-on-chain.*.state.json
