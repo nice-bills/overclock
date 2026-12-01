@@ -32,6 +32,8 @@ export function resolveDeployment(chainId, { env = process.env, dir = DEPLOYMENT
     overclock,
     factory: e('FACTORY') ?? (mainnet ? undefined : dep.factory),
     machines: dep.machines,
+    // the Certificates registry (contracts/Certificates.sol): CERTIFICATES overrides, else deployments/<chainId>.json
+    certificates: e('CERTIFICATES') ?? dep.certificates?.address,
     version: e('OVERCLOCK') ? null : deploymentVersion(dep),
   };
 }

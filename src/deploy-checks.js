@@ -70,16 +70,29 @@ export async function factoryProblems(provider, factory) {
  * On mainnet, wait for the deployer to confirm the printed parameters: `--yes`, or typing "deploy" at a
  * prompt. Resolves true to go ahead. Without a terminal and without --yes it refuses.
  */
-export async function confirmMainnet({ chainId, yes = false, input = process.stdin, output = process.stderr }) {
+export async function confirmMainnet({ chainId, yes = false, input = process.stdin, output = process.stderr, word = 'deploy', what = 'These parameters are immutable. Type "deploy" to deploy to X Layer mainnet: ' }) {
   if (Number(chainId) !== MAINNET_CHAIN_ID || yes) return true;
   if (!input.isTTY) {
-    output.write('refusing to deploy: X Layer mainnet needs a confirmation; check the parameters above and rerun with --yes\n');
+    output.write(`refusing to ${word}: X Layer mainnet needs a confirmation; check the parameters above and rerun with --yes\n`);
     return false;
   }
   const rl = createInterface({ input, output });
-  const answer = await new Promise((ok) => rl.question('These parameters are immutable. Type "deploy" to deploy to X Layer mainnet: ', ok));
+  const answer = await new Promise((ok) => rl.question(what, ok));
   rl.close();
-  if (answer.trim() === 'deploy') return true;
-  output.write('not deployed\n');
+  if (answer.trim() === word) return true;
+  output.write(`not ${word}ed\n`); // not deployed, not attested
   return false;
+}
+
+/**
+ * Problems with a Certificates deploy, as sentences. The registry is immutable, so on X Layer mainnet it must
+ * carry the netlist guard (a record can only describe the circuit TapeOut really holds) and needs --mainnet.
+ * Elsewhere the guard defaults to off (a testnet has no TapeOut) and is on only when asked for.
+ */
+export function certificatesDeployProblems({ chainId, checkNetlist, mainnetFlag = false }) {
+  const out = [];
+  if (Number(chainId) !== MAINNET_CHAIN_ID) return out;
+  if (!mainnetFlag) out.push('chain 196 is X Layer mainnet: pass --mainnet as well if you mean it');
+  if (!checkNetlist) out.push('the netlist guard must be on for mainnet (the registry is immutable): drop --no-netlist-check');
+  return out;
 }

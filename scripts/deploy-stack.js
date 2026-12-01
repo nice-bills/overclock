@@ -94,8 +94,11 @@ const boardId = await put('life 8x8 board', boardCircuit(8, 8, processor, cellId
 const cpuId = await put('4-bit CPU', cpuCircuit());
 
 const oc = await deploy('Overclock', parseEther(bond), window, await factory.getAddress(), me.address, 200, BOND_BPS, maxLeafGas, runner);
+// the Certificates registry (contracts/Certificates.sol): no TapeOut here, so the netlist guard is off and each record says so
+const certs = await deploy('Certificates', false);
+const certsRc = await certs.deploymentTransaction().wait();
 const out = {
-  chainId: Number(net.chainId), overclock: await oc.getAddress(), factory: await factory.getAddress(),
+  chainId: Number(net.chainId), certificates: { address: await certs.getAddress(), tx: certsRc.hash, block: certsRc.blockNumber, gas: Number(certsRc.gasUsed), checkNetlist: false }, overclock: await oc.getAddress(), factory: await factory.getAddress(),
   bond: parseEther(bond).toString(), window, feeBps: 200, bondBps: BOND_BPS, maxLeafGas, runner, treasury: me.address, tapeout: 'TapeOutLocal stand-in',
   machines: { life: { processor, circuitId: boardId }, cpu: { processor, circuitId: cpuId } },
 };
