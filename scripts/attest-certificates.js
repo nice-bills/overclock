@@ -172,8 +172,9 @@ async function filedAlready(list) {
 }
 
 async function writeSnapshot() {
-  const file = resolve(opts.snapshot ?? (chainId === TESTNET ? join(ROOT, 'docs/certificates-on-chain.json') : ''));
-  if (!file || file === ROOT) return;
+  const target = opts.snapshot ?? (chainId === TESTNET ? join(ROOT, 'docs/certificates-on-chain.json') : null);
+  if (!target) return; // only the testnet run writes the site's snapshot by default
+  const file = resolve(target);
   const from = Math.min(...[...state.batches.map((b) => b.block), dep.certificates?.block ?? Infinity].filter(Number.isFinite));
   const events = await queryLogs(c, c.filters.Attested(attester), Number.isFinite(from) ? from : 0);
   const batches = [], index = new Map(), records = {};
@@ -263,12 +264,23 @@ if (mainnet) {
 }
 state.registry = registry; state.attester = wallet.address; save();
 
+// a batch the registry would refuse: say which certificate and why (the contract's own error), send nothing
+async function diagnose(chunk) {
+  for (const x of chunk) {
+    try { await c.attest.staticCall(x.a); } catch (e) {
+      const why = e.revert ? `${e.revert.name}(${e.revert.args.map(String).join(', ')})` : (e.shortMessage ?? e.message);
+      fail(`the registry would refuse ${idOf(x)}: ${why}. Nothing was sent for this batch.`);
+    }
+  }
+  fail('the registry would refuse this batch for a reason no single record shows. Nothing was sent for it.');
+}
+
 let sent = 0, gasTotal = 0n;
 for (let i = 0; i < todo.length;) {
   let size = Math.min(batchSize, todo.length - i), chunk, est;
   for (;;) {
     chunk = todo.slice(i, i + size);
-    est = await c.attestMany.estimateGas(chunk.map((x) => x.a));
+    est = await c.attestMany.estimateGas(chunk.map((x) => x.a)).catch(() => diagnose(chunk));
     if (est <= maxBatchGas || size === 1) break;
     size = Math.max(1, size >> 1);
   }
