@@ -1,0 +1,586 @@
+{
+ "abi": [
+  {
+   "inputs": [
+    {
+     "internalType": "bool",
+     "name": "checkNetlist_",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "constructor"
+  },
+  {
+   "inputs": [],
+   "name": "BadCounts",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "BadJob",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "verdict",
+     "type": "uint8"
+    }
+   ],
+   "name": "BadVerdict",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "processor",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "circuitId",
+     "type": "uint256"
+    },
+    {
+     "internalType": "bytes32",
+     "name": "onChain",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes32",
+     "name": "claimed",
+     "type": "bytes32"
+    }
+   ],
+   "name": "NetlistMismatch",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "processor",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "circuitId",
+     "type": "uint256"
+    }
+   ],
+   "name": "NoNetlist",
+   "type": "error"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "attester",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "processor",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "circuitId",
+     "type": "uint256"
+    },
+    {
+     "components": [
+      {
+       "internalType": "bytes32",
+       "name": "netlistHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "vectorsRoot",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "certHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32",
+       "name": "challenge",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint8",
+       "name": "verdict",
+       "type": "uint8"
+      },
+      {
+       "internalType": "uint8",
+       "name": "flags",
+       "type": "uint8"
+      },
+      {
+       "internalType": "uint16",
+       "name": "passed",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint16",
+       "name": "total",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint32",
+       "name": "failVector",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint16",
+       "name": "failCycle",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint40",
+       "name": "timestamp",
+       "type": "uint40"
+      },
+      {
+       "internalType": "address",
+       "name": "overclock",
+       "type": "address"
+      },
+      {
+       "internalType": "uint64",
+       "name": "jobChainId",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint32",
+       "name": "jobId",
+       "type": "uint32"
+      }
+     ],
+     "indexed": false,
+     "internalType": "struct Certificates.Record",
+     "name": "record",
+     "type": "tuple"
+    },
+    {
+     "indexed": false,
+     "internalType": "string",
+     "name": "uri",
+     "type": "string"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes",
+     "name": "failInput",
+     "type": "bytes"
+    }
+   ],
+   "name": "Attested",
+   "type": "event"
+  },
+  {
+   "inputs": [],
+   "name": "CERTIFIED",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "FAILED",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "FLAG_EVERY_INPUT",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "FLAG_NETLIST_CHECKED",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NONE",
+   "outputs": [
+    {
+     "internalType": "uint32",
+     "name": "",
+     "type": "uint32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "UNSOUND_REFERENCE",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "components": [
+      {
+       "internalType": "address",
+       "name": "processor",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "circuitId",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "netlistHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32",
+       "name": "challenge",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint8",
+       "name": "verdict",
+       "type": "uint8"
+      },
+      {
+       "internalType": "bool",
+       "name": "everyInput",
+       "type": "bool"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "vectorsRoot",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint16",
+       "name": "passed",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint16",
+       "name": "total",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint32",
+       "name": "failVector",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint16",
+       "name": "failCycle",
+       "type": "uint16"
+      },
+      {
+       "internalType": "address",
+       "name": "overclock",
+       "type": "address"
+      },
+      {
+       "internalType": "uint64",
+       "name": "jobChainId",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint32",
+       "name": "jobId",
+       "type": "uint32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "certHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "string",
+       "name": "uri",
+       "type": "string"
+      },
+      {
+       "internalType": "bytes",
+       "name": "failInput",
+       "type": "bytes"
+      }
+     ],
+     "internalType": "struct Certificates.Attestation",
+     "name": "a",
+     "type": "tuple"
+    }
+   ],
+   "name": "attest",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "components": [
+      {
+       "internalType": "address",
+       "name": "processor",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "circuitId",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "netlistHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32",
+       "name": "challenge",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint8",
+       "name": "verdict",
+       "type": "uint8"
+      },
+      {
+       "internalType": "bool",
+       "name": "everyInput",
+       "type": "bool"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "vectorsRoot",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint16",
+       "name": "passed",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint16",
+       "name": "total",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint32",
+       "name": "failVector",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint16",
+       "name": "failCycle",
+       "type": "uint16"
+      },
+      {
+       "internalType": "address",
+       "name": "overclock",
+       "type": "address"
+      },
+      {
+       "internalType": "uint64",
+       "name": "jobChainId",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint32",
+       "name": "jobId",
+       "type": "uint32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "certHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "string",
+       "name": "uri",
+       "type": "string"
+      },
+      {
+       "internalType": "bytes",
+       "name": "failInput",
+       "type": "bytes"
+      }
+     ],
+     "internalType": "struct Certificates.Attestation[]",
+     "name": "list",
+     "type": "tuple[]"
+    }
+   ],
+   "name": "attestMany",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "checkNetlist",
+   "outputs": [
+    {
+     "internalType": "bool",
+     "name": "",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "attester",
+     "type": "address"
+    },
+    {
+     "internalType": "address",
+     "name": "processor",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "circuitId",
+     "type": "uint256"
+    }
+   ],
+   "name": "latest",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "bytes32",
+       "name": "netlistHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "vectorsRoot",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "certHash",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32",
+       "name": "challenge",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint8",
+       "name": "verdict",
+       "type": "uint8"
+      },
+      {
+       "internalType": "uint8",
+       "name": "flags",
+       "type": "uint8"
+      },
+      {
+       "internalType": "uint16",
+       "name": "passed",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint16",
+       "name": "total",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint32",
+       "name": "failVector",
+       "type": "uint32"
+      },
+      {
+       "internalType": "uint16",
+       "name": "failCycle",
+       "type": "uint16"
+      },
+      {
+       "internalType": "uint40",
+       "name": "timestamp",
+       "type": "uint40"
+      },
+      {
+       "internalType": "address",
+       "name": "overclock",
+       "type": "address"
+      },
+      {
+       "internalType": "uint64",
+       "name": "jobChainId",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint32",
+       "name": "jobId",
+       "type": "uint32"
+      }
+     ],
+     "internalType": "struct Certificates.Record",
+     "name": "",
+     "type": "tuple"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  }
+ ],
+ "bytecode": "0x60a034606657601f610c6438819003918201601f19168301916001600160401b03831184841017606a57808492602094604052833981010312606657518015158103606657608052604051610be5908161007f823960805181818161010901526106080152f35b5f80fd5b634e487b7160e01b5f52604160045260245ffdfe60806040526004361015610011575f80fd5b5f3560e01c80630a1c2d5e146102e4578063245218b214610149578063382159181461012e5780633969307d1461008c5780636b56a07d146100875780637859cc37146100f257806383525394146100d45780639a5aa604146100915780639b5a4f521461008c5763eed2759e14610087575f80fd5b610450565b610435565b346100d05760203660031901126100d0576004356001600160401b0381116100d05761022060031982360301126100d0576100ce90600401610564565b005b5f80fd5b346100d0575f3660031901126100d057602060405163ffffffff8152f35b346100d0575f3660031901126100d05760206040517f000000000000000000000000000000000000000000000000000000000000000015158152f35b346100d0575f3660031901126100d057602060405160038152f35b346100d05760603660031901126100d0576004356001600160a01b038116908190036100d057602435906001600160a01b03821682036100d0575f6101a06040516101938161046b565b8281528260208201528260408201528260608201528260808201528260a08201528260c08201528260e0820152826101008201528261012082015282610140820152826101608201528261018082015201525f525f60205260405f209060018060a01b03165f5260205260405f206044355f526020526101c060405f2060046040519161021f8361046b565b80548352600181015460208401526002810154604084015264ffffffffff600382015463ffffffff8116606086015260ff8160201c16608086015260ff8160281c1660a086015261ffff8160301c1660c086015261ffff8160401c1660e086015263ffffffff8160501c1661010086015261ffff8160701c1661012086015260801c16610140840152015460018060a01b0381166101608301526001600160401b038160a01c1661018083015260e01c6101a08201526102e2604051809261036f565bf35b346100d05760203660031901126100d0576004356001600160401b0381116100d057366023820112156100d05780600401356001600160401b0381116100d0573660248260051b840101116100d0573682900361024219015f5b828110156100ce5760248160051b8501013590828212156100d0576103696024600193870101610564565b0161033e565b63ffffffff6101a0809280518552602081015160208601526040810151604086015282606082015116606086015260ff608082015116608086015260ff60a08201511660a086015261ffff60c08201511660c086015261ffff60e08201511660e0860152826101008201511661010086015261ffff6101208201511661012086015264ffffffffff6101408201511661014086015260018060a01b03610160820151166101608601526001600160401b0361018082015116610180860152015116910152565b346100d0575f3660031901126100d057602060405160028152f35b346100d0575f3660031901126100d057602060405160018152f35b6101c081019081106001600160401b0382111761048757604052565b634e487b7160e01b5f52604160045260245ffd5b90601f801991011681019081106001600160401b0382111761048757604052565b3560ff811681036100d05790565b3561ffff811681036100d05790565b3563ffffffff811681036100d05790565b356001600160a01b03811681036100d05790565b356001600160401b03811681036100d05790565b903590601e19813603018212156100d057018035906001600160401b0382116100d0576020019181360383136100d057565b908060209392818452848401375f828201840152601f01601f1916010190565b6080810190600160ff610576846104bc565b16108015610b9a575b610b7c5760e08101610590816104ca565b61010083019061ffff806105a3846104ca565b169116118015610b4a575b610b3b576101608301906001600160a01b036105c9836104ea565b16610b1f5763ffffffff6105e06101a086016104d9565b1615801590610b01575b610af25760a084013580151581036100d05715610aeb576001915b827f000000000000000000000000000000000000000000000000000000000000000061093b575b50610639606086016104d9565b95610643906104bc565b9361064d906104ca565b91610657906104ca565b61066461012087016104d9565b9061067261014088016104ca565b9261067c906104ea565b9361068a61018089016104fe565b956106986101a08a016104d9565b976040519a6106a68c61046b565b60408b01358c5260c08b013560208d01526101c08b013560408d015263ffffffff1660608c015260ff1660808b015260ff1660a08a015261ffff1660c089015261ffff1660e088015263ffffffff1661010087015261ffff166101208601524264ffffffffff16610140860152600160a01b60019003166101608501526001600160401b031661018084015263ffffffff166101a0830152335f525f60205260405f20610752826104ea565b600160a01b60019003165f5260205260405f2060208201355f5260205260405f2082518155602083015160018201556040830151600282015560038101606084015163ffffffff168154608086015160201b64ff000000001660a087015160281b65ff0000000000169260c088015160301b67ffff000000000000169160e089015160401b61ffff60401b169063ffffffff60501b6101008b015160501b169361ffff60701b6101208c015160701b169564ffffffffff60801b6101408d015160801b169764ffffffffff60801b199561ffff60701b199463ffffffff60501b199361ffff60401b199267ffff000000000000199165ffffffffffff1916171617161716171617161717179055600160a01b60019003610160840151166001600160401b0360a01b61018085015160a01b169063ffffffff60e01b6101a086015160e01b1691171790600401556108a8816104ea565b916108b76101e0830183610512565b90916108c7610200850185610512565b93604051936108d785809561036f565b6101c0840161020090526102008401906108f092610544565b8281036101e0840152602090950135956001600160a01b031694339461091592610544565b037fd55c0845d000ceaf3163cf8da753d1fe49195bc2323f28c19885a6b9db78900391a4565b9593925090610949856104ea565b3b15610ac0576001600160a01b03610960866104ea565b169560245f60208801359860405192838092631fe25f2b60e11b82528c60048301525afa5f9181610a1e575b506109b8578761099b886104ea565b63b23935f360e01b5f5260018060a01b031660045260245260445ffd5b60208198929394959698519101206040870135908181036109e057505050600217915f61062c565b608493506109ed886104ea565b6040516313468e6b60e21b81526001600160a01b039091166004820152602481019390935260448301526064820152fd5b9091503d805f833e610a30818361049b565b8101906020818303126100d0578051906001600160401b0382116100d0570181601f820112156100d0578051906001600160401b0382116104875760405192610a83601f8401601f19166020018561049b565b828452602083830101116100d0575f5b828110610aab57505060205f9183010152905f61098c565b80602080928401015182828701015201610a93565b602085610acc816104ea565b63b23935f360e01b5f5260018060a01b0316600452013560245260445ffd5b5f91610605565b632c0a043360e21b5f5260045ffd5b506001600160401b03610b1761018086016104fe565b1615156105ea565b6001600160401b03610b3461018086016104fe565b16156105ea565b6305fcd7b560e31b5f5260045ffd5b50600160ff610b58866104bc565b161480156105ae575063ffffffff80610b7461012086016104d9565b1614156105ae565b60ff610b87836104bc565b633e8f13bd60e21b5f521660045260245ffd5b50600360ff610ba8846104bc565b161161057f56fea26469706673582212209e0f4a80e736826ce545b390bb1cd87bb61039a9887ce796398d04be52a1857764736f6c634300081c0033"
+}
