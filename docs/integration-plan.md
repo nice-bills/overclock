@@ -36,6 +36,8 @@ So "test before mainnet" means two free rehearsals:
 | 5 | **X Layer Data API (OnchainOS) for the job board and owner lookup**, falling back to the RPC | Uses X Layer's own data stack, faster pages | M | Yes | 0 (needs an API key) |
 | 6 | **DeWEB site and TapeSend results** | Lives inside TapeOut's own web and messaging | M | **No** (mainnet only) | 0.08 OKB container on mainnet |
 
+Item 2 is built: `npm run rehearse:mainnet`, result in [mainnet-rehearsal.md](mainnet-rehearsal.md).
+
 Not proposed: OnchainOS agentic wallets (no clear testnet support, large), npm publish (owner, 1 command).
 
 ## Testnet test plan (after building)

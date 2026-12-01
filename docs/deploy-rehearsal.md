@@ -22,6 +22,13 @@ So the deploy costs about **0.000103 OKB** at X Layer's 0.02 gwei (read 30 Nov),
 0.002413 OKB. EIP-170: the runtime is under the 24,576-byte limit with a margin
 (`test/review-4.test.js` guards it).
 
+## The full rehearsal (1 Dec 2026)
+
+`npm run rehearse:mainnet` ([scripts/rehearse-mainnet.js](../scripts/rehearse-mainnet.js)) goes past the deploy: on the
+same kind of fork it runs the real 8x8 Life board and the three failing FabX miners on TapeOut's real contracts, a
+watcher restart mid-dispute, `withdraw`, `cancel` and the bytecode guard, and prices every step at the mainnet gas
+price. The result and the projected mainnet costs are in [mainnet-rehearsal.md](mainnet-rehearsal.md).
+
 ## The mainnet command (when the owner approves)
 
 ```sh
