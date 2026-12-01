@@ -1,8 +1,8 @@
 # Mainnet rehearsal: Overclock v2 against the real TapeOut (2026-12-01)
 
-`npm run rehearse:mainnet` ([scripts/rehearse-mainnet.js](../scripts/rehearse-mainnet.js)) ran the whole of Overclock v2 on a **local fork of X Layer mainnet** (chain 196, fork block 77,352,636), against TapeOut's **real contracts**: the real factory, the real processor that holds the 8x8 Life board, and the real FabX miner processor. TapeOut has no testnet, so this is the only place v2 meets the real TapeOut before any mainnet spend. Every key is thrown away with the process; every write stays on this machine. **53 checks passed, 0 failed.**
+`npm run rehearse:mainnet` ([scripts/rehearse-mainnet.js](../scripts/rehearse-mainnet.js)) ran the whole of Overclock v2 on a **local fork of X Layer mainnet** (chain 196, fork block 77,357,088), against TapeOut's **real contracts**: the real factory, the real processor that holds the 8x8 Life board, and the real FabX miner processor. TapeOut has no testnet, so this is the only place v2 meets the real TapeOut before any mainnet spend. Every key is thrown away with the process; every write stays on this machine. **73 checks passed, 0 failed.**
 
-Gas is what the fork measured (the same EVM rules, Cancun). The OKB figures price that gas at **0.0200 gwei**, the mainnet price read for this run (eth_gasPrice on https://rpc.xlayer.tech, mainnet block 77,353,356). X Layer charged no L1 data fee on the v1 deploy receipt (`l1Fee` 0, effective gas price 0.02 gwei), so gas x price is the whole cost there.
+Gas is what the fork measured (the same EVM rules, Cancun). The OKB figures price that gas at **0.0200 gwei**, the mainnet price read for this run (eth_gasPrice on https://rpc.xlayer.tech, mainnet block 77,358,247). X Layer charged no L1 data fee on the v1 deploy receipt (`l1Fee` 0, effective gas price 0.02 gwei), so gas x price is the whole cost there.
 
 ## What ran
 
@@ -20,9 +20,9 @@ Gas is what the fork measured (the same EVM rules, Cancun). The OKB figures pric
 - pass (deploy) deploy.js refuses a 600 s window on chain 196 — refusing to deploy: a 600 s challenge window is too short for mainnet: use --window 3600 or more
 - pass (deploy) deploy.js refuses no --treasury on chain 196 — refusing to deploy: no --treasury: name a treasury address on purpose (a separate wallet, not the deploying key), the default would be the deployer
 - pass (deploy) deploy.js refuses the demo bond on chain 196 — refusing to deploy: a 0.001 OKB minimum bond is too small for mainnet: use --bond 0.01 or more
-- pass (deploy) deploy.js refuses a factory with no code on chain 196 — refusing to deploy: the factory 0x0D167DEC9Fc45fb76972B52fCdEbD73e1D679F07 has no code on this chain
+- pass (deploy) deploy.js refuses a factory with no code on chain 196 — refusing to deploy: the factory 0x37F9675f640d3e72A0eb765E8F626F47D0EdeE24 has no code on this chain
 - pass (deploy) no refused deploy sent a transaction
-- pass (deploy) the planned mainnet deploy command succeeds on the fork — export OVERCLOCK=0x3B6a4dC2de249F988d0bC83f8D9344eE0FeA2d9d
+- pass (deploy) the planned mainnet deploy command succeeds on the fork — export OVERCLOCK=0xdE34Bb38559E811Efd4C6B6D397F8FBA4CaA2746
 - pass (deploy) the contract has exactly the planned parameters — bond 0.01, window 3600, bondBps 10000, feeBps 200, maxLeafGas 16000000, runner none
 - pass (deploy) deployments/196.json (scratch copy) names the ready-made machines on the real processor — v1 kept as retired: 0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710
 - pass (deploy) bytecode guard: the runtime is under EIP-170 (24,576) with a margin, the initcode under EIP-3860 (49,152) — runtime 23586 bytes (990 spare), initcode about 24439
@@ -33,26 +33,26 @@ Gas is what the fork measured (the same EVM rules, Cancun). The OKB figures pric
 - pass (life) the Life job finalized after the window
 - pass (life) result == the off-chain TAP-02 evaluator
 - pass (life) result == a plain JS Game of Life, 40 generations
-- pass (life) result == TapeOut's own on-chain step(), 40 eth_calls on the real circuit — 90.2 s
+- pass (life) result == TapeOut's own on-chain step(), 40 eth_calls on the real circuit — 80.8 s
 - pass (life) the treasury got exactly its 2% cut of the fee — 0.000002 OKB
 - pass (fabx) #4890: the real miner processor's netlist is the netlist the failing FabX vector was checked against — 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 #4890, 7 bytes, 1 gates
 - pass (fabx) #4897: the real miner processor's netlist is the netlist the failing FabX vector was checked against — 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 #4897, 7 bytes, 1 gates
 - pass (fabx) #2346: the real miner processor's netlist is the netlist the failing FabX vector was checked against — 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 #2346, 106 bytes, 16 gates
 - pass (fabx) #4890: the liar was slashed (one strike) by the watcher — wrong step; the lie changed leaf 10; 1 dissection round(s)
 - pass (fabx) #4890: the liar's bond was split: half to the watcher, half held for the treasury — 0.00505 OKB
-- pass (fabx) #4890: the restarted watcher took the game over from the chain's logs and finished it — eth_getLogs calls 1151 (1 refused as over 100 blocks, 1150 walked in chunks, 1149 of them before the contract existed)
+- pass (fabx) #4890: the restarted watcher took the game over from the chain's logs and finished it — eth_getLogs calls 1152 (1 refused as over 100 blocks, 1151 walked in chunks, 1150 of them before the contract existed)
 - pass (fabx) #4890: after the slash the honest claim puts up twice the bond — 0.0202 OKB
 - pass (fabx) #4890: the honest result finalized: the miner's own output, not what FabX expects — miner gives 0, FabX expects 1
 - pass (fabx) #4890: the finalized output == TapeOut's own on-chain step()
 - pass (fabx) #4897: the liar was slashed (one strike) by the watcher — wrong step; the lie changed leaf 6; 1 dissection round(s)
 - pass (fabx) #4897: the liar's bond was split: half to the watcher, half held for the treasury — 0.00505 OKB
-- pass (fabx) #4897: the restarted watcher took the game over from the chain's logs and finished it — eth_getLogs calls 1114 (1 refused as over 100 blocks, 1113 walked in chunks, 1112 of them before the contract existed)
+- pass (fabx) #4897: the restarted watcher took the game over from the chain's logs and finished it — eth_getLogs calls 1115 (1 refused as over 100 blocks, 1114 walked in chunks, 1113 of them before the contract existed)
 - pass (fabx) #4897: after the slash the honest claim puts up twice the bond — 0.0202 OKB
 - pass (fabx) #4897: the honest result finalized: the miner's own output, not what FabX expects — miner gives 0, FabX expects 1
 - pass (fabx) #4897: the finalized output == TapeOut's own on-chain step()
 - pass (fabx) #2346: the liar was slashed (one strike) by the watcher — wrong step; the lie changed leaves 92, 107; 2 dissection round(s)
 - pass (fabx) #2346: the liar's bond was split: half to the watcher, half held for the treasury — 0.00505 OKB
-- pass (fabx) #2346: the restarted watcher took the game over from the chain's logs and finished it — eth_getLogs calls 1077 (1 refused as over 100 blocks, 1076 walked in chunks, 1075 of them before the contract existed)
+- pass (fabx) #2346: the restarted watcher took the game over from the chain's logs and finished it — eth_getLogs calls 1078 (1 refused as over 100 blocks, 1077 walked in chunks, 1076 of them before the contract existed)
 - pass (fabx) #2346: after the slash the honest claim puts up twice the bond — 0.0202 OKB
 - pass (fabx) #2346: the honest result finalized: the miner's own output, not what FabX expects — miner gives 10000000000, FabX expects 00000000001
 - pass (fabx) #2346: the finalized output == TapeOut's own on-chain step()
@@ -68,6 +68,26 @@ Gas is what the fork measured (the same EVM rules, Cancun). The OKB figures pric
 - pass (edges) a second withdraw is refused
 - pass (edges) sweep sends the treasury its half of every slashed bond — 0.01515 OKB
 - pass (edges) after every job settled, the contract holds nothing — 0.0 OKB left
+- pass (certificates) deploy-certificates.js refuses no --mainnet on chain 196 — refusing to deploy: chain 196 is X Layer mainnet: pass --mainnet as well if you mean it
+- pass (certificates) deploy-certificates.js refuses the netlist guard turned off on chain 196 — refusing to deploy: the netlist guard must be on for mainnet (the registry is immutable): drop --no-netlist-check
+- pass (certificates) deploy-certificates.js refuses no confirmation (no terminal, no --yes) on chain 196 — refusing to deploy: X Layer mainnet needs a confirmation; check the parameters above and rerun with --yes
+- pass (certificates) no refused Certificates deploy sent a transaction
+- pass (certificates) the Certificates deploy succeeds on the fork, with the netlist guard ON — Certificates: 0xdFe920BB88DA209Ad30bA09c835B4B96a11C6E32 (tx 0xfa5e2b4ec5b816ae2fb5e2e1d1bbbed5a8a594ce3b249ef4e9b723f638a72d01, 712189 gas, block 77357136)
+- pass (certificates) the registry is immutable and takes no money: guard on, no owner, no payable function, no receive — 3045 bytes of runtime, deploy 712,189 gas
+- pass (certificates) the registry refuses a tampered netlistHash: nothing filed — refusing: the registry would refuse 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6#2346: NetlistMismatch(0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6, 2346, 0xd25b390
+- pass (certificates) the registry refuses a circuit id TapeOut does not have: nothing filed — refusing: the registry would refuse 0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6#99999999: NoNetlist(0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6, 99999999). Nothin
+- pass (certificates) the registry refuses an address that is no processor: nothing filed — refusing: the registry would refuse 0x37f9675f640d3e72a0eb765e8f626f47d0edee24#2346: NoNetlist(0x37F9675f640d3e72A0eb765E8F626F47D0EdeE24, 2346). Nothing was se
+- pass (certificates) attest-certificates.js refuses chain 196 without --mainnet, and without a confirmation
+- pass (certificates) no refused filing sent a transaction — only the deploy
+- pass (certificates) attest-certificates.js files the certificates — filed 60 records, 10157586 gas, 169293 per record; spent 0.010158 OKB
+- pass (certificates) 60 records filed in 3 transactions — 10,157,586 gas, 169,293 per record, 9.2 min
+- pass (certificates) every record read back from the registry equals its certificate (60, all fields)
+- pass (certificates) every record carries the netlist-checked flag: the contract compared it with the real TapeOut — 60 of 60
+- pass (certificates) #4890: the on-chain record says failed at vector 0, cycle 0 — 240/256 official vectors pass
+- pass (certificates) #4897: the on-chain record says failed at vector 0, cycle 0 — 240/256 official vectors pass
+- pass (certificates) #2346: the on-chain record says failed at vector 17, cycle 4 — 221/256 official vectors pass
+- pass (certificates) records are keyed by attester: a second attester files its own and the first one's is unchanged — 171180 gas for a single filing
+- pass (certificates) the cost of a filing is a fixed part plus the netlist bytes read (a two-term fit of the batches) — 131,864 gas a record + 11.9 gas a netlist byte; worst batch off by 2.2%
 
 </details>
 
@@ -93,7 +113,7 @@ Circuit #5 on TapeOut's real processor (64 REFs to the 57-gate cell rule, 3,712 
 | #4897 | GC-014 | 1 | 6 | `1` | `0` | 1,346,176 |
 | #2346 | GC-094 | 5 | 92, 107 | `00000000001` | `10000000000` | 1,800,531 |
 
-**Watcher restart mid-dispute (the 1 Dec testnet bug).** For each miner the watcher process was replaced by a new one with no memory of the game (after its challenge for the first miner, after its first pick for the others), behind a proxy that, like X Layer's public RPC, refuses `eth_getLogs` over 100 blocks. The new watcher found its game from the chain, replayed the claimant's reveals from the logs in chunks (`queryLogs` in `src/chain.js`) and won it. 3 restarts; 3 `eth_getLogs` ranges refused as over 100 blocks, then 1,150, 1,113, 1,076 chunked calls (one count per restart; 3,336 of the 3,339 ended before the contract existed and were answered by the proxy). A restarted watcher looks back 34 windows, 34 hours at 3,600 s, which on X Layer's 1 s blocks is about 122,400 blocks, **about 1,200 chunked calls per restart**. At a few tenths of a second a call that is minutes, inside a 3,600 s move deadline, paid once per restart. It is a real cost on mainnet and the one thing here a fork cannot time.
+**Watcher restart mid-dispute (the 1 Dec testnet bug).** For each miner the watcher process was replaced by a new one with no memory of the game (after its challenge for the first miner, after its first pick for the others), behind a proxy that, like X Layer's public RPC, refuses `eth_getLogs` over 100 blocks. The new watcher found its game from the chain, replayed the claimant's reveals from the logs in chunks (`queryLogs` in `src/chain.js`) and won it. 3 restarts; 3 `eth_getLogs` ranges refused as over 100 blocks, then 1,151, 1,114, 1,077 chunked calls (one count per restart; 3,339 of the 3,342 ended before the contract existed and were answered by the proxy). A restarted watcher looks back 34 windows, 34 hours at 3,600 s, which on X Layer's 1 s blocks is about 122,400 blocks, **about 1,200 chunked calls per restart**. At a few tenths of a second a call that is minutes, inside a 3,600 s move deadline, paid once per restart. It is a real cost on mainnet and the one thing here a fork cannot time.
 
 ### 4. Withdraw, cancel, sweep, bytecode
 
@@ -102,11 +122,26 @@ Circuit #5 on TapeOut's real processor (64 REFs to the 57-gate cell rule, 3,712 
 - **sweep**: the treasury's half of every slashed bond reaches the treasury; with every job settled the contract holds 0 OKB.
 - **bytecode guard**: 23,586 bytes of runtime, 990 spare.
 
+### 5. The Certificates registry
+
+[contracts/Certificates.sol](../contracts/Certificates.sol) (an open, immutable record of circuit verdicts, no owner, no money) deployed with the netlist guard **on**, by [scripts/deploy-certificates.js](../scripts/deploy-certificates.js), which refuses chain 196 without `--mainnet`, without the guard and without a confirmation. The runtime is 3,045 bytes. [scripts/attest-certificates.js](../scripts/attest-certificates.js) then filed a sample of **60 FabX miner certificates** in 3 transactions of up to 20 against the real TapeOut: for each record the contract reads the circuit's netlist from the real processor, hashes it and requires it to equal the record's `netlistHash`. A tampered hash, a circuit id TapeOut does not have and an address that is no processor were each refused with nothing filed. Every record read back from the chain equals its certificate in every field, and each carries the netlist-checked flag. Records are keyed by attester: a second attester filed the same circuit without touching the first one's record.
+
+| | Gas | OKB at 0.0200 gwei |
+|---|---:|---:|
+| Deploy the registry (once) | 712,189 | 0.0000142 |
+| **60 records, 3 transactions (measured)** | 10,157,586 | **0.000203** |
+| One record, on average | 169,293 | 0.00000339 |
+| The largest batch (20 records) | 4,606,002 | 0.000092 |
+| For all 1,317 certificates (projected: 131,864 gas a record + 11.9 gas a netlist byte over their 943,951 netlist bytes) | 184,925,760 | 0.003699 |
+| For one record per covered miner, `--covered` (7,027 records, one per miner, projected from the same fit) | 974,829,549 | 0.019497 |
+
+The gas is the fork's measurement (same EVM rules, the real TapeOut netlist reads included), so it is exact for the contract; the price is today's. X Layer's receipts showed no L1 data fee on the v1 deploy, but a calldata-heavy filing is the thing to measure first on the testnet (about 223M gas for the 1,317). The filing took 9.3 minutes on the fork, almost all of it the fork fetching each netlist from mainnet one read at a time.
+
 ## Gas per step
 
 | Step | Who | Gas | OKB at 0.0200 gwei |
 |---|---|---:|---:|
-| **Deploy Overclock v2** | deployer | 5,153,868 | 0.0001031 |
+| **Deploy Overclock v2** | deployer | 5,153,880 | 0.0001031 |
 | *Life board* | | | |
 | posts the Life job: 40 generations | poster | 686,078 | 0.0000137 |
 | commits to its claim | operator | 45,128 | 0.0000009 |
@@ -136,7 +171,7 @@ Fee per job 0.0001 OKB, minimum bond 0.0100 OKB, bond rate 100% of the fee, so *
 
 | What | Gas | OKB |
 |---|---:|---:|
-| Deploy v2 (once) | 5,153,868 | 0.0001031 |
+| Deploy v2 (once) | 5,153,880 | 0.0001031 |
 | One honest 40-generation Life job, poster side (post) | 686,078 | 0.0000137 |
 | One honest 40-generation Life job, operator side (commit, claim, finalize) | 283,669 | 0.0000057 |
 | **One honest job, both sides** | 969,747 | **0.0000194** (plus the 0.0001 fee, which goes to the operator less the 2% cut) |

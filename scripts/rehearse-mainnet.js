@@ -36,6 +36,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Contract, JsonRpcProvider, Wallet, formatEther, parseEther } from 'ethers';
+import http from 'node:http';
+import https from 'node:https';
+// The fork is a local node that goes quiet for a minute at a time (70 s of serial step() calls); a kept-alive socket it
+// has dropped meanwhile surfaces as an uncaught ECONNRESET. No connection reuse, so each request opens its own.
+http.globalAgent = new http.Agent({ keepAlive: false });
+https.globalAgent = new https.Agent({ keepAlive: false });
 import { artifact, loadCircuit, readJob, queryLogs } from '../src/chain.js';
 import { Operator, Challenger } from '../src/agents.js';
 import { Tree, traceJob, layout } from '../src/trace.js';
