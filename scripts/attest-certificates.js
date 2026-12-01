@@ -23,6 +23,8 @@
 //   --dir <path>             certificates (default docs/certificates)
 //   --batch <n>              records per transaction (default 20; halved when a batch would exceed --max-batch-gas)
 //   --max-batch-gas <gas>    default 6000000
+//   --covered                also file a record for every other miner a certificate covers (same challenge and
+//                            netlist), each under its own circuit id: 7,027 records instead of 1,317
 //   --check-filed            also ask the chain what is filed (after a lost state file)
 //   --only <ids>             comma list of circuit ids; --limit <n> the first n of what is left
 //   --uri-base <url>         where the JSON files are published (default the repository's docs/certificates/ on GitHub)
@@ -44,7 +46,7 @@ import { readDeployment } from '../src/config.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TESTNET = 1952;
 const EXPLORER = { [TESTNET]: 'https://www.oklink.com/x-layer-testnet' };
-const FLAGS = new Set(['check-filed', 'dry-run', 'mainnet', 'yes', 'unchecked-netlist', 'no-verify-source', 'snapshot-only', 'help']);
+const FLAGS = new Set(['covered', 'check-filed', 'dry-run', 'mainnet', 'yes', 'unchecked-netlist', 'no-verify-source', 'snapshot-only', 'help']);
 const opts = {};
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
@@ -90,9 +92,17 @@ if (registry && (await provider.getCode(registry)) === '0x') {
 
 const dir = resolve(opts.dir ?? join(ROOT, 'docs/certificates'));
 const uriBase = opts['uri-base'] ?? 'https://github.com/nice-bills/overclock/blob/main/docs/certificates/';
-let items = readdirSync(dir).filter((f) => f.endsWith('.json')).map((file) => {
+let items = readdirSync(dir).filter((f) => f.endsWith('.json')).flatMap((file) => {
   const raw = readFileSync(join(dir, file));
-  return { file, a: attestationOf(raw, { uri: uriBase + encodeURIComponent(file) }) };
+  const a = attestationOf(raw, { uri: uriBase + encodeURIComponent(file) });
+  const out = [{ file, a }];
+  if (opts.covered) {
+    // the same verdict for every other miner with this netlist and challenge (shape.covers), each under its own id
+    for (const x of JSON.parse(raw.toString('utf8')).shape?.covers ?? []) {
+      if (getAddress(x.processor) === a.processor && BigInt(x.id) !== a.circuitId) out.push({ file, a: { ...a, circuitId: BigInt(x.id) } });
+    }
+  }
+  return out;
 }).sort((x, y) => (x.a.processor < y.a.processor ? -1 : x.a.processor > y.a.processor ? 1 : Number(x.a.circuitId - y.a.circuitId)));
 if (opts.only) { const want = new Set(String(opts.only).split(',').map((s) => BigInt(s.trim()))); items = items.filter((x) => want.has(x.a.circuitId)); }
 if (!items.length) fail(`no certificates found in ${dir}`);

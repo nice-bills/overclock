@@ -13,8 +13,11 @@ import { readJob, CIRCUITS_ABI } from '../../../src/chain.js';
 import { Challenger } from '../../../src/agents.js';
 import { pack, unpack, hexToBytes, bytesToHex } from '../../../src/tap02.js';
 import { OVERCLOCK_ABI } from './abi.js';
+import { readRecord, CERTIFICATES_ABI } from '../../../src/certificates-onchain.js';
 
-export { OVERCLOCK_ABI };
+export { OVERCLOCK_ABI, CERTIFICATES_ABI };
+/// Read one attester's latest record for a circuit from a Certificates registry (contracts/Certificates.sol); null when none.
+export { readRecord as readCertificateRecord };
 // Re-exported so an app can go further (run its own operator or watcher) without a second import.
 export { Operator, Challenger } from '../../../src/agents.js';
 export { loadCircuit, readJob, artifact } from '../../../src/chain.js';
@@ -67,7 +70,9 @@ let localJobs = 0;
 ///   overclock address of the Overclock contract
 ///   abi      optional: the full ABI (build/Overclock.json) if you want `client.contract` to reach every method
 ///   stream   optional: options for the streaming trace engine used on very large jobs (src/stream-trace.js)
-export function connect({ signer, provider, overclock, abi = OVERCLOCK_ABI, stream } = {}) {
+///   certificates  optional: the Certificates registry to read verdicts from, as an address or { registry, attesters: [address, ...] }
+///            (records are filed per attester, so name whom you trust; the first attester with a record wins)
+export function connect({ signer, provider, overclock, abi = OVERCLOCK_ABI, stream, certificates } = {}) {
   const runner = signer ?? provider;
   if (!runner) throw new TypeError('connect: pass a signer or a provider');
   if (!overclock) throw new TypeError('connect: pass the Overclock contract address');
@@ -246,5 +251,24 @@ export function connect({ signer, provider, overclock, abi = OVERCLOCK_ABI, stre
     }
   }
 
-  return { contract: oc, address: overclock, postJob, getJob, watchJob, finalize, getResult, runLocally, verifyClaim };
+  /// The on-chain certificate of a circuit (a FabX miner, say) from the Certificates registry: what an attester filed
+  /// about the netlist TapeOut holds. Resolves null when none of the attesters has filed one.
+  ///   { attester, processor, circuitId, verdict: 'certified' | 'failed' | 'unsound-reference', challenge,
+  ///     checked: 'every input' | 'sampled sequences', netlistHash, netlistCheckedOnChain, vectorsRoot,
+  ///     official: { passed, total }, firstFailure?: { vector, cycle }, job?: { overclock, chainId, jobId }, certHash, filedAt }
+  ///   options  { attester | attesters, registry }: override what connect({ certificates }) says
+  async function readCertificate(processor, circuitId, { attester, attesters, registry } = {}) {
+    const cfg = typeof certificates === 'string' ? { registry: certificates } : (certificates ?? {});
+    const reg = registry ?? cfg.registry;
+    if (!reg) throw new TypeError('readCertificate: connect({ certificates }) or pass registry');
+    const who = attester ? [attester] : (attesters ?? cfg.attesters ?? (cfg.attester ? [cfg.attester] : []));
+    if (!who.length) throw new TypeError('readCertificate: records are filed per attester; name whom you trust (attester)');
+    for (const a of who) {
+      const rec = await readRecord(chain, reg, a, processor, circuitId);
+      if (rec) return rec;
+    }
+    return null;
+  }
+
+  return { contract: oc, address: overclock, postJob, getJob, watchJob, finalize, getResult, runLocally, verifyClaim, readCertificate };
 }

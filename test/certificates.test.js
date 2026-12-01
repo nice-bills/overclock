@@ -140,6 +140,22 @@ describe('Certificates registry', () => {
     await assert.rejects(alice.attestMany.staticCall([batch[0], { ...batch[1], netlistHash: keccak256('0x02') }]));
   });
 
+  test('overclock-js readCertificate reads the record, trying the attesters in the order given', async () => {
+    const { connect } = await import('../packages/overclock-js/src/index.js');
+    const registry = await guarded.getAddress();
+    const stranger = Wallet.createRandom().address;
+    const app = connect({ provider: s.provider, overclock: s.overclock, certificates: { registry, attesters: [stranger, s.owner.address] } });
+    const rec = await app.readCertificate(s.processor, ids.design);
+    assert.equal(rec.attester, s.owner.address, 'the first attester with a record');
+    assert.equal(rec.verdict, 'failed');
+    assert.deepEqual(rec.firstFailure, { vector: 17, cycle: 4 });
+    assert.equal(rec.netlistCheckedOnChain, true);
+    assert.equal(await app.readCertificate(s.processor, 9999), null, 'nothing filed');
+    assert.equal((await app.readCertificate(s.processor, ids.design, { attester: bob.runner.address })).attester, bob.runner.address);
+    await assert.rejects(connect({ provider: s.provider, overclock: s.overclock }).readCertificate(s.processor, ids.design), /connect\(\{ certificates \}\)/);
+    await assert.rejects(connect({ provider: s.provider, overclock: s.overclock, certificates: registry }).readCertificate(s.processor, ids.design), /name whom you trust/);
+  });
+
   test('ether sent to the registry is refused', async () => {
     await assert.rejects(s.owner.sendTransaction({ to: await guarded.getAddress(), value: parseEther('0.001') }));
     await assert.rejects(s.owner.sendTransaction({ to: await guarded.getAddress(), value: 0n, data: '0x12345678' }));

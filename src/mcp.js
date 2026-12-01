@@ -25,6 +25,7 @@ import { ownerScanner } from './owners.js';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { certificateFilename, mainnetSource, verifyMiner, MINER_PROCESSOR, MAINNET_CHAIN_ID } from './certify.js';
+import { readRecord } from './certificates-onchain.js';
 
 const ZERO = '0x0000000000000000000000000000000000000000';
 const hex = z.string().regex(/^0x([0-9a-fA-F]{2})*$/, 'a 0x-prefixed hex string of whole bytes');
@@ -207,11 +208,49 @@ export function createServer(ctx) {
     return { processor, id, beats, outputs: bytesToHex(pack(t.outputs)), finalState: bytesToHex(pack(t.newState)), traceRoot: new Tree(t.leaves).root, traceLeaves: t.n };
   }
 
+  // The on-chain copy of a verdict (contracts/Certificates.sol), when this server knows a registry (CERTIFICATES, or
+  // deployments/<chainId>.json "certificates"). Records are keyed by who filed them, so the attesters to read come from the call,
+  // else ctx.certificateAttesters (CERTIFICATE_ATTESTERS), else the attester of docs/certificates-on-chain.json on this chain.
+  const certificateAttesters = async () => {
+    if (ctx.certificateAttesters?.length) return ctx.certificateAttesters;
+    try {
+      const snap = JSON.parse(readFileSync(join(repo, 'docs/certificates-on-chain.json'), 'utf8'));
+      if (snap.chainId === Number((await ctx.provider.getNetwork()).chainId) && /^0x[0-9a-fA-F]{40}$/.test(snap.attester ?? '')) return [snap.attester];
+    } catch { /* no snapshot */ }
+    return [];
+  };
+  async function onChainCertificate(processor, id, saved, attester) {
+    if (!ctx.certificates) return null;
+    const registry = ctx.certificates, chainId = Number((await ctx.provider.getNetwork()).chainId);
+    const attesters = attester ? [attester] : await certificateAttesters();
+    if (!attesters.length) return { registry, chainId, records: [], note: 'No attester to read: records are filed per attester. Pass attester (an address) to choose whom to trust.' };
+    const records = [];
+    for (const a of attesters) {
+      try {
+        let rec = await readRecord(ctx.provider, registry, a, processor, id);
+        // a certificate covers every miner with the same challenge and netlist; the registry holds it under the id that was checked
+        if (!rec && saved?.coversThis) {
+          rec = await readRecord(ctx.provider, registry, a, saved.design.processor, saved.design.id);
+          if (rec) rec = { ...rec, sameNetlistAs: { processor: saved.design.processor, id: saved.design.id }, note: `Filed under #${saved.design.id}, which has exactly this miner's netlist and challenge.` };
+        }
+        records.push(rec ?? { attester: a, status: 'no record filed by this attester' });
+      } catch (e) { records.push({ attester: a, error: e.shortMessage ?? e.message }); }
+    }
+    return { registry, chainId, records };
+  }
+
   server.registerTool('get_certificate', {
     title: 'Get a circuit certificate',
-    description: 'The saved certificate for a circuit (a FabX miner, say): the verdict (certified, failed or unsound-reference), the official-vector counts, and for a failure the first failing vector and cycle, plus the Overclock job that settled it. Free.',
-    inputSchema: { processor: address, id: z.number().int().min(1) },
-  }, safe(async ({ processor, id }) => certificateSummary(certificate(processor, id)) ?? { status: 'not certified', message: `No saved certificate for ${processor}#${id}. certify checks a FabX miner now.` }));
+    description: 'The certificate for a circuit (a FabX miner, say): the verdict (certified, failed or unsound-reference), the official-vector counts, and for a failure the first failing vector and cycle, plus the Overclock job that settled it. When this server knows a Certificates registry on X Layer it also returns the on-chain record (onChain), which any app can read the same way; records are filed per attester, so pass attester to choose whom to read. Free.',
+    inputSchema: { processor: address, id: z.number().int().min(1), attester: address.optional().describe('whose on-chain record to read (default: the attester this server knows)') },
+  }, safe(async ({ processor, id, attester }) => {
+    const saved = certificate(processor, id);
+    const onChain = await onChainCertificate(processor, id, saved, attester);
+    const summary = certificateSummary(saved);
+    if (summary) return { ...summary, ...(onChain ? { onChain } : {}) };
+    if (onChain?.records.some((r) => r.verdict)) return { status: 'recorded on-chain only', onChain };
+    return { status: 'not certified', message: `No saved certificate for ${processor}#${id}. certify checks a FabX miner now.`, ...(onChain ? { onChain } : {}) };
+  }));
 
   server.registerTool('certify', {
     title: 'Certify a FabX miner',

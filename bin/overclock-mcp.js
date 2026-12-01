@@ -79,6 +79,8 @@ const ctx = {
   spend: { maxFee: env('OVERCLOCK_MAX_FEE'), maxPerDay: env('OVERCLOCK_MAX_PER_DAY') },
   provider, signer, wallet, readOnly, approvalWaitMs: env('OVERCLOCK_APPROVAL_WAIT_MS') && Number(env('OVERCLOCK_APPROVAL_WAIT_MS')),
   overclock: resolved.overclock, factory: resolved.factory, machines: resolved.machines,
+  certificates: resolved.certificates, // the Certificates registry (contracts/Certificates.sol): get_certificate also returns the on-chain record
+  certificateAttesters: env('CERTIFICATE_ATTESTERS')?.split(',').map((x) => x.trim()).filter(Boolean), // whose records to read (default: the attester of docs/certificates-on-chain.json)
   world: env('WORLD') ?? dep.world?.address,
   processors: env('PROCESSORS')?.split(',').map((x) => x.trim()).filter(Boolean), // find_my_circuits searches these (default: the ready-made machines' processor, and FabX's miner contract on X Layer)
 };
