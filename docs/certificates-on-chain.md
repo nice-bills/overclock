@@ -4,7 +4,7 @@
 
 ## What it is
 
-[`contracts/Certificates.sol`](../contracts/Certificates.sol): an open registry of verdicts about TapeOut circuits. Anyone may file a record; there is no owner, no upgrade path, no fee and no money in it (no payable function, no `receive`, no `fallback`). It is 3.1 KB of creation code.
+[`contracts/Certificates.sol`](../contracts/Certificates.sol): an open registry of verdicts about TapeOut circuits. Anyone may file a record; there is no owner, no upgrade path, no fee and no money in it (no payable function, no `receive`, no `fallback`). It is 3,045 bytes of runtime code.
 
 A record is **a claim by its attester, not a fact**. It is keyed by `(attester, processor, circuitId)`, so a reader chooses whom to trust: FabX can read the records Overclock filed, TapeOut can read FabX's own, a wallet can show a badge only for attesters its user picked.
 
@@ -65,7 +65,21 @@ The key comes from `--key-file` or `$PRIVATE_KEY`, never from the command line; 
 
 ## What it costs
 
-__COST__
+Gas is measured on the fork of X Layer mainnet (same EVM rules, real TapeOut netlist reads); the price is the read-only `eth_gasPrice` on 1 Dec 2026, about **0.02 gwei** on both networks. Full table: [mainnet-rehearsal.md](mainnet-rehearsal.md) section 5.
+
+| | Gas | OKB at 0.02 gwei |
+|---|---:|---:|
+| Deploy the registry (once) | 712,189 | 0.0000142 |
+| One record (measured, guard on, mean of 60) | 169,293 | 0.0000034 |
+| One record, filed alone | 171,180 | 0.0000034 |
+| A batch of 20 (the largest measured) | 4,606,002 | 0.000092 |
+| **All 1,317 on mainnet, guard on** (projected: 131,864 gas a record + 11.9 gas per netlist byte, 943,951 bytes) | 184.9M | **0.0037** |
+| **All 1,317 on testnet, guard off** (`--dry-run`, read-only estimate) | 156.3M | **0.0031** |
+| `--covered`, one record per covered miner (7,027), mainnet | 974.8M | 0.0195 |
+
+- A guarded record costs more with a bigger netlist (11.9 gas a byte read and hashed); the fit is within 2.2% on every measured batch.
+- Storage is five 32-byte words a record (about 110k of the gas); the URI and failing input are in the event only.
+- Not included: any L1 data fee X Layer may add for calldata. The v1 receipts showed none, but the 1,317 filings are calldata-heavy, so measure with the first batch (it prints gas and OKB spent) before sending the rest.
 
 ## What this does not do
 
