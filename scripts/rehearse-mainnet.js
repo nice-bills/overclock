@@ -102,7 +102,8 @@ log(`fork of X Layer (chain 196) at ${url}, block ${forkBlock}`);
 const steps = []; // every transaction: { phase, who, what, fn, gas, tx }
 const checks = []; // every claim this run makes, with what it was compared with
 let phase = 'setup';
-let peakLocked = 0n; // the most OKB the contract held at once (bonds and fees in play)
+let peakLocked = 0n; // the most OKB the contract held at once for one job (bonds, fees and that dispute's slashed half), `base` aside
+let base = 0n; // slashed shares of earlier disputes, waiting for the sweep: not in play
 let oc = null; // the Overclock contract, once deployed
 const check = (name, ok, detail = '') => {
   checks.push({ phase, name, ok: !!ok, detail });
@@ -110,7 +111,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) throw new Error(`check failed: ${name}${detail ? ` (${detail})` : ''}`);
 };
 const step = (who, what, rc, fn = null) => steps.push({ phase, who, what, fn, gas: Number(rc.gasUsed ?? rc.gas), tx: rc.hash ?? rc.tx });
-const sample = async () => { if (oc) { const b = await provider.getBalance(await oc.getAddress()); if (b > peakLocked) peakLocked = b; } };
+const sample = async () => { if (oc && phase !== 'edges') { const b = (await provider.getBalance(await oc.getAddress())) - base; if (b > peakLocked) peakLocked = b; } };
 const wait = async (who, what, txp, fn) => { const rc = await (await txp).wait(); step(who, what, rc, fn); await sample(); return rc; };
 const agentLog = (e) => { if (e.tx) step(e.who, e.what, e, e.fn); else if (e.level === 'error') log(`${e.who}: ${e.what}`); };
 const warp = async (s) => { await provider.send('evm_increaseTime', [s]); await provider.send('evm_mine', []); };
@@ -308,6 +309,7 @@ for (const [n, m] of plans.entries()) {
   const mark = steps.length;
   const jobId = await postJob(who.poster, 'poster', `posts job on #${m.id} (${m.task}), ${m.beats} beat${m.beats > 1 ? 's' : ''}, FabX vector #${m.vector.index}`, MINER_PROCESSOR, m.id, bytesToHex(pack(m.inputBits)), stateOf(m.nState), m.beats, true);
   const treasuryBefore = await oc.slashed();
+  base = treasuryBefore;
   // the liar claims what FabX expects, as if the miner passed
   const liar = mkAgent(Operator, 'liar', who.liar, { commit: false });
   liar.mine.set(jobId, 'lie');
@@ -322,7 +324,7 @@ for (const [n, m] of plans.entries()) {
   let restarts_ = 0;
   watcher.only = new Set([jobId]);
   let restartedAt = 0, adopted = false;
-  const walked0 = capped.chunks;
+  const [calls0, walked0, skipped0, refused0] = [capped.calls, capped.chunks, capped.skipped, capped.refused];
   const moves = () => steps.slice(mark).filter((s) => s.who === 'watcher' && ['challenge', 'pick16'].includes(s.fn)).length;
   for (let i = 0; i < 80 && Number(await oc.strikes(jobId)) === 0; i++) {
     await watcher.tick();
@@ -341,9 +343,9 @@ for (const [n, m] of plans.entries()) {
   }
   const strikes = Number(await oc.strikes(jobId));
   const resolved = (await queryLogs(oc, oc.filters.Resolved(jobId), forkBlock)).map((e) => ({ winner: e.args.winner, reason: e.args.reason }));
-  check(`#${m.id}: the liar was slashed (one strike) by the watcher`, strikes === 1 && resolved.some((r) => r.winner.toLowerCase() === who.watcher.address.toLowerCase()), `${resolved.map((r) => r.reason).join(', ')}; the lie changed leaf${m.faults.length > 1 ? 'es' : ''} ${m.faults.join(', ')}; ${steps.slice(mark).filter((s) => s.fn === 'reveal16').length} dissection round(s)`);
+  check(`#${m.id}: the liar was slashed (one strike) by the watcher`, strikes === 1 && resolved.some((r) => r.winner.toLowerCase() === who.watcher.address.toLowerCase()), `${resolved.map((r) => r.reason).join(', ')}; the lie changed ${m.faults.length > 1 ? 'leaves' : 'leaf'} ${m.faults.join(', ')}; ${steps.slice(mark).filter((s) => s.fn === 'reveal16').length} dissection round(s)`);
   check(`#${m.id}: the liar's bond was split: half to the watcher, half held for the treasury`, (await oc.slashed()) - treasuryBefore === bond0 - bond0 / 2n, `${formatEther(bond0 - bond0 / 2n)} OKB`);
-  check(`#${m.id}: the restarted watcher took the game over from the chain's logs and finished it`, restarts_ > 0 && adopted, `eth_getLogs calls ${capped.calls} (${capped.refused} refused as over 100 blocks, ${capped.chunks - walked0} walked in chunks, ${capped.skipped} of them before the contract existed)`);
+  check(`#${m.id}: the restarted watcher took the game over from the chain's logs and finished it`, restarts_ > 0 && adopted, `eth_getLogs calls ${capped.calls - calls0} (${capped.refused - refused0} refused as over 100 blocks, ${capped.chunks - walked0} walked in chunks, ${capped.skipped - skipped0} of them before the contract existed)`);
 
   // an honest claim (now at twice the bond), the window passes, finalize; the watcher's wallet plays the honest operator as in fabx-on-chain
   const honest = mkAgent(Operator, 'watcher', who.watcher);
@@ -361,7 +363,7 @@ for (const [n, m] of plans.entries()) {
   let st = stateOf(m.nState), last;
   for (let b = 0; b < m.beats; b++) last = await minerCpu.step(m.id, st, bytesToHex(pack(m.inputBits.slice(b * m.nIn, (b + 1) * m.nIn)))), st = last[0];
   check(`#${m.id}: the finalized output == TapeOut's own on-chain step()`, hexEq(outputs, last[1]));
-  results.push({ id: m.id, task: m.task, jobId, beats: m.beats, gates: m.gates, faults: m.faults, vector: m.vector, expected: m.expected.join(''), minerOutput: finalBits, gas: steps.slice(mark).reduce((a, s) => a + s.gas, 0) });
+  results.push({ id: m.id, task: m.task, jobId, getLogs: { calls: capped.calls - calls0, refused: capped.refused - refused0, chunks: capped.chunks - walked0, skipped: capped.skipped - skipped0 }, beats: m.beats, gates: m.gates, faults: m.faults, vector: m.vector, expected: m.expected.join(''), minerOutput: finalBits, gas: steps.slice(mark).reduce((a, s) => a + s.gas, 0) });
   await sample();
 }
 
@@ -515,7 +517,8 @@ function renderDoc(s) {
   L.push(`#4890, #4897 and #2346 on the real FabX miner processor, **not mirrored**: their netlists are read from the real contract and are byte-identical to the ones FabX's published vectors fail on. For each: a liar claims the output FabX expects, a watcher challenges, the 16-way dissection narrows it to one gate, and \`resolveLeaf\` reads the real netlist from TapeOut and proves that gate wrong. The liar's bond is split (half to the watcher, half held for the treasury), the next claim puts up twice the bond, and the miner's own output finalizes.`, '');
   L.push('| Miner | FabX challenge | Beats | Wrong leaves | FabX expects | Miner gives (finalized) | Gas (all roles, post to finalize) |', '|---|---|---:|---|---|---|---:|');
   for (const m of fabx) L.push(`| #${m.id} | ${m.task} | ${m.beats} | ${m.faults.join(', ')} | \`${m.expected}\` | \`${m.minerOutput}\` | ${n(m.gas)} |`);
-  L.push('', `**Watcher restart mid-dispute (the 1 Dec testnet bug).** For each miner the watcher process was replaced by a new one with no memory of the game (after its challenge for the first miner, after its first pick for the others), behind a proxy that, like X Layer's public RPC, refuses \`eth_getLogs\` over 100 blocks. The new watcher found its game from the chain, replayed the claimant's reveals from the logs in chunks (\`queryLogs\` in \`src/chain.js\`) and won it. ${n(s.restarts)} restart${s.restarts === 1 ? '' : 's'}, ${n(s.getLogs.calls)} \`eth_getLogs\` calls in all, ${n(s.getLogs.refused)} refused as too wide, ${n(s.getLogs.chunks)} walked in chunks of at most 100 blocks (${n(s.getLogs.skipped)} of those ended before the contract existed and were answered locally). A restarted watcher looks back 34 windows, 34 hours at 3,600 s, which on X Layer's 1 s blocks is about 122,400 blocks or **about 1,224 chunked calls per restart** (this run made more per restart because the fork's clock was moved ahead of the chain's). At a few tenths of a second a call, that is minutes, not hours, inside a 3,600 s move deadline, and it is paid once per restart.`, '');
+  const chunksPer = fabx.map((m) => n(m.getLogs.chunks)).join(', ');
+  L.push('', `**Watcher restart mid-dispute (the 1 Dec testnet bug).** For each miner the watcher process was replaced by a new one with no memory of the game (after its challenge for the first miner, after its first pick for the others), behind a proxy that, like X Layer's public RPC, refuses \`eth_getLogs\` over 100 blocks. The new watcher found its game from the chain, replayed the claimant's reveals from the logs in chunks (\`queryLogs\` in \`src/chain.js\`) and won it. ${n(s.restarts)} restart${s.restarts === 1 ? '' : 's'}; ${n(s.getLogs.refused)} \`eth_getLogs\` ranges refused as over 100 blocks, then ${chunksPer} chunked calls (one count per restart; ${n(s.getLogs.skipped)} of the ${n(s.getLogs.chunks)} ended before the contract existed and were answered by the proxy). A restarted watcher looks back 34 windows, 34 hours at 3,600 s, which on X Layer's 1 s blocks is about 122,400 blocks, **about 1,200 chunked calls per restart**. At a few tenths of a second a call that is minutes, inside a 3,600 s move deadline, paid once per restart. It is a real cost on mainnet and the one thing here a fork cannot time.`, '');
   L.push('### 4. Withdraw, cancel, sweep, bytecode', '');
   L.push(`- **cancel**: refused at once, refused 30 s short of 4 windows (\`CANCEL_WINDOWS\`), refused for anyone but the poster, then refunds the whole fee; a cancelled job takes no claim.`);
   L.push(`- **withdraw**: a refund sent to an address that refuses money is credited to the \`owed\` ledger instead of being lost; only that address can withdraw it, to any address, once.`);
@@ -544,7 +547,7 @@ function renderDoc(s) {
   L.push(`| The honest claim and finalize after a dispute | ${n(avg(honestTail))} | ${o(avg(honestTail))} |`);
   L.push(`| Posting one of those jobs | ${n(avg(postGas))} | ${o(avg(postGas))} |`, '');
   L.push(`**What a watcher earns.** It locks ${w(lockWei, 6)} OKB to challenge and gets it back with half of the liar's bond: **${w(lockWei / 2n, 6)} OKB per catch**, against about ${o(avg(watcherDispute))} OKB of gas. The other ${w(lockWei - lockWei / 2n, 6)} OKB goes to the treasury (\`sweep\`). With \`--no-runner\` there is no jackpot pool.`, '');
-  L.push('**Bonds locked.** The most the contract held at one moment in this run was **' + `${w(peak, 6)} OKB** (the slashed share still to be swept plus the doubled honest claim). The disputes ran one after another; several at once would hold that much each.`, '');
+  L.push('**Bonds locked.** For one dispute the contract held at most **' + `${w(peak, 6)} OKB** at once: the job fee (${w(fee)}), the doubled honest claim (${w(2n * lockWei, 6)}) and the slashed half of the liar's bond (${w(lockWei / 2n, 6)}), which stays until someone calls \`sweep\`; during the dispute itself it is the fee plus two bonds (${w(fee + 2n * lockWei, 6)}). Several disputes at once hold that much each. A single wallet playing every role needs about this much at hand.`, '');
   L.push('## What the owner\'s budget allows', '');
   const gasDemo = s.deploy.gas + lifePost + lifeOp + avg(postGas + liarGas + watcherDispute + honestTail);
   L.push(`The deployer/treasury wallet holds **${w(budgetWei, 6)} OKB** (${s.budgetSource}).`, '');
