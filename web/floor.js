@@ -42,6 +42,8 @@
   // The certificate bundle. Its miners get a page (and an owner) even when they are small enough to be off the Floor; the
   // circuits it covers (same netlist, same challenge) share its verdict. `viaCert` keeps those off the Floor's grid and counts.
   const bundle = ((parse('certs-data') || {}).certs || []);
+  // Where the certificates are filed on X Layer (scripts/attest-certificates.js → docs/certificates-on-chain.json, inlined by the build)
+  const onchain = (parse('certs-data') || {}).onchain || null;
   const coverBy = new Map(); // circuit key → the bundled certificates that cover it
   const procName = (a) => { const p = census && census.machines && census.machines.procs.find((x) => x.a.toLowerCase() === String(a).toLowerCase()); return p ? p.n : ''; };
   for (const x of bundle) {
@@ -156,6 +158,11 @@
   const proofUrl = (x) => `${x.proof.explorer}/tx/${x.proof.leaf}`;
   const proofBtn = (x) => (x.proof ? `<a class="btn" href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')} <span class="arr">→</span></a>` : '');
   const proofText = (x) => (x.proof ? `<p class="muted">${T('Proved on X Layer testnet: a liar claimed {e}, which is what FabX expects, a watcher proved the one wrong gate on-chain (leaf {leaf}) and took the bond, and the miner\'s own output {g} finalized. TapeOut has no testnet, so this miner\'s mainnet netlist was copied byte for byte into a stand-in.', { e: esc(x.proof.claimed), leaf: fmt(x.proof.wrongLeaf), g: esc(x.proof.finalized) })} <a href="${x.proof.explorer}/tx/${x.proof.lie}" target="_blank" rel="noopener">${T('the lie')}</a> · <a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('the proof')}</a> · <a href="${x.proof.explorer}/tx/${x.proof.finalize}" target="_blank" rel="noopener">${T('the result')}</a></p>` : '');
+  // The record in the Certificates registry on X Layer: the batch transaction that filed it.
+  const recUrl = (x) => (onchain && x.rec !== undefined ? `${onchain.explorer}/tx/${onchain.txs[x.rec]}` : '');
+  const recLabel = () => (onchain && onchain.chainId === 196 ? T('Recorded on X Layer') : T('Recorded on X Layer (testnet)'));
+  const recBtn = (x) => (recUrl(x) ? `<a class="btn" href="${recUrl(x)}" target="_blank" rel="noopener">${T('On-chain record')} <span class="arr">→</span></a>` : '');
+  const recText = (x) => (recUrl(x) ? `<p class="muted"><b>${recLabel()}.</b> ${T('This verdict is filed in the Certificates registry, where any app, wallet or contract can read it.')}${onchain.checkNetlist ? '' : ' ' + T('TapeOut has no testnet, so the registry here stores the record without checking the netlist on-chain; the record says so.')} <a href="${recUrl(x)}" target="_blank" rel="noopener">${T('the transaction')}</a></p>` : '');
   // The certificate on a circuit's page: its own, or the one that covers it because the netlist is the same.
   function bundleCard(x, c) {
     const own = isOwn(x, c);
@@ -163,8 +170,9 @@
       <p>${verdictLine(x)}</p>
       ${own ? '' : `<p class="muted">${T('This miner has exactly the same netlist as miner <a href="{href}">#{id}</a>, which this certificate checked, so the verdict holds for it too.', { href: `#c/${x.proc}/${x.id}`, id: x.id })}</p>`}
       ${proofText(x)}
+      ${recText(x)}
       ${certKv(x)}
-      <div class="row">${proofBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
+      <div class="row">${proofBtn(x)}${recBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
   }
   let certFilter = 'all', certLimit = 100;
   function renderCerts() {
@@ -183,17 +191,21 @@
         <div class="fails">${shown.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
           <p class="what"><b>${failAt(x)}.</b> ${expectedGot(x)}</p>
           <p class="muted">${x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) })} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
-          <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
+          <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}${recBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
     const spec = (v, l) => `<div class="spec"><span class="v">${fmt(v)}</span><span class="label">${l}</span></div>`;
     const specs = `<div class="specs">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
       <p class="label">${T('Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).', { a: fmt(n('certified')), b: fmt(n('failed')), c: fmt(n('unsound-reference')) })}</p>`;
+    const filed = bundle.filter((x) => x.rec !== undefined).length;
+    const registry = onchain && filed ? `<section><div class="card onchain"><div class="top"><h3>${recLabel()}</h3><span class="tag ok">${T('{n} of {m} certificates', { n: fmt(filed), m: fmt(bundle.length) })}</span></div>
+        <p>${T('Each verdict is filed in the Certificates registry on X Layer, keyed by who attested, the processor and the circuit id, so any app, wallet or contract can read it with one call and choose whom to trust.')}${onchain.checkNetlist ? '' : ' ' + T('TapeOut has no testnet, so this registry stores the records about mainnet circuits without checking the netlist on-chain, and each record says so; the same contract deployed on mainnet, where TapeOut lives, would check every record against TapeOut (not deployed there yet).')}</p>
+        <dl class="kv"><dt>${T('Registry')}</dt><dd><a href="${onchain.explorer}/address/${onchain.registry}" target="_blank" rel="noopener">${short(onchain.registry)}</a></dd>${onchain.attester ? `<dt>${T('Filed by')}</dt><dd><a href="${onchain.explorer}/address/${onchain.attester}" target="_blank" rel="noopener">${short(onchain.attester)}</a></dd>` : ''}<dt>${T('Transactions')}</dt><dd>${fmt(onchain.txs.length)}</dd></dl></div></section>` : '';
     const list = certFilter === 'all' ? sorted : sorted.filter((x) => x.verdict === certFilter);
     const rows = list.slice(0, certLimit).map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a>${x.covers.length > 1 ? `<small>${T('{n} miners', { n: fmt(x.covers.length) })}</small>` : ''}</td>
       <td>${esc(x.task)}<small class="tname">${taskName(x)}</small></td>
       <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small>${x.proof ? `<small><a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')}</a></small>` : ''}</td>
-      <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a></td></tr>`).join('');
+      <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a>${recUrl(x) ? ` · <a href="${recUrl(x)}" target="_blank" rel="noopener">${T('on-chain')}</a>` : ''}</td></tr>`).join('');
     const btn = (f, label) => `<button type="button" data-cf="${f}" aria-pressed="${certFilter === f}">${label}</button>`;
-    el.innerHTML = `${finding}${specs}
+    el.innerHTML = `${finding}${specs}${registry}
       <section><div class="sec-head"><h2>${T('Every certificate')}</h2><p class="label">${T('Issued on a local test chain: they are computed off-chain and cost nothing.')}</p></div>
         <div class="filters" id="certFilters">${btn('all', T('All'))}${btn('failed', T('Fail'))}${btn('certified', T('Certified'))}${btn('unsound-reference', T('Unsound reference'))}</div>
         <div class="log"><table class="certtable"><thead><tr><th>${T('Miner')}</th><th>${T('Challenge')}</th><th>${T('Verdict')}</th><th>${T('Checked')}</th><th>${T('Owner')}</th><th>${T('Issued')}</th><th>${T('File')}</th></tr></thead><tbody>${rows}</tbody></table></div>

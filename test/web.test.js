@@ -1141,3 +1141,65 @@ test('e2e: the Certificates page and the miner page link the on-chain proof, in 
   assert.equal(await plain.locator('#certsBody tbody a:has-text("On-chain proof")').count(), proofCerts(out).length);
   await plain.close();
 });
+
+// ---------------------------------------------------------------- certificates filed on X Layer (scripts/attest-certificates.js)
+// A certificate links its record in the Certificates registry only when docs/certificates-on-chain.json is an X Layer record
+// with a real transaction for its batch.
+const CHAIN_SAMPLE = 'test/fixtures/certificates-on-chain-sample.json';
+function buildWithCerts(file) {
+  const to = join(mkdtempSync(join(tmpdir(), 'overclock-web-certs-')), 'page.html');
+  execFileSync('node', ['scripts/build-web.js', 'web/demo-run.json', to], { cwd: new URL('..', import.meta.url), env: { ...process.env, CERTS_ON_CHAIN_FILE: file } });
+  return to;
+}
+const certsDoc = (file) => JSON.parse(readFileSync(file, 'utf8').match(/<script id="certs-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+
+test('web: no on-chain record link without an X Layer attestation snapshot with real transactions', () => {
+  if (existsSync(new URL('../docs/certificates-on-chain.json', import.meta.url))) {
+    const real = read('docs/certificates-on-chain.json'), txs = new Set(real.batches.map((b) => b.tx));
+    assert.ok([1952, 196].includes(real.chainId));
+    const d = certsDoc(out);
+    for (const r of d.certs.filter((x) => x.rec !== undefined)) assert.ok(txs.has(d.onchain.txs[r.rec]), 'a row links a batch transaction of docs/certificates-on-chain.json');
+  } else assert.equal(certsDoc(out).onchain, undefined, 'the default page has no on-chain records');
+  const sample = read(CHAIN_SAMPLE);
+  const dir = mkdtempSync(join(tmpdir(), 'overclock-certs-'));
+  const variant = (name, edit) => { const d = JSON.parse(JSON.stringify(sample)); edit(d); const f = join(dir, name); writeFileSync(f, JSON.stringify(d)); return certsDoc(buildWithCerts(f)); };
+  assert.equal(variant('local.json', (d) => { d.chainId = 1337; }).onchain, undefined, 'a local chain is not X Layer');
+  assert.equal(variant('explorer.json', (d) => { d.explorer = 'https://example.com'; }).onchain, undefined);
+  assert.equal(variant('registry.json', (d) => { d.registry = 'nope'; }).onchain, undefined);
+  const broken = variant('broken.json', (d) => { d.batches[1].tx = '0xnotreal'; });
+  assert.deepEqual(broken.certs.filter((r) => r.rec !== undefined).map((r) => r.id).sort((a, b) => a - b), [4890, 4897], 'a batch whose transaction is not a hash links nothing');
+  const d = certsDoc(buildWithCerts(CHAIN_SAMPLE));
+  assert.deepEqual(d.certs.filter((r) => r.rec !== undefined).map((r) => r.id).sort((a, b) => a - b), [1000, 2346, 4890, 4897]);
+  assert.deepEqual({ ...d.onchain, txs: undefined }, { chainId: 1952, explorer: 'https://www.oklink.com/x-layer-testnet', registry: sample.registry, attester: sample.attester, checkNetlist: false, txs: undefined, count: 4 });
+  assert.equal(d.onchain.txs[d.certs.find((r) => r.id === 2346).rec], sample.batches[1].tx);
+});
+
+test('e2e: the Certificates page and the miner page link the on-chain record, in English and 中文', e2e, async () => {
+  const withRecords = new URL(`file://${buildWithCerts(CHAIN_SAMPLE)}`).href;
+  const sample = read(CHAIN_SAMPLE);
+  const page = await open('#certs', { url: withRecords });
+  const card = page.locator('#certsBody .finding .fails .card:has-text("#4890")');
+  assert.equal(await card.locator('a:has-text("On-chain record")').getAttribute('href'), `https://www.oklink.com/x-layer-testnet/tx/${sample.batches[0].tx}`);
+  const reg = page.locator('#certsBody .onchain');
+  assert.match(await reg.textContent(), /4 of 1,317 certificates/);
+  assert.equal(await reg.locator(`a[href$="/address/${sample.registry}"]`).count(), 1);
+  assert.match(await reg.textContent(), /without checking the netlist on-chain/);
+  await page.click('#certAll');
+  assert.equal(await page.locator('#certsBody tbody tr:has(a:text-is("on-chain"))').count(), 4);
+  await page.goto(`${withRecords}#c/${FAB}/2346`);
+  await page.waitForSelector('#circuitBody .card');
+  const cert = page.locator('#circuitBody .card:has(h3:text("Certificate"))');
+  assert.equal(await cert.locator('a:has-text("On-chain record")').getAttribute('href'), `https://www.oklink.com/x-layer-testnet/tx/${sample.batches[1].tx}`);
+  assert.match(await cert.textContent(), /Recorded on X Layer \(testnet\)\. This verdict is filed in the Certificates registry/);
+  await page.goto(`${withRecords}#certs`);
+  await page.waitForSelector('#certsBody .finding');
+  await page.click('.lang [data-lang=zh]');
+  assert.equal(await page.locator('#certsBody .card:has(h3:text("已记录在 X Layer 测试网上"))').count(), 1);
+  assert.equal(await page.locator('#certsBody .finding .fails .card:has-text("#4890") a:has-text("链上记录")').count(), 1);
+  assert.deepEqual(await englishLeft(page, '#certsBody .onchain'), []);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  const plain = await open('#certs');
+  assert.equal(await plain.locator('#certsBody a:has-text("On-chain record")').count(), certsDoc(out).certs.filter((r) => r.rec !== undefined).length);
+  await plain.close();
+});

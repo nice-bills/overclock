@@ -1,0 +1,18 @@
+{
+ "schema": 1,
+ "chainId": 1952,
+ "explorer": "https://www.oklink.com/x-layer-testnet",
+ "generatedAt": "2026-12-01T12:00:00.000Z",
+ "registry": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+ "registryDeployTx": "0x1111111111111111111111111111111111111111111111111111111111111111",
+ "checkNetlist": false,
+ "attester": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+ "note": "Page-test fixture: fixed hashes, not a real attestation.",
+ "batches": [
+  { "tx": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "block": 10 },
+  { "tx": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "block": 11 }
+ ],
+ "records": {
+  "0x87bfca3494aa228ff589ab9b642143a5e8c8f9a6": { "4890": 0, "4897": 0, "2346": 1, "1000": 1 }
+ }
+}

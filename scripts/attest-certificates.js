@@ -23,6 +23,7 @@
 //   --dir <path>             certificates (default docs/certificates)
 //   --batch <n>              records per transaction (default 20; halved when a batch would exceed --max-batch-gas)
 //   --max-batch-gas <gas>    default 6000000
+//   --check-filed            also ask the chain what is filed (after a lost state file)
 //   --only <ids>             comma list of circuit ids; --limit <n> the first n of what is left
 //   --uri-base <url>         where the JSON files are published (default the repository's docs/certificates/ on GitHub)
 //   --state <file>           state file
@@ -43,7 +44,7 @@ import { readDeployment } from '../src/config.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TESTNET = 1952;
 const EXPLORER = { [TESTNET]: 'https://www.oklink.com/x-layer-testnet' };
-const FLAGS = new Set(['dry-run', 'mainnet', 'yes', 'unchecked-netlist', 'no-verify-source', 'snapshot-only', 'help']);
+const FLAGS = new Set(['check-filed', 'dry-run', 'mainnet', 'yes', 'unchecked-netlist', 'no-verify-source', 'snapshot-only', 'help']);
 const opts = {};
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
@@ -159,14 +160,17 @@ const maxBatchGas = BigInt(opts['max-batch-gas'] ?? 6_000_000);
 const attester = wallet?.address ?? state.attester;
 const c = registry ? new Contract(registry, CERTIFICATES_ABI, wallet ?? provider) : null;
 
+// What is filed already: what this state file says, and with --check-filed what the chain says too (for a lost state
+// file; each check reads five storage slots, which a fork must fetch from mainnet one by one).
 async function filedAlready(list) {
-  const done = new Set();
-  if (!c || !attester) return done;
-  for (let i = 0; i < list.length; i += 20) {
-    await Promise.all(list.slice(i, i + 20).map(async (x) => {
-      const r = await c.latest(attester, x.a.processor, x.a.circuitId);
-      if (r.certHash === x.a.certHash && Number(r.verdict) === x.a.verdict) done.add(idOf(x));
-    }));
+  const done = new Set(state.batches.flatMap((b) => b.ids));
+  if (opts['check-filed'] && c && attester) {
+    for (let i = 0; i < list.length; i += 20) {
+      await Promise.all(list.slice(i, i + 20).map(async (x) => {
+        const r = await c.latest(attester, x.a.processor, x.a.circuitId);
+        if (r.certHash === x.a.certHash && Number(r.verdict) === x.a.verdict) done.add(idOf(x));
+      }));
+    }
   }
   return done;
 }

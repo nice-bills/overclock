@@ -60,6 +60,22 @@ const onChain = (() => {
   }
   return proofs;
 })();
+// The certificates filed on X Layer (scripts/attest-certificates.js writes docs/certificates-on-chain.json when it is run on the
+// testnet, or on mainnet): the registry, who attested, and the transaction of the batch that filed each record. A certificate
+// gets a link to its record only when that file is an X Layer record (chain 1952 with the testnet explorer, or 196 with the
+// mainnet one) and the batch transaction is a real hash. CERTS_ON_CHAIN_FILE points the build at another file (the page tests).
+const certsOnChain = (() => {
+  const file = process.env.CERTS_ON_CHAIN_FILE ?? 'docs/certificates-on-chain.json';
+  if (!existsSync(file)) return null;
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  const explorers = { 1952: 'https://www.oklink.com/x-layer-testnet', 196: 'https://www.oklink.com/x-layer' };
+  if (explorers[doc.chainId] !== doc.explorer || !/^0x[0-9a-fA-F]{40}$/.test(doc.registry || '')) return null;
+  const real = (h) => typeof h === 'string' && /^0x[0-9a-f]{64}$/.test(h);
+  const txs = (doc.batches || []).map((b) => (real(b.tx) ? b.tx : null));
+  const rec = new Map(); // processor:id → index into txs
+  for (const [proc, ids] of Object.entries(doc.records || {})) for (const [id, i] of Object.entries(ids)) if (txs[i]) rec.set(`${proc.toLowerCase()}:${id}`, i);
+  return { chainId: doc.chainId, explorer: doc.explorer, registry: doc.registry, attester: /^0x[0-9a-fA-F]{40}$/.test(doc.attester || '') ? doc.attester : '', checkNetlist: !!doc.checkNetlist, txs, rec };
+})();
 // The certificates (docs/certificates/*.json, made by scripts/certify.js), compact: one row each with the verdict, what was
 // checked, the first failing input, the owner wallet (docs/certificate-meta.json) and the ids of the circuits with the same
 // netlist, which the certificate covers. The page lists them (#certs) and shows the verdict on each circuit's page.
@@ -89,10 +105,12 @@ const certBundle = (() => {
       sweepFail: !f && c.verdict === 'failed' ? { n: c.mismatches, total: c.inputs, input: c.firstFailingInput } : null,
       diverge: div ? { n: div.mismatches, input: div.firstInput } : null,
       proof: onChain.get(`${d.processor.toLowerCase()}:${d.id}`) || null,
+      rec: certsOnChain?.rec.get(`${d.processor.toLowerCase()}:${d.id}`),
       issuedAt: c.issuedAt, settled: !!c.job, chain: c.chain.settlement, covers: (c.shape.covers || []).map((x) => x.id), sameNetlist: c.shape.count,
     };
   });
-  return JSON.stringify({ certs: rows }).replace(/</g, '\\u003c');
+  const onchain = certsOnChain && { chainId: certsOnChain.chainId, explorer: certsOnChain.explorer, registry: certsOnChain.registry, attester: certsOnChain.attester, checkNetlist: certsOnChain.checkNetlist, txs: certsOnChain.txs, count: rows.filter((r) => r.rec !== undefined).length };
+  return JSON.stringify({ certs: rows, ...(onchain ? { onchain } : {}) }).replace(/</g, '\\u003c');
 })();
 const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
