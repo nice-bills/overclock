@@ -327,8 +327,9 @@ for (const [n, m] of plans.entries()) {
   for (let i = 0; i < 80 && Number(await oc.strikes(jobId)) === 0; i++) {
     await watcher.tick();
     await sample();
-    // killed and replaced after its challenge and again after its first pick: a process with no memory of the game
-    if (restarts_ < 2 && moves() > restarts_) {
+    // killed and replaced once, after its challenge (the first miner) or after its first pick (the others): a process
+    // with no memory of the game that has to find it again in the logs
+    if (restarts_ < 1 && moves() >= (n === 0 ? 1 : 2)) {
       watcher = makeWatcher((e) => { if (/before a restart/.test(e.what ?? '')) adopted = true; agentLog(e); });
       watcher.only = new Set([jobId]);
       restarts_++; restarts++;
@@ -469,6 +470,7 @@ function renderDoc(s) {
   const gp = BigInt(s.gasPriceWei);
   const gwei = Number(gp) / 1e9;
   const n = (x) => Number(x).toLocaleString('en-US');
+  const cost = (g) => BigInt(g) * gp;
   const o = (gas, d = 7) => `${Number(formatEther(BigInt(gas) * gp)).toFixed(d)}`;
   const w = (wei, d = 4) => Number(formatEther(BigInt(wei))).toFixed(d).replace(/\.?0+$/, (m) => (m.includes('.') ? '' : m));
   const phaseSteps = (ph) => s.steps.filter((x) => x.phase === ph);
@@ -478,7 +480,6 @@ function renderDoc(s) {
   const lifePost = sum(phaseSteps('life'), (x) => x.fn === 'postJob');
   const lifeOp = sum(phaseSteps('life'), (x) => x.who === 'operator');
   const fabx = s.miners;
-  const dispute = (m) => fabx.length ? m.gas : 0;
   const disputeSteps = phaseSteps('fabx');
   const fn = (name, list = disputeSteps) => list.filter((x) => x.fn === name);
   const postGas = sum(fn('postJob'));
@@ -514,7 +515,7 @@ function renderDoc(s) {
   L.push(`#4890, #4897 and #2346 on the real FabX miner processor, **not mirrored**: their netlists are read from the real contract and are byte-identical to the ones FabX's published vectors fail on. For each: a liar claims the output FabX expects, a watcher challenges, the 16-way dissection narrows it to one gate, and \`resolveLeaf\` reads the real netlist from TapeOut and proves that gate wrong. The liar's bond is split (half to the watcher, half held for the treasury), the next claim puts up twice the bond, and the miner's own output finalizes.`, '');
   L.push('| Miner | FabX challenge | Beats | Wrong leaves | FabX expects | Miner gives (finalized) | Gas (all roles, post to finalize) |', '|---|---|---:|---|---|---|---:|');
   for (const m of fabx) L.push(`| #${m.id} | ${m.task} | ${m.beats} | ${m.faults.join(', ')} | \`${m.expected}\` | \`${m.minerOutput}\` | ${n(m.gas)} |`);
-  L.push('', `**Watcher restart mid-dispute (the 1 Dec testnet bug).** The watcher process was killed and replaced by one with no memory after its first move, behind a proxy that, like X Layer's public RPC, refuses \`eth_getLogs\` over 100 blocks. The new watcher found its game from the chain, replayed the claimant's reveals from the logs in chunks (\`queryLogs\` in \`src/chain.js\`) and won it: ${n(s.getLogs.calls)} \`eth_getLogs\` calls, ${n(s.getLogs.refused)} refused as too wide, ${n(s.getLogs.chunks)} walked in chunks of at most 100 blocks. A restarted watcher looks back 34 windows (34 hours at 3,600 s), which on X Layer's 1 s blocks is about 122,000 blocks, so about 1,200 chunked calls. That is the real cost of a restart on mainnet, and it is paid once per restart.`, '');
+  L.push('', `**Watcher restart mid-dispute (the 1 Dec testnet bug).** For each miner the watcher process was replaced by a new one with no memory of the game (after its challenge for the first miner, after its first pick for the others), behind a proxy that, like X Layer's public RPC, refuses \`eth_getLogs\` over 100 blocks. The new watcher found its game from the chain, replayed the claimant's reveals from the logs in chunks (\`queryLogs\` in \`src/chain.js\`) and won it. ${n(s.restarts)} restart${s.restarts === 1 ? '' : 's'}, ${n(s.getLogs.calls)} \`eth_getLogs\` calls in all, ${n(s.getLogs.refused)} refused as too wide, ${n(s.getLogs.chunks)} walked in chunks of at most 100 blocks (${n(s.getLogs.skipped)} of those ended before the contract existed and were answered locally). A restarted watcher looks back 34 windows, 34 hours at 3,600 s, which on X Layer's 1 s blocks is about 122,400 blocks or **about 1,224 chunked calls per restart** (this run made more per restart because the fork's clock was moved ahead of the chain's). At a few tenths of a second a call, that is minutes, not hours, inside a 3,600 s move deadline, and it is paid once per restart.`, '');
   L.push('### 4. Withdraw, cancel, sweep, bytecode', '');
   L.push(`- **cancel**: refused at once, refused 30 s short of 4 windows (\`CANCEL_WINDOWS\`), refused for anyone but the poster, then refunds the whole fee; a cancelled job takes no claim.`);
   L.push(`- **withdraw**: a refund sent to an address that refuses money is credited to the \`owed\` ledger instead of being lost; only that address can withdraw it, to any address, once.`);
@@ -542,14 +543,17 @@ function renderDoc(s) {
   L.push(`| **A dispute, both sides** | ${n(avg(liarGas + watcherDispute))} | **${o(avg(liarGas + watcherDispute))}** |`);
   L.push(`| The honest claim and finalize after a dispute | ${n(avg(honestTail))} | ${o(avg(honestTail))} |`);
   L.push(`| Posting one of those jobs | ${n(avg(postGas))} | ${o(avg(postGas))} |`, '');
-  L.push(`**What a watcher earns.** It locks ${w(lockWei, 6)} OKB to challenge and gets it back with half of the liar's bond: ${w(lockWei - lockWei / 2n, 6)} OKB per catch, against about ${o(avg(watcherDispute))} OKB of gas. The other ${w(lockWei - lockWei / 2n, 6)} OKB goes to the treasury (\`sweep\`). With \`--no-runner\` there is no jackpot pool.`, '');
-  L.push('**Bonds locked.** The most the contract held at one moment in this run was **' + `${w(peak, 6)} OKB** (job fee plus the liar's claim and the watcher's challenge, then the doubled honest claim). A run that plays all three disputes at once would hold three times that.`, '');
+  L.push(`**What a watcher earns.** It locks ${w(lockWei, 6)} OKB to challenge and gets it back with half of the liar's bond: **${w(lockWei / 2n, 6)} OKB per catch**, against about ${o(avg(watcherDispute))} OKB of gas. The other ${w(lockWei - lockWei / 2n, 6)} OKB goes to the treasury (\`sweep\`). With \`--no-runner\` there is no jackpot pool.`, '');
+  L.push('**Bonds locked.** The most the contract held at one moment in this run was **' + `${w(peak, 6)} OKB** (the slashed share still to be swept plus the doubled honest claim). The disputes ran one after another; several at once would hold that much each.`, '');
   L.push('## What the owner\'s budget allows', '');
+  const gasDemo = s.deploy.gas + lifePost + lifeOp + avg(postGas + liarGas + watcherDispute + honestTail);
   L.push(`The deployer/treasury wallet holds **${w(budgetWei, 6)} OKB** (${s.budgetSource}).`, '');
   L.push(`- Deploying v2 costs **${o(s.deploy.gas, 6)} OKB**; ${w(afterDeploy, 6)} OKB is left.`);
-  L.push(`- One claim locks ${w(lockWei, 6)} OKB, so the wallet **cannot claim or challenge even one job** (an honest job needs about ${w(needHonest, 6)} OKB at hand, a dispute with the doubled honest claim about ${w(peak + (peak > 0n ? 0n : 0n), 6)} OKB plus gas).`);
-  L.push(`- It can **post** about ${n(afterDeploy / (perPost > 0n ? perPost : 1n))} jobs (${w(perPost, 6)} OKB each: ${w(fee)} fee plus gas), and each one would sit unclaimed until someone with a bond takes it.`);
-  L.push(`- Rough minimum to run a flagship demo by itself (deploy, one honest Life job, one caught lie on a FabX miner, all roles from one wallet): the money locked at the peak (${w(peak, 6)} OKB) plus gas (${o(s.deploy.gas + lifePost + lifeOp + avg(postGas + liarGas + watcherDispute + honestTail), 6)} OKB), so about **${w(peak + BigInt(s.deploy.gas + lifePost + lifeOp + avg(postGas + liarGas + watcherDispute + honestTail)) * gp, 4)} OKB**; almost all of it is returned afterwards, the real spend is the gas and the 2% cuts.`, '');
+  L.push(budgetWei < lockWei
+    ? `- One claim locks ${w(lockWei, 6)} OKB, more than the whole wallet, so it **cannot claim or challenge even one job** after (or without) the deploy. An honest job needs about ${w(needHonest, 6)} OKB at hand and a caught lie about ${w(peak + cost(gasDemo - s.deploy.gas), 6)} OKB (the peak locked plus gas); both come back except the gas and the cuts.`
+    : `- One claim locks ${w(lockWei, 6)} OKB; the wallet can cover ${n(afterDeploy / lockWei)} at once.`);
+  L.push(`- It can **post** about ${n(afterDeploy / (perPost > 0n ? perPost : 1n))} jobs (${w(perPost, 6)} OKB each: ${w(fee)} fee plus gas), each sitting unclaimed until someone with a bond takes it, or until its poster cancels it after 4 windows.`);
+  L.push(`- Running the whole demo from one wallet (deploy, one honest Life job, one caught lie on a FabX miner) needs the peak locked ${w(peak, 6)} OKB plus gas ${w(cost(gasDemo), 6)} OKB, so **about ${w(peak + cost(gasDemo), 4)} OKB at hand**. Almost all of it comes back; what is spent is the gas (${w(cost(gasDemo), 6)} OKB) and the 2% cuts.`, '');
   L.push('## What a fork cannot prove', '');
   L.push('- **Real RPC limits.** The fork has no 100-block log cap, no rate limits, no load balancer lagging a block behind. This run puts a cap in front of the watcher only, and it is my model of X Layer\'s refusal, not X Layer\'s. Only a live run shows how the real RPCs behave under a restart\'s 1,200 chunked calls.');
   L.push('- **Real latency and block production.** The fork mines a block per transaction instantly; X Layer makes 1 s blocks with confirmations. The 3,600 s window is crossed by moving the fork\'s clock, so nothing here tests that a bot finalizes at the right time against a real clock.');
