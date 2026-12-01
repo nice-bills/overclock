@@ -41,7 +41,9 @@ describe('Certificates registry', () => {
     const compiled = new Interface(artifact('Certificates').abi);
     for (const f of certificatesInterface.fragments) {
       if (f.type === 'constructor') continue;
-      assert.ok(compiled.getFunction?.(f.name) || compiled.getEvent(f.name), `${f.name} is in the compiled ABI`);
+      const found = f.type === 'error' ? compiled.getError(f.name) : f.type === 'event' ? compiled.getEvent(f.name) : compiled.getFunction(f.name);
+      assert.ok(found, `${f.name} is in the compiled ABI`);
+      assert.equal(found.format(), f.format(), f.name);
     }
     assert.equal(compiled.getFunction('attest').format(), certificatesInterface.getFunction('attest').format());
     assert.equal(compiled.getFunction('latest').format(), certificatesInterface.getFunction('latest').format());

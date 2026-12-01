@@ -20,6 +20,11 @@ export const CERTIFICATES_ABI = [
   `function attestMany(${ATTESTATION}[] list)`,
   `function latest(address attester, address processor, uint256 circuitId) view returns (${RECORD})`,
   'function checkNetlist() view returns (bool)',
+  'error BadVerdict(uint8 verdict)',
+  'error BadCounts()',
+  'error BadJob()',
+  'error NoNetlist(address processor, uint256 circuitId)',
+  'error NetlistMismatch(address processor, uint256 circuitId, bytes32 onChain, bytes32 claimed)',
   `event Attested(address indexed attester, address indexed processor, uint256 indexed circuitId, ${RECORD} record, string uri, bytes failInput)`,
 ];
 export const certificatesInterface = new Interface(CERTIFICATES_ABI);
