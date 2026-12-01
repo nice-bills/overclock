@@ -480,7 +480,7 @@ step('deployer', 'deploys the Certificates registry', { gasUsed: certDep.gas, ha
     check(`the registry refuses ${label}: nothing filed`, r.code === 1 && v.want.test(r.out), r.out.trim().split('\n').pop().slice(0, 160));
   }
   const noMainnet = await runScript('attest-certificates.js', ['--registry', registry, '--dir', certsDir, '--only', '4890'], certKey);
-  check('attest-certificates.js refuses chain 196 without --mainnet, and without a confirmation', noMainnet.code === 1 && /pass --mainnet/.test(noMainnet.out)
+  check('attest-certificates.js refuses chain 196 without --mainnet, and without a confirmation', noMainnet.code === 1 && /Pass --mainnet/.test(noMainnet.out)
     && (await runScript('attest-certificates.js', ['--registry', registry, '--mainnet', '--dir', certsDir, '--only', '4890'], certKey)).out.includes('needs a confirmation'));
   check('no refused filing sent a transaction', (await provider.getTransactionCount(who.attester.address)) === nonce0 + 1, 'only the deploy');
 }
