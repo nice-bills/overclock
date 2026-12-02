@@ -4,6 +4,46 @@
 
 Overclock is optimistic execution for TapeOut circuits. TapeOut runs a circuit gate by gate inside one transaction, so anything much past 80,000 gates, or anything that needs many beats, can't run on-chain at all. Overclock runs it off-chain, posts the result with a bond, and lets anyone catch a lie with a one-gate check on X Layer.
 
+**Try it, no wallet needed:** [live site](https://overclock-board.onrender.com) · [watch a cheat get caught](https://overclock-board.onrender.com/#replay) · [FabX certificates](https://overclock-board.onrender.com/#certs) · [run any circuit in your browser](https://overclock-board.onrender.com/#try)
+
+![Overclock home page: "Any machine on X Layer can be run in full. Any wrong gate is provable."](docs/img/hero.png)
+
+## In pictures
+
+### 1. A cheat gets caught on X Layer mainnet
+
+The first Overclock job on mainnet: 40 generations of Game of Life on a TapeOut 8×8 board, 181,840 gate steps, far too many for one block. A cheating operator flipped one gate in generation 25 and claimed the wrong board. A watcher challenged, the two sides narrowed 181,840 steps down to one, and the contract recomputed that one gate on-chain: the cheat lost its bond. Every step below is a real transaction ([replay it](https://overclock-board.onrender.com/#replay)).
+
+![The seven steps of the mainnet run, each linked to its transaction](docs/img/replay-steps.png)
+
+| The lie: one wrong cell in generation 25 | Narrowing 181,840 steps to one gate |
+|---|---|
+| ![Correct board next to the cheat's board, one cell wrong](docs/img/lie.png) | ![Each dispute round halves the range until one NAND gate is left](docs/img/narrowing.png) |
+
+What the chain actually runs, in gas: running it directly would need 441M gas; Overclock settles it for 182K when nobody cheats, and proves a lie for 348K.
+
+![Gas comparison on a log scale](docs/img/gas.png)
+
+### 2. FabX miners that FabX marks "verified" but fail FabX's own tests
+
+FabX checks a miner on a small sample of test vectors. We checked all 7,027 claimed miners against FabX's own reference: **80 verified miners fail** (71 different designs), each with the exact failing input. Three of them were also proven wrong on X Layer testnet, where a liar claimed the expected answer and a watcher proved the wrong gate on-chain.
+
+![The Certificates page: 80 miners FabX marks verified fail FabX's own test vectors](docs/img/certificates.png)
+
+![A miner's certificate: the failing input, the on-chain proof and the on-chain record](docs/img/miner-certificate.png)
+
+### 3. Every verdict recorded on X Layer
+
+All 1,317 verdicts are filed in an open Certificates registry on X Layer testnet, so FabX, TapeOut, a wallet or another contract can read any of them with one call. All 1,317 were read back from the chain and match.
+
+![The registry card: 1,317 of 1,317 certificates, 66 transactions](docs/img/onchain-registry.png)
+
+### 4. The Floor: every machine and miner on one page
+
+Every TapeOut machine a block can't run, and every FabX miner, one cell each, coloured by status. Each cell opens a page for that circuit.
+
+![The Floor: machines and FabX miners by shape, coloured by status](docs/img/floor.png)
+
 > **Status.** The contract on X Layer mainnet, [`0xe29F…E710`](https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710), is **v1, to be retired when v2 is live**. It predates our audit fixes, holds nothing, and carries the three mainnet runs recorded below. Everything described in this README as v2 is in this repository and passes its tests; **v2 is not deployed on mainnet yet.** v2 is live on X Layer *testnet* at [`0x52bD…5742`](https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742), on the `TapeOutLocal` stand-in (not the real TapeOut) with a 120 s window; its on-chain runs are in [docs/testnet-run.md](docs/testnet-run.md).
 
 ## The goal
