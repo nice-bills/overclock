@@ -121,11 +121,18 @@ test('web: share tags, favicon and share image', () => {
   assert.ok(existsSync(new URL('../web/og.svg', import.meta.url)) && existsSync(new URL('../web/favicon.svg', import.meta.url)));
 });
 
-test('web: the owner lookup reuses the wallet code in run.js', () => {
-  const run = readFileSync(new URL('../web/run.js', import.meta.url), 'utf8');
-  assert.match(run, /window\.OCWallet = /);
-  assert.match(run, /'oc:account'/);
-  assert.match(readFileSync(new URL('../web/floor.js', import.meta.url), 'utf8'), /window\.OCWallet/);
+test('web: one wallet connection, in web/wallet.js, shared by the top bar, Run a job and the owner lookup', () => {
+  const wallet = readFileSync(new URL('../web/wallet.js', import.meta.url), 'utf8');
+  assert.match(wallet, /window\.OCWallet = /);
+  assert.match(wallet, /'oc:account'/);
+  assert.match(wallet, /wallet_switchEthereumChain/);
+  assert.match(wallet, /wallet_addEthereumChain/);
+  assert.match(wallet, /metamask\.app\.link\/dapp\//);
+  for (const f of ['run.js', 'floor.js']) {
+    const src = readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
+    assert.match(src, /window\.OCWallet/, f);
+    assert.doesNotMatch(src, /eth_requestAccounts|eip6963:requestProvider/, `${f} makes no connection of its own`);
+  }
 });
 
 // ---------------------------------------------------------------- end to end, in a headless browser
@@ -184,7 +191,7 @@ test('e2e: landing says the new thing and shows live counters', e2e, async () =>
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '1 in 1.6M', '1 gate']);
   assert.equal(await page.textContent('#cCerts'), n(MINERS));
   assert.doesNotMatch(await page.textContent('.proof'), new RegExp(`0 certificates|of ${n(FLOOR.total)}`));
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Certificates', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['Replay', 'Run a job', 'The Floor', 'Certificates', 'Job board', 'Owner lookup', 'Your circuit']);
   assert.deepEqual(page.errors, []);
   await page.close();
 });
@@ -242,7 +249,9 @@ test('e2e: owner lookup by address, by link and with a wallet', e2e, async () =>
   await page.click('#ownerForm button[type=submit]');
   assert.match(await page.textContent('#ownerOut'), /No circuits on the Floor/);
   await page.fill('#ownerInput', '');
-  await page.click('#ownerWallet button:has-text("OKX Wallet")');
+  await page.click('#ownerConnect');
+  await page.click('#walletSheet button:has-text("OKX Wallet")');
+  await page.waitForFunction(() => document.querySelectorAll('#ownerRows tr').length === 7);
   assert.equal(await page.inputValue('#ownerInput'), ADDR);
   assert.equal(await page.locator('#ownerRows tr').count(), 7);
   const deep = await open(`#owner?addr=${ADDR}`);
@@ -251,14 +260,22 @@ test('e2e: owner lookup by address, by link and with a wallet', e2e, async () =>
   await page.close(); await deep.close();
 });
 
-test('e2e: at 390px every tab fits and nothing scrolls sideways', e2e, async () => {
+test('e2e: at 390px the top bar shows Connect wallet and a menu with every page, and nothing scrolls sideways', e2e, async () => {
   for (const hash of ['', '#floor', '#certs', '#owner', '#board', '#replay', '#try', '#run', RUN_CIRCUIT]) {
     const page = await open(hash, { width: 390, height: 844 });
-    const m = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.tabs a')].map((a) => Math.round(a.getBoundingClientRect().right)), left: [...document.querySelectorAll('.tabs a')].map((a) => Math.round(a.getBoundingClientRect().left)), doc: document.documentElement.scrollWidth, box: document.querySelector('.tabs').scrollWidth - document.querySelector('.tabs').clientWidth }));
-    assert.equal(m.tabs.length, 7, hash);
-    assert.ok(m.tabs.every((r) => r <= 390) && m.left.every((l) => l >= 0), `${hash || 'home'}: a tab is clipped ${m.tabs}`);
-    assert.ok(m.box <= 0, `${hash}: the tab bar scrolls`);
-    assert.ok(m.doc <= 390, `${hash}: page is ${m.doc}px wide`);
+    const box = (sel) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width) }; }, sel);
+    const w = await box('#walletBtn'), m = await box('#menuBtn');
+    assert.ok(w.w > 0 && w.l >= 0 && w.r <= 390 && m.r <= 390, `${hash || 'home'}: the top bar is clipped`);
+    assert.equal((await page.textContent('#walletBtn')).trim(), 'Connect wallet');
+    assert.equal(await page.isVisible('.tabs a'), false, 'the page list waits in the menu');
+    await page.click('#menuBtn');
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('.tabs a')].map((a) => { const r = a.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)]; }));
+    assert.equal(tabs.length, 7, hash);
+    assert.ok(tabs.every(([l, r, b]) => l >= 0 && r <= 390 && b <= 844), `${hash || 'home'}: a menu entry is off screen ${tabs}`);
+    assert.ok(await page.isVisible('.lang [data-lang=zh]'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('.tabs a'), false);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, `${hash}: page scrolls sideways`);
     await page.close();
   }
 });
@@ -292,7 +309,7 @@ test('web: the Chinese dictionary covers every T() call and every static string'
   vm.runInNewContext(readFileSync(new URL('../web/i18n-zh.js', import.meta.url), 'utf8'), { window: zh });
   assert.ok(Object.keys(zh.OC_ZH).length > 400);
   const missing = [];
-  for (const f of ['index.html', 'board.js', 'try.js', 'run.js', 'floor.js']) {
+  for (const f of ['index.html', 'board.js', 'try.js', 'run.js', 'floor.js', 'wallet.js']) {
     const src = readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
     for (const m of src.matchAll(/\bT\(\s*'((?:[^'\\]|\\.)*)'/g)) {
       const key = m[1].replace(/\\'/g, "'");
@@ -336,7 +353,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.getAttribute('html', 'lang'), 'zh-Hans');
   assert.equal(await page.getAttribute('.lang [data-lang=zh]', 'aria-pressed'), 'true');
   // nav and hero
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['回放', '运行任务', '车间', '证书', '任务看板', '持有者查询', '你的电路']);
   assert.match(await page.textContent('#home h1'), /X Layer 上的任何机器，都可以完整运行。\s*任何出错的逻辑门，都可以被证明。/);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '160 万分之 1', '1 个逻辑门']);
   assert.match(await page.textContent('.proof'), new RegExp(`已核查的矿机共\\s*${n(MINERS)}`));
@@ -348,7 +365,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   await page.reload();
   await page.waitForSelector('main:not([hidden])');
   assert.equal(await page.getAttribute('html', 'lang'), 'zh-Hans');
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['车间', '证书', '持有者查询', '任务看板', '回放', '你的电路', '运行任务']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['回放', '运行任务', '车间', '证书', '任务看板', '持有者查询', '你的电路']);
   assert.equal(await page.evaluate(() => localStorage.getItem('oc:lang')), 'zh');
   // the Floor: legend, counters, the grid's labels and the filters
   await page.click('.tabs a[href="#floor"]');
@@ -398,7 +415,7 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   await page.click('.lang [data-lang=en]');
   assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), 'circuits found');
   assert.equal(await page.locator('#ownerRows tr').count(), 7);
-  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['The Floor', 'Certificates', 'Owner lookup', 'Job board', 'Replay', 'Your circuit', 'Run a job']);
+  assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['Replay', 'Run a job', 'The Floor', 'Certificates', 'Job board', 'Owner lookup', 'Your circuit']);
   assert.equal(await page.evaluate(() => localStorage.getItem('oc:lang')), 'en');
   await page.click('.lang [data-lang=zh]');
   assert.equal(await page.locator('#ownerOut .spec .label').first().textContent(), '找到的电路');
@@ -420,10 +437,10 @@ test('e2e: the other views and the language default', e2e, async () => {
   const p = await zh.newPage();
   await p.goto(new URL(`file://${out}`).href);
   assert.equal(await p.getAttribute('html', 'lang'), 'zh-Hans');
-  assert.equal(await p.locator('.tabs a').first().textContent(), '车间');
+  assert.equal(await p.locator('.tabs a').first().textContent(), '回放');
   await p.click('.lang [data-lang=en]'); // a saved choice beats the browser's language
   await p.reload();
-  assert.equal(await p.locator('.tabs a').first().textContent(), 'The Floor');
+  assert.equal(await p.locator('.tabs a').first().textContent(), 'Replay');
   await zh.close();
   const blocked = await browser.newContext({ locale: 'en-US' });
   await blocked.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
@@ -431,7 +448,7 @@ test('e2e: the other views and the language default', e2e, async () => {
   const errs = []; q.on('pageerror', (e) => errs.push(e.message));
   await q.goto(new URL(`file://${out}`).href);
   await q.click('.lang [data-lang=zh]');
-  assert.equal(await q.locator('.tabs a').first().textContent(), '车间');
+  assert.equal(await q.locator('.tabs a').first().textContent(), '回放');
   assert.deepEqual(errs, []);
   await blocked.close();
 });
@@ -722,7 +739,9 @@ test('e2e: Run a job posts to a local v2, an operator claims it with bondFor, an
     // wallet: announced over EIP-6963, connect, no post before that
     assert.equal(await page.isDisabled('#runPost'), true);
     assert.equal(await page.locator('#runWallet button').count(), 1);
-    await page.click('#runWallet button:has-text("Connect Test Wallet")');
+    await page.click('#runConnect');
+    await page.click('#walletSheet button:has-text("Test Wallet")');
+    await page.waitForSelector('#walletSheet', { state: 'hidden' });
     await page.waitForSelector('#runWallet .tag.ok');
     assert.match(await page.textContent('#runWallet'), /Test Wallet connected/);
     assert.match(await page.textContent('#runBal'), /OKB/);
@@ -806,7 +825,9 @@ test('e2e: Run a job keeps tracking through 502 pages, and says so when a watche
   const honest = new Operator({ oc: stack.oc, signer: await stack.provider.getSigner(5), name: 'operator' });
   const page = await open('#run', { url: `${origin}/`, before: (p) => injectWallet(p, stack, sent) });
   try {
-    await page.click('#runWallet button:has-text("Connect Test Wallet")');
+    await page.click('#walletBtn');
+    await page.click('#walletSheet button:has-text("Test Wallet")');
+    await page.waitForSelector('#walletSheet', { state: 'hidden' });
     await page.waitForSelector('#runWallet .tag.ok');
     await page.click('#pick-life');
     await page.fill('#runGens', '1');
@@ -840,7 +861,9 @@ test('e2e: Run a job offers "Take your fee back" once nobody has claimed it for 
   const sent = [];
   const page = await open('#run', { url: `${origin}/`, before: (p) => injectWallet(p, stack, sent) });
   try {
-    await page.click('#runWallet button:has-text("Connect Test Wallet")');
+    await page.click('#walletBtn');
+    await page.click('#walletSheet button:has-text("Test Wallet")');
+    await page.waitForSelector('#walletSheet', { state: 'hidden' });
     await page.waitForSelector('#runWallet .tag.ok');
     await page.click('#pick-life');
     await page.fill('#runGens', '1');
@@ -874,8 +897,8 @@ test('e2e: Run a job finds MetaMask without EIP-6963, and says so when the v2 ad
     await p.addInitScript(() => { window.ethereum = { isMetaMask: true, request: ({ method, params }) => window.__walletRequest(method, params) }; });
   } });
   try {
-    await page.waitForSelector('#runWallet button:has-text("Connect MetaMask")');
-    await page.click('#runWallet button:has-text("Connect MetaMask")');
+    await page.click('#walletBtn');
+    await page.click('#walletSheet button:has-text("MetaMask")');
     await page.waitForSelector('#runWallet .tag.ok');
     assert.match(await page.textContent('#runWallet'), /MetaMask connected/);
     assert.equal(await page.isDisabled('#runPost'), false);
@@ -1000,6 +1023,7 @@ test('e2e: a certified miner like #4890 has a page with its verdict, and a circu
 
 test('e2e: the owner lookup has real example owners, and a click fills and runs the lookup', e2e, async () => {
   const page = await open('#owner');
+  await page.click('details.examples > summary'); // the examples wait behind one tap
   const buttons = page.locator('#ownerExamples button');
   assert.ok(await buttons.count() >= 3);
   const census = read('docs/census.json');
@@ -1025,7 +1049,7 @@ test('e2e: 中文 translates the Certificates page, a verdict page and the owner
   assert.match(await page.textContent('#certsBody .finding .fails'), /在输入 0x0302000200、第 4 个时钟周期出错/);
   assert.match(await page.textContent('#certsBody'), /官方测试向量[\s\S]*未通过测试[\s\S]*参考电路不可靠/);
   assert.deepEqual(await englishLeft(page, '#certs'), []);
-  assert.match(await page.textContent('#certs .intro'), /证书会把一个 FabX 矿机/);
+  assert.match(await page.textContent('#certs .intro'), /每台 FabX 矿机都用 FabX 自己的参考电路核查/);
   await page.goto(circuitUrl(`#c/${FAB}/4890`));
   assert.equal(await page.locator('#circuitBody .titlerow .tag').textContent(), '未通过测试');
   assert.match(await page.textContent('#circuitBody'), /在输入 0x00 上出错。官方答案是 1；这个矿机给出 0。/);
@@ -1042,14 +1066,14 @@ test('e2e: 中文 translates the Certificates page, a verdict page and the owner
   await page.close();
 });
 
-test('e2e: the landing page explains bond, challenge and optimistic in plain words', e2e, async () => {
+test('e2e: the landing is short: a headline, one line, two buttons, and bond and challenge in plain words', e2e, async () => {
   const page = await open('');
   const text = await page.textContent('#home');
-  assert.match(text, /the liar's bond, the deposit they put down/);
   assert.match(text, /puts down a deposit, called a bond/);
-  assert.match(text, /they challenge it: both sides narrow the job down to the one gate that differs/);
-  assert.match(text, /assumed right until someone proves otherwise \(“optimistic”\)/);
+  assert.match(text, /they challenge, and both sides narrow it down to the one gate that differs/);
   assert.match(await page.textContent('#heroTag'), /v1 live on X Layer mainnet · v2 on testnet/);
+  assert.deepEqual((await page.locator('#home .hero .cta .btn').allTextContents()).map((t) => t.replace(/\s*→\s*/, '').trim()), ['Watch it work', 'Connect wallet & run a job']);
+  for (const h of ['#floor', '#certs', '#board', '#owner', '#try']) assert.equal(await page.locator(`#home .doors a[href="${h}"]`).count(), 1, h);
   await page.close();
 });
 
@@ -1073,6 +1097,8 @@ test('e2e: one click on the landing plays the recorded mainnet run, each step li
   // no wallet on Run a job: a way to the replay instead of a dead end
   const run = await open('#run');
   await run.waitForSelector('#runWallet a[href="#replay?play"]');
+  await run.click('#walletBtn');
+  await run.waitForSelector('#walletSheet a[href="#replay?play"]');
   await run.close();
 });
 

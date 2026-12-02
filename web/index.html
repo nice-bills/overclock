@@ -58,30 +58,83 @@ a:hover { text-decoration-color: currentColor; }
 .label { font-size: 13px; color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
-/* top bar */
-nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; background: color-mix(in srgb, var(--bg) 72%, transparent); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--bg) 72%, transparent); clip-path: inset(0 -100vmax); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+/* top bar: the mark, the pages, and the wallet button, always in reach */
+.topbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; height: 68px; }
+.topbar::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - 50vw); width: 100vw; background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 .mark { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; font-size: 16px; }
 .mark svg { width: 22px; height: 22px; }
-.tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; }
-.tabs a { font-size: 14px; text-decoration: none; color: var(--muted); padding: 6px 14px; border-radius: 999px; }
+.navmenu { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.tabs { display: flex; gap: 2px; margin: 0 auto; }
+.tabs a { font-size: 14px; text-decoration: none; color: var(--muted); padding: 8px 12px; border-radius: 8px; white-space: nowrap; }
 .tabs a:hover { color: var(--ink); }
-.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
-nav .gh { font-size: 14px; color: var(--muted); text-decoration: none; }
-nav .gh:hover { color: var(--ink); }
-.navr { display: flex; align-items: center; gap: 18px; }
-.lang { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.tabs a[aria-current="page"] { color: var(--ink); background: var(--sheet); box-shadow: inset 0 -2px 0 var(--accent); }
+.navr { display: flex; align-items: center; gap: 10px; }
+.lang { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; flex: none; }
 .lang button { font: 500 12px/1 var(--sans); color: var(--muted); border: 0; border-radius: 999px; padding: 6px 10px; }
 .lang button:hover { color: var(--ink); }
 .lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.walletbtn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); font: 600 14px/1 var(--sans); white-space: nowrap; }
+.walletbtn:hover { border-color: var(--accent); box-shadow: 0 0 0 4px var(--glow); }
+.walletbtn.on { background: var(--sheet); color: var(--ink); border-color: var(--line); font: 500 13px/1 var(--mono); }
+.walletbtn.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.wdot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.walletbtn.on .wdot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.walletbtn .short { display: none; }
+.menubtn { display: none; width: 40px; height: 40px; padding: 0; place-items: center; border-radius: 12px; }
+.menubtn svg { width: 20px; height: 20px; }
+@media (max-width: 1100px) {
+  .topbar { grid-template-columns: auto auto; justify-content: space-between; height: 60px; gap: 12px; }
+  .menubtn { display: grid; }
+  .navmenu { display: none; position: absolute; top: 60px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 16px; padding: 12px; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .navmenu.open { display: flex; }
+  .tabs { flex-direction: column; margin: 0; gap: 0; }
+  .tabs a { font-size: 16px; padding: 14px 12px; color: var(--ink); border-radius: 10px; }
+  .tabs a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent); background: var(--bg); }
+  .lang { align-self: flex-start; margin: 0 0 4px 8px; }
+  .lang button { padding: 8px 14px; font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .walletbtn { height: 38px; padding: 0 14px; font-size: 13px; }
+  .walletbtn .long { display: none; }
+  .walletbtn .short { display: inline; }
+}
+/* the wallet chooser: a popover under the button on a computer, a sheet from the bottom on a phone */
+.wsheet { position: fixed; inset: 0; z-index: 50; }
+.wsheet[hidden] { display: none; }
+.wback { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.wcard { position: absolute; top: 76px; right: max(clamp(20px, 4vw, 72px), env(safe-area-inset-right, 0px)); width: min(400px, calc(100vw - 32px)); max-height: calc(100svh - 96px); overflow-y: auto; background: var(--sheet); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: 0 30px 90px rgba(0, 0, 0, .55); animation: pop .18s ease-out; }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px); } }
+.wclose { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; color: var(--muted); }
+.wclose svg { width: 20px; height: 20px; }
+#walletBody { display: grid; gap: 14px; }
+#walletBody h2 { font-size: 20px; padding-right: 40px; }
+.wopts { display: grid; gap: 8px; }
+.wopt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; text-align: left; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); text-decoration: none; color: var(--ink); font: inherit; }
+.wopt:hover, .wopt:focus-visible { border-color: var(--accent); }
+.wopt svg, .wopt img { width: 32px; height: 32px; flex: none; border-radius: 8px; }
+.wopt span { display: grid; gap: 3px; }
+.wopt b { font-size: 16px; font-weight: 600; }
+.wopt small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.wopt.dim b { color: var(--muted); }
+.wrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.btn.wide { width: 100%; justify-content: center; }
+.linkish { border: 0; padding: 4px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
+#walletNote.bad { color: var(--lie); }
+#walletNote:empty { display: none; }
+html.sheet-open { overflow: hidden; }
+@media (max-width: 640px) {
+  .wcard { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 88svh; border-radius: 22px 22px 0 0; padding: 26px 20px calc(24px + env(safe-area-inset-bottom, 0px)); animation-name: rise-up; }
+  @keyframes rise-up { from { transform: translateY(30px); opacity: 0; } }
+}
 /* Simplified Chinese: Geist has no CJK glyphs, and tight negative tracking crowds them */
 html[lang="zh-Hans"] { --sans: "Geist", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 html[lang="zh-Hans"] :is(h1, h2, h3, .lede, .bar .n, .proof b, .door b, .versus .x, .versus .what p, .spec .v) { letter-spacing: 0; }
 html[lang="zh-Hans"] :is(h1, h2) { line-height: 1.2; }
 html[lang="zh-Hans"] #home h1 { line-height: 1.1; font-size: clamp(36px, 4.6vw, 88px); }
 html[lang="zh-Hans"] #home h2 { line-height: 1.15; }
-html[lang="zh-Hans"] .sec-label, html[lang="zh-Hans"] .sheet-head, html[lang="zh-Hans"] .ticker span, html[lang="zh-Hans"] .eyebrow, html[lang="zh-Hans"] .door span { letter-spacing: .02em; }
-html[lang="zh-Hans"] :is(p, .lede, .pinout .pr p) { line-break: strict; }
-html[lang="zh-Hans"] :is(#home .eyebrow, .sec-label, .sheet-head, .ticker span, .door span) { text-transform: none; } /* keep TapeOut, X Layer as written */
+html[lang="zh-Hans"] .sec-label, html[lang="zh-Hans"] .sheet-head, html[lang="zh-Hans"] .eyebrow { letter-spacing: .02em; }
+html[lang="zh-Hans"] :is(p, .lede) { line-break: strict; }
+html[lang="zh-Hans"] :is(#home .eyebrow, .sec-label, .sheet-head) { text-transform: none; } /* keep TapeOut, X Layer as written */
 
 .view { display: grid; gap: 56px; padding-top: 48px; }
 .view[hidden] { display: none; }
@@ -241,9 +294,10 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 #home h1 { font-size: clamp(40px, 5.2vw, 104px); font-weight: 650; line-height: .98; letter-spacing: -0.05em; margin-top: 28px; }
 #home h1 .l { display: block; }
 #home h1 .hl { display: block; color: var(--accent); text-shadow: 0 0 42px var(--glow); }
-#home .lede { font-size: clamp(16px, 1.25vw, 22px); line-height: 1.55; color: var(--muted); max-width: 31em; margin-top: 28px; text-wrap: pretty; }
+#home .lede { font-size: clamp(17px, 1.35vw, 22px); line-height: 1.55; color: var(--muted); max-width: 28em; margin-top: 28px; text-wrap: pretty; }
 #home .lede b { color: var(--ink); font-weight: 500; }
 #home .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+#home .hint { margin-top: 14px; }
 #home .herolive { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 7px 14px 7px 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 999px; font: 400 12px/1.4 var(--mono); color: var(--ink); text-decoration: none; }
 #home .herolive span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #home .herolive[hidden], #home .eyebrow[hidden] { display: none; }
@@ -267,18 +321,8 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 .proof span { font: 400 11px/1.35 var(--mono); color: var(--muted); letter-spacing: .02em; }
 .proof a:hover span { color: var(--ink); }
 
-/* ticker */
-.ticker { position: relative; left: 50%; width: 100vw; transform: translateX(-50%); border-block: 1px solid var(--line); overflow: hidden; background: var(--sheet); }
-.ticker .tr { display: flex; width: max-content; animation: tick 48s linear infinite; }
-.ticker:hover .tr { animation-play-state: paused; }
-.ticker span { padding: 14px 28px; font: 400 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-.ticker span b { color: var(--accent); font-weight: 500; }
-.ticker span b.lie { color: var(--lie); }
-.ticker span::before { content: "◆"; margin-right: 28px; color: var(--faint); font-size: 9px; vertical-align: 1px; }
-@keyframes tick { to { transform: translateX(-50%); } }
-
 /* the big number */
-.versus { padding: 150px 0 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px clamp(40px, 5vw, 96px); align-items: end; }
+.versus { padding: 120px 0 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px clamp(40px, 5vw, 96px); align-items: end; }
 .versus > .sec-label { grid-column: 1 / -1; }
 .versus .x { grid-row: 2 / span 2; }
 .versus .what, .versus .bars { grid-column: 2; }
@@ -316,56 +360,17 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 #home .row .k { display: none; }
 #home .sheet-foot { padding: 14px 0 0; font-size: 13px; color: var(--muted); max-width: none; }
 #home h2 { font-size: clamp(32px, 4.6vw, 60px); font-weight: 600; line-height: 1; letter-spacing: -0.045em; max-width: 18em; }
-#home .sec-intro { display: grid; gap: 18px; margin: 150px 0 48px; }
-#home .sec-intro.split { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: clamp(40px, 5vw, 96px); align-items: end; }
-#home .sec-intro.split .sec-label { grid-column: 1 / -1; }
-#home .split h2, #home .app h2 { font-size: clamp(32px, 3.9vw, 72px); }
-#home .sec-intro.split > p { color: var(--muted); font-size: clamp(17px, 1.3vw, 21px); line-height: 1.5; max-width: 34em; }
-#home .sec-intro.split > p b { color: var(--ink); font-weight: 500; }
 .sec-label { font: 500 11px/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .sec-label b { color: var(--accent); font-weight: 500; margin-right: 10px; }
-#home .app { padding: 150px 0 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px clamp(40px, 5vw, 96px); align-items: center; }
-#home .app .left { display: contents; }
-#home .app .lead { grid-column: 1; grid-row: 1; }
-#home .app .pinout { grid-column: 2; grid-row: 1; }
-#home .app .diagram { grid-column: 1 / -1; grid-row: 2; max-width: 1180px; justify-self: center; margin-top: 24px; }
-#home .app .lead p { color: var(--muted); margin-top: 16px; max-width: 34em; font-size: 17px; }
-.diagram { width: 100%; height: auto; display: block; overflow: visible; }
-.diagram text { font-family: var(--mono); fill: var(--ink); }
-.diagram .m { fill: var(--muted); }
-.diagram .box { fill: var(--sheet); stroke: var(--line); stroke-width: 1.25; transition: stroke .3s, filter .3s; }
-.diagram .box.on { stroke: var(--accent); filter: drop-shadow(0 0 10px var(--glow)); }
-.diagram .pkg { fill: var(--pkg); stroke: var(--pkg-edge); }
-.diagram .pkg-t { fill: #ecebe8; }
-.diagram .pins rect { fill: var(--pin); transition: fill .2s; }
-.diagram .pins.on rect { fill: var(--accent); }
-.diagram .ln { stroke: var(--line); stroke-width: 1.5; fill: none; transition: stroke .3s; }
-.diagram .ln.on { stroke: var(--accent); }
-.diagram .ln.on.lie { stroke: var(--lie); }
-.diagram .lbl { transition: fill .3s; }
-.diagram .lbl.on { fill: var(--ink); }
-.diagram .lbl.on.lie { fill: var(--lie); }
-.diagram .dot { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
-.diagram .dot[cx="-20"] { opacity: 0; }
-.diagram .dot.lie { fill: var(--lie); filter: drop-shadow(0 0 6px var(--lie)); }
-.pinout { display: grid; border-top: 1px solid var(--faint); }
-.pinout .pr { display: grid; grid-template-columns: 40px 120px 1fr; gap: 16px; padding: clamp(16px, 1.4vw, 26px) 0; border-bottom: 1px solid var(--line); align-items: baseline; transition: background .3s; }
-.pinout .pr span { font: 400 13px/1.5 var(--mono); color: var(--faint); transition: color .3s; }
-.pinout .pr b { font: 500 13px/1.5 var(--mono); letter-spacing: 0.04em; transition: color .3s; }
-.pinout .pr p { margin: 0; color: var(--muted); max-width: none; }
-.pinout .pr.on { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%); }
-.pinout .pr.on.lie { background: linear-gradient(90deg, color-mix(in srgb, var(--lie) 8%, transparent), transparent 60%); }
-.pinout .pr.on span, .pinout .pr.on b { color: var(--accent); }
-.pinout .pr.on.lie span, .pinout .pr.on.lie b { color: var(--lie); }
-/* doors into the app */
-.doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.door { position: relative; display: grid; gap: 10px; align-content: start; min-height: clamp(190px, 14vw, 260px); padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); text-decoration: none; overflow: hidden; transition: border-color .2s, transform .2s; }
-.door::after { content: "→"; position: absolute; right: 20px; bottom: 18px; font: 400 18px/1 var(--mono); color: var(--faint); transition: color .2s, transform .2s; }
-.door:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); transform: translateY(-2px); }
-.door:hover::after { color: var(--accent); transform: translateX(4px); }
-.door span { font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
-.door b { font-size: clamp(20px, 1.5vw, 28px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
-.door p { color: var(--muted); font-size: 14px; line-height: 1.5; padding-right: 20px; }
+#home .sheet { margin-top: 72px; }
+#home .explore { padding-top: 120px; gap: 24px; }
+/* where to go next */
+.doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 32px; border-top: 1px solid var(--line); }
+.door { position: relative; display: grid; gap: 4px; padding: 20px 40px 20px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.door::after { content: "→"; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font: 400 18px/1 var(--mono); color: var(--faint); transition: color .2s, transform .2s; }
+.door:hover::after { color: var(--accent); transform: translate(4px, -50%); }
+.door b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.door p { color: var(--muted); font-size: 14px; line-height: 1.5; }
 /* motion */
 .rise { opacity: 0; transform: translateY(14px); animation: rise .9s cubic-bezier(.2,.7,.2,1) forwards; animation-delay: var(--d, 0s); }
 @keyframes rise { to { opacity: 1; transform: none; } }
@@ -374,38 +379,27 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 #home .row.reveal { transition-delay: var(--d, 0s); }
 @media (prefers-reduced-motion: reduce) {
   .rise, .reveal { opacity: 1; transform: none; animation: none; transition: none; }
-  .ticker .tr, .chipwrap::before, #home .herolive i { animation: none; }
+  .chipwrap::before, #home .herolive i { animation: none; }
   .bar .t i { transition: none; transform: scaleX(1); }
 }
-#home .close { padding-top: 150px; }
-#home .closer { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 20px; padding: 56px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 32px;
-  background: radial-gradient(80% 140% at 100% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--sheet); }
-#home .closer p { color: var(--muted); margin-top: 16px; max-width: 30em; font-size: 17px; }
-#home .closer .cta { margin-top: 0; }
 @media (max-width: 1100px) {
-  .versus, #home .app, #home .sec-intro.split { grid-template-columns: minmax(0, 1fr); }
-  .versus .x { grid-row: auto; font-size: clamp(84px, 17vw, 200px); }
+  .versus { grid-template-columns: minmax(0, 1fr); }
+  .versus .x { grid-row: auto; font-size: clamp(72px, 17vw, 200px); }
   .versus .what, .versus .bars { grid-column: 1; }
-  #home .app .lead, #home .app .pinout, #home .app .diagram { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 980px) {
-  .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .proof { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .proof > :nth-child(3) { border-left: 0; }
   .proof > :nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 820px) {
-  #home .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; min-height: 0; padding: 28px 0 40px; }
-  .chipwrap { justify-self: center; max-width: 380px; }
-  .field { opacity: .4; }
+  #home .hero { grid-template-columns: minmax(0, 1fr); gap: 48px; min-height: 0; padding: 40px 0 24px; }
+  .chipwrap { justify-self: center; max-width: 320px; min-width: 0; }
+  .field { opacity: .3; }
   .proof { position: static; grid-column: 1; }
-  #home .app { padding-top: 96px; }
   .versus { padding-top: 96px; }
   .versus .what { grid-template-columns: 1fr; }
-  .pinout .pr { grid-template-columns: 28px 1fr; gap: 4px 12px; }
-  .diagram { display: none; }
-  .pinout .pr p { grid-column: 2; }
-  #home .closer { padding: 32px 24px; }
+  #home .explore, .plain { padding-top: 88px; }
 }
 @media (max-width: 640px) {
   #home .row { grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; }
@@ -414,9 +408,11 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
   #home .row .v { font-size: 19px; }
   #home .row .k { display: block; font: 400 10px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-style: normal; }
   .bar { grid-template-columns: 1fr; gap: 6px; }
-  .doors { grid-template-columns: 1fr; }
-  .door { min-height: 0; }
-  #home .sec-intro { margin-top: 88px; }
+  #home h1 { font-size: 38px; margin-top: 20px; }
+  #home .lede { font-size: 17px; margin-top: 20px; }
+  #home .cta { margin-top: 28px; }
+  #home .cta .btn { width: 100%; justify-content: center; height: 50px; font-size: 15px; }
+  .proof span { font-size: 11px; }
 }
 
 footer { border-top: 1px solid var(--line); margin-top: 120px; padding-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: space-between; color: var(--muted); font-size: 13px; }
@@ -424,10 +420,7 @@ footer a { text-decoration: none; }
 footer a:hover { color: var(--ink); }
 
 @media (max-width: 640px) {
-  nav { height: auto; padding: 12px 0; flex-wrap: wrap; }
-  nav .gh { display: none; }
-  .navr { order: 2; }
-  .view { padding-top: 32px; gap: 44px; }
+  .view { padding-top: 28px; gap: 40px; }
   .card { padding: 18px; }
   .rung { grid-template-columns: 2.6em minmax(120px, 1fr); }
   .rung .where { grid-column: 2; }
@@ -497,10 +490,9 @@ footer a:hover { color: var(--ink); }
 .steps li.now { color: var(--ink); }
 .steps li.now::before { border-color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }
-@media (max-width: 640px) { nav { position: static; } .tabs { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: center; border-radius: 18px; } .tabs a { padding: 6px 11px; font-size: 13px; white-space: nowrap; } }
 
 /* in plain words */
-.plain { display: grid; gap: 18px; }
+.plain { display: grid; gap: 20px; padding-top: 96px; }
 .plain ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0; counter-reset: p; }
 .plain li { counter-increment: p; display: grid; gap: 10px; align-content: start; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--muted); font-size: 15px; line-height: 1.55; }
 .plain li::before { content: counter(p); font: 500 11px/1 var(--mono); color: var(--accent); }
@@ -519,6 +511,8 @@ footer a:hover { color: var(--ink); }
 .certtable .tag { margin-bottom: 4px; }
 .certtable small { display: block; color: var(--muted); font-size: 12px; }
 .examples button { white-space: normal; text-align: left; line-height: 1.3; }
+details.card.examples > summary { margin: 0; }
+details.card.examples:not([open]) { gap: 0; }
 
 /* the Floor, circuit pages, owner lookup */
 .tag.info { background: var(--blue-soft); color: var(--blue); }
@@ -552,36 +546,39 @@ footer a:hover { color: var(--ink); }
 </style>
 
 <div class="wrap">
-  <nav>
+  <nav class="topbar">
     <a class="mark" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v2.5M12 1.5v2.5M16 1.5v2.5M8 20v2.5M12 20v2.5M16 20v2.5M1.5 8h2.5M1.5 12h2.5M1.5 16h2.5M20 8h2.5M20 12h2.5M20 16h2.5" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="6" height="6" rx="1" fill="#c8ff3a"/></svg>Overclock</a>
-    <div class="tabs">
-      <a href="#floor" id="tab-floor">The Floor</a>
-      <a href="#certs" id="tab-certs">Certificates</a>
-      <a href="#owner" id="tab-owner">Owner lookup</a>
-      <a href="#board" id="tab-board">Job board</a>
-      <a href="#replay" id="tab-replay">Replay</a>
-      <a href="#try" id="tab-try">Your circuit</a>
-      <a href="#run" id="tab-run">Run a job</a>
+    <div class="navmenu" id="navMenu">
+      <div class="tabs">
+        <a href="#replay" id="tab-replay">Replay</a>
+        <a href="#run" id="tab-run">Run a job</a>
+        <a href="#floor" id="tab-floor">The Floor</a>
+        <a href="#certs" id="tab-certs">Certificates</a>
+        <a href="#board" id="tab-board">Job board</a>
+        <a href="#owner" id="tab-owner">Owner lookup</a>
+        <a href="#try" id="tab-try">Your circuit</a>
+      </div>
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" lang="zh-Hans" aria-pressed="false">中文</button></div>
     </div>
     <div class="navr">
-      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" lang="zh-Hans" aria-pressed="false">中文</button></div>
-      <a class="gh" href="https://github.com/nice-bills/overclock">GitHub</a>
+      <button type="button" class="walletbtn" id="walletBtn"><span>Connect wallet</span></button>
+      <button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="navMenu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </div>
   </nav>
 
   <main class="view" id="home">
     <header class="hero">
       <div class="field" aria-hidden="true"><canvas id="field"></canvas></div>
-      <div>
-        <span class="eyebrow rise" id="heroTag"><i></i>v1 live on X Layer mainnet · v2 on testnet · built on TapeOut</span>
+      <div class="herotext">
+        <span class="eyebrow rise" id="heroTag"><i></i>v1 live on X Layer mainnet · v2 on testnet</span>
         <a class="herolive rise" id="heroLive" href="#board" hidden style="--d:.36s"></a>
         <h1 class="rise" style="--d:.08s"><span class="l">Any machine on X Layer can be run in full.</span><span class="hl">Any wrong gate is provable.</span></h1>
-        <p class="lede rise" style="--d:.16s">Overclock is built to run the TapeOut machines too big for a block and settle each result on X Layer, and it checks designs against their official reference on <b>every possible input</b> where the design has no memory, and on a stated sample of input sequences where it does. If <b>one gate in millions</b> is wrong, anyone can prove it in <b>one transaction</b> and take the liar's bond, the deposit they put down.</p>
+        <p class="lede rise" style="--d:.16s">Run TapeOut circuits too big for one block. If one gate is wrong, anyone can prove it in one transaction.</p>
         <div class="cta rise" style="--d:.24s">
-          <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work, no wallet needed <span class="arr">→</span></a>
-          <a class="btn" href="#floor">See the Floor</a>
-          <a class="btn" href="#owner">Find your circuits</a>
+          <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work <span class="arr">→</span></a>
+          <a class="btn" href="#run" id="heroRun" data-connect>Connect wallet &amp; run a job</a>
         </div>
+        <p class="label hint rise" style="--d:.3s">Watching needs no wallet.</p>
       </div>
       <figure class="chipwrap rise" style="margin:0;--d:.3s">
         <canvas class="chip" id="chip" role="img" aria-label="Circuit #5, the 8 by 8 Life board taped out on TapeOut, drawn as a chip. A dispute halves the gates until one wrong NAND is left."></canvas>
@@ -595,23 +592,17 @@ footer a:hover { color: var(--ink); }
       </div>
     </header>
 
-    <div class="ticker" aria-hidden="true"><div class="tr">
-      <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>One-gate proof · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
-      <span>Job 2 · 4-bit CPU · <b>10,000 beats</b> · finalized</span><span>34.3B gas direct → <b>816K</b> through Overclock</span><span>AlephTape digit net · 161,080 gates · <b>173× less</b></span><span>Cheat flips one NAND · <b class="lie">challenged</b></span><span>38 txs of bisection → <b>1 gate</b></span><span>One-gate proof · 347,509 gas · <b class="lie">liar slashed</b></span><span>Game of Life · 181,840 steps · <b>honest result final</b></span><span>No ceremony · no recompiling · <b>any circuit</b></span>
-    </div></div>
-
     <section class="plain reveal">
-      <span class="sec-label"><b>00</b>In plain words</span>
+      <span class="sec-label"><b>01</b>How it works</span>
       <ol>
-        <li><b>Someone runs the job off-chain</b> and puts down a deposit, called a bond, on their answer.</li>
-        <li><b>Anyone can re-run it for free.</b> If the answer is wrong they challenge it: both sides narrow the job down to the one gate that differs.</li>
-        <li><b>The contract checks that one gate.</b> The liar loses the bond. Nobody pays to check unless someone disagrees: results are assumed right until someone proves otherwise (“optimistic”).</li>
+        <li><b>An operator runs the job off-chain</b> and puts down a deposit, called a bond, on the answer.</li>
+        <li><b>Anyone can re-run it for free.</b> If the answer is wrong, they challenge, and both sides narrow it down to the one gate that differs.</li>
+        <li><b>The contract checks that one gate.</b> The liar loses the bond. Nobody pays to check unless someone disagrees.</li>
       </ol>
-      <p class="label">Words used here: a <b>beat</b> is one clock tick of a circuit, every gate runs once. An <b>operator</b> runs jobs for the fee. A <b>watcher</b> is anyone who re-runs claims to catch a wrong one. <a href="#replay?play">See all of it happen in a real run</a>.</p>
     </section>
 
     <section class="versus reveal">
-      <span class="sec-label"><b>01</b>Measured on X Layer mainnet</span>
+      <span class="sec-label"><b>02</b>Measured on X Layer mainnet</span>
       <div class="x">42,003×<small>less gas</small></div>
       <div class="what">
         <p>A 4-bit CPU taped out on TapeOut ran a Fibonacci program for <b>10,000 beats</b>. Straight through <code>step()</code> that is <b>163 full blocks</b>. Through Overclock it took three transactions.</p>
@@ -622,12 +613,7 @@ footer a:hover { color: var(--ink); }
       </div>
     </section>
 
-    <div class="sec-intro split reveal">
-      <span class="sec-label"><b>02</b>Electrical characteristics</span>
-      <h2>The honest cost stays flat. <span class="dim">However big the circuit gets.</span></h2>
-      <p>Run directly, you pay for <b>every gate on every beat</b>. Through Overclock the honest path is <b>one claim and one finalize</b>, the same few hundred thousand gas for a Life board, a CPU or a 161K-gate neural net.</p>
-    </div>
-    <div class="sheet">
+    <div class="sheet reveal">
       <div class="sheet-head"><span>Gas per job</span><span>Measured on X Layer mainnet</span></div>
       <div class="row th"><span>Machine</span><span>Run directly on TapeOut</span><span>Overclock, honest</span><span>Prove one wrong gate</span></div>
       <div class="row reveal" style="--d:0.00s"><span class="m">Game of Life board<small>Circuit #5 · 3,712 gates × 40 beats</small></span><span class="v gone"><i class="k">Direct</i><span data-n="441085640">441M</span><small>2.1 blocks</small></span><span class="v win"><i class="k">Overclock</i><span data-n="182011">182K</span><small>2 txs</small></span><span class="v"><i class="k">Proof</i><span data-n="347509">348K</span><small>1 tx</small></span></div>
@@ -636,60 +622,15 @@ footer a:hover { color: var(--ink); }
       <p class="sheet-foot">Honest path: one claim, one finalize, not counting the post (the 816K above includes it). A block holds 210M gas.</p>
     </div>
 
-    <section class="app reveal">
-      <div class="left">
-      <div class="lead">
-        <span class="sec-label"><b>03</b>Typical application</span>
-        <h2 style="margin-top:16px">Nobody pays to check a result <span class="dim">unless someone disagrees.</span></h2>
-        <p>A TapeOut circuit is NAND and LATCH transistors burned into a netlist that lives on-chain and never changes. So any single gate of any circuit, at any size, is a step a contract can re-check.</p>
-      </div>
-      <svg class="diagram" id="diagram" viewBox="0 0 920 300" role="img" aria-label="A poster posts a job to the Overclock contract, an operator claims it with a bond, a watcher challenges a wrong claim, and the contract reads one gate from the TapeOut circuit and slashes the liar.">
-        <g class="pins" id="dpins">
-          <rect x="378" y="62" width="6" height="12"/><rect x="398" y="62" width="6" height="12"/><rect x="418" y="62" width="6" height="12"/><rect x="438" y="62" width="6" height="12"/><rect x="458" y="62" width="6" height="12"/><rect x="478" y="62" width="6" height="12"/><rect x="498" y="62" width="6" height="12"/><rect x="518" y="62" width="6" height="12"/><rect x="538" y="62" width="6" height="12"/>
-          <rect x="378" y="206" width="6" height="12"/><rect x="398" y="206" width="6" height="12"/><rect x="418" y="206" width="6" height="12"/><rect x="438" y="206" width="6" height="12"/><rect x="458" y="206" width="6" height="12"/><rect x="478" y="206" width="6" height="12"/><rect x="498" y="206" width="6" height="12"/><rect x="518" y="206" width="6" height="12"/><rect x="538" y="206" width="6" height="12"/>
-        </g>
-        <rect class="pkg" x="360" y="74" width="200" height="132" rx="8"/>
-        <circle cx="377" cy="91" r="4" fill="#3a3a38"/>
-        <text class="pkg-t" x="460" y="134" text-anchor="middle" font-size="18" font-weight="600">OVC-1</text>
-        <text class="pkg-t" x="460" y="156" text-anchor="middle" font-size="11" opacity=".55">0xe29F…E710</text>
-        <rect class="box" id="b-poster" x="20" y="40" width="180" height="56" rx="6"/><text x="110" y="66" text-anchor="middle" font-size="13">Poster</text><text class="m" x="110" y="84" text-anchor="middle" font-size="11">app, agent, circuit</text>
-        <rect class="box" id="b-operator" x="20" y="184" width="180" height="56" rx="6"/><text x="110" y="210" text-anchor="middle" font-size="13">Operator</text><text class="m" x="110" y="228" text-anchor="middle" font-size="11">runs it off-chain</text>
-        <rect class="box" id="b-watcher" x="720" y="40" width="180" height="56" rx="6"/><text x="810" y="66" text-anchor="middle" font-size="13">Watcher</text><text class="m" x="810" y="84" text-anchor="middle" font-size="11">re-runs every claim</text>
-        <rect class="box" id="b-circuit" x="720" y="184" width="180" height="56" rx="6"/><text x="810" y="210" text-anchor="middle" font-size="13">TapeOut circuit</text><text class="m" x="810" y="228" text-anchor="middle" font-size="11">netlist on-chain</text>
-        <path class="ln" id="w0" d="M200 68 H300 V112 H360"/><text class="m lbl" id="l0" x="256" y="60" text-anchor="middle" font-size="11">POST job, fee</text>
-        <path class="ln" id="w1" d="M200 212 H300 V168 H360"/><text class="m lbl" id="l1" x="262" y="232" text-anchor="middle" font-size="11">CLAIM result, bond</text>
-        <path class="ln lie" id="w2" d="M720 68 H620 V112 H560"/><text class="m lbl lie" id="l2" x="670" y="60" text-anchor="middle" font-size="11">CHALLENGE</text>
-        <path class="ln" id="w3" d="M560 168 H620 V212 H720"/><text class="m lbl" id="l3" x="664" y="232" text-anchor="middle" font-size="11">read one gate</text>
-        <path class="ln lie" id="w4" d="M460 218 V286"/><text class="m lbl lie" id="l4" x="474" y="280" font-size="11">RESOLVE: liar loses bond</text>
-        <circle class="dot" id="sig" r="4" cx="-20" cy="-20"/>
-      </svg>
-      </div>
-      <div class="pinout" id="pinout">
-        <div class="pr" data-step="0"><span>1</span><b>POST</b><p>Name any taped-out circuit, a starting state and a number of beats. Attach a fee.</p></div>
-        <div class="pr" data-step="1"><span>2</span><b>CLAIM</b><p>An operator runs it off-chain and posts the result with a Merkle root (a short fingerprint of every wire value), plus a bond: a deposit they lose if the result is wrong.</p></div>
-        <div class="pr lie" data-step="2"><span>3</span><b>CHALLENGE</b><p>A watcher, anyone who re-runs the job for free, disagrees with the result. If the roots differ, both sides narrow the trace, sixteen ways a move, until one step is left.</p></div>
-        <div class="pr lie" data-step="4"><span>4</span><b>RESOLVE</b><p>The contract recomputes that NAND, LATCH or REF wire from the circuit's on-chain netlist. The liar loses the bond.</p></div>
-        <div class="pr" data-step="5"><span>5</span><b>FINALIZE</b><p>Nobody challenged in the window: the result is final and the operator is paid.</p></div>
-      </div>
-    </section>
-
-    <section class="close reveal">
-      <div class="sec-intro" style="margin:0 0 8px">
-        <span class="sec-label"><b>04</b>Try it now</span>
-        <h2>Don't take our word for it. <span class="dim">Everything here is on-chain.</span></h2>
-      </div>
+    <section class="explore reveal">
+      <span class="sec-label"><b>03</b>Explore</span>
       <div class="doors">
-        <a class="door" href="#floor"><span>The Floor</span><b>Every machine, one grid</b><p>Queued, running, final or certified: every stuck machine and miner shape on X Layer.</p></a>
-        <a class="door" href="#run"><span>Run a job</span><b>Post one from your wallet</b><p>Life or the 4-bit CPU, settled by a live operator in minutes.</p></a>
-        <a class="door" href="#board"><span>Job board</span><b>Every job on mainnet</b><p>Claims, challenges and slashed bonds, read live from the contract.</p></a>
-        <a class="door" href="#try"><span>Your circuit</span><b>Bring any circuit</b><p>Paste a processor and ID. We run it in your browser and price it.</p></a>
-      </div>
-      <div class="closer">
-        <div>
-          <h2>Every job, claim and dispute. <span class="dim">Live.</span></h2>
-          <p>The job board reads the Overclock contract straight from X Layer. Nothing in between.</p>
-        </div>
-        <div class="cta"><a class="btn primary" href="#board">Open the job board <span class="arr">→</span></a><a class="btn" href="https://github.com/nice-bills/overclock">GitHub</a></div>
+        <a class="door" href="#floor"><b>The Floor</b><p>Every stuck machine and miner on X Layer, one grid.</p></a>
+        <a class="door" href="#certs"><b>Certificates</b><p>FabX miners checked against FabX's own reference.</p></a>
+        <a class="door" href="#board"><b>Job board</b><p>Claims, challenges and slashed bonds, live from mainnet.</p></a>
+        <a class="door" href="#owner"><b>Find your circuits</b><p>Paste an address and see its circuits and runs.</p></a>
+        <a class="door" href="#try"><b>Your circuit</b><p>Run any taped-out circuit in your browser and price it.</p></a>
+        <a class="door" href="https://github.com/nice-bills/overclock"><b>GitHub</b><p>The contracts, the operator and the watcher.</p></a>
       </div>
     </section>
   </main>
@@ -864,7 +805,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="run" hidden>
     <div class="intro">
       <h1>Run a job on X Layer</h1>
-      <p>Pick a machine, approve one transaction in your wallet, and watch it happen: an operator runs it off-chain and claims the result with a bond, anyone gets a window to prove it wrong, and the result becomes final on-chain. Then this page checks it, gate by gate.</p>
+      <p>Pick a machine and approve one transaction. An operator runs it, anyone can challenge it, and this page checks the final result.</p>
       <p class="label">On <b id="runNet"></b> · <a id="runContract" href="#">Overclock contract</a><span id="runNote"></span></p>
     </div>
 
@@ -889,7 +830,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 
       <section class="card">
         <h3>2 · Connect a wallet and post it</h3>
-        <div id="runWallet"><p class="label">Looking for a wallet…</p></div>
+        <div id="runWallet"></div>
         <div class="row"><button type="button" class="btn primary" id="runPost" disabled>Post the job</button><span class="label" id="runStatus" role="status"></span></div>
       </section>
 
@@ -910,7 +851,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by where it is: queued (waiting), running, final (the result is settled on X Layer), certified (matched FabX's own reference; its page says on which inputs), fails its tests, or unsound reference (FabX's own reference answer never changes, so passing proves nothing). Open a cell for its page, or read the <a href="#certs">certificates</a>.</p>
+      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by status. Tap a cell for its page.</p>
     </div>
     <div class="specs" id="floorSpecs"></div>
     <section>
@@ -926,7 +867,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="certs" hidden>
     <div class="intro">
       <h1>Certificates</h1>
-      <p>A certificate checks a FabX miner against FabX's own official reference: on every possible input where the design has no memory, on a stated sample of input sequences where it does. It says exactly which, and what it found. Each one is a file anyone can re-check.</p>
+      <p>Each FabX miner checked against FabX's own reference. A certificate says which inputs it covered and what it found, in a file anyone can re-check.</p>
     </div>
     <div id="certsBody"></div>
   </main>
@@ -934,15 +875,15 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="owner" hidden>
     <div class="intro">
       <h1>Find your circuits</h1>
-      <p>Paste the address that holds your TapeOut circuits, or connect OKX Wallet. You get every circuit of yours on the Floor, with its runs and certificates.</p>
+      <p>Paste an address, or use your wallet, to see its circuits on the Floor with their runs and certificates.</p>
     </div>
     <section>
       <form class="card tryform" id="ownerForm">
         <label class="wide">Address<input id="ownerInput" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
         <div class="wide row"><button type="submit" class="btn primary">Look up</button><span class="label" id="ownerNote" role="status"></span></div>
       </form>
-      <div class="card"><h3>Try an example</h3><div class="row" id="ownerExamples"></div><p class="label">Real owners from the certificates and the census. Nothing is sent.</p></div>
-      <div class="card"><h3>Or connect a wallet</h3><div id="ownerWallet"><p class="label">Looking for a wallet…</p></div><p class="label">Connecting only reads your address. It sends nothing.</p></div>
+      <div class="card"><h3>Or use your wallet</h3><div id="ownerWallet"></div><p class="label">Connecting only reads your address. It sends nothing.</p></div>
+      <details class="card examples"><summary>Try an example owner</summary><div class="row" id="ownerExamples"></div><p class="label">Real owners from the certificates and the census. Nothing is sent.</p></details>
     </section>
     <div id="ownerOut"></div>
   </main>
@@ -955,6 +896,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     <span>Overclock · optimistic execution (assumed right until proven wrong) for TapeOut circuits</span>
     <a href="https://github.com/nice-bills/overclock">github.com/nice-bills/overclock</a>
   </footer>
+</div>
+
+<div class="wsheet" id="walletSheet" role="dialog" aria-modal="true" aria-labelledby="walletTitle" hidden>
+  <div class="wback" data-close></div>
+  <div class="wcard">
+    <button type="button" class="wclose" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <div id="walletBody"></div>
+  </div>
 </div>
 
 <script src="debug.js"></script>
@@ -976,7 +925,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     }
     document.title = T(TITLES[view]);
   };
-  addEventListener('hashchange', () => { const v = location.hash.split('?')[0]; show(); if (v !== last) scrollTo(0, 0); last = v; });
+  // the menu on small screens: one button opens the page list and the language switch; any choice closes it
+  const menu = document.getElementById('navMenu'), menuBtn = document.getElementById('menuBtn');
+  const setMenu = (open) => { menu.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', String(open)); };
+  menuBtn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#navMenu, #menuBtn')) setMenu(false); });
+  addEventListener('hashchange', () => { const v = location.hash.split('?')[0]; setMenu(false); show(); if (v !== last) scrollTo(0, 0); last = v; });
   let last = location.hash.split('?')[0];
   addEventListener('oc:lang', show);
   show();
@@ -1210,8 +1166,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 })();
 </script>
 <script>
-// Landing motion: sections rise in as they scroll into view, the datasheet numbers count up, and a signal walks
-// the application diagram step by step with the matching pin lit below it.
+// Landing motion: sections rise in as they scroll into view, and the datasheet numbers count up.
 (function () {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const short = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e8 ? 0 : 2) + 'M' : Math.round(n / 1e3) + 'K';
@@ -1225,50 +1180,12 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     for (const e of es) if (e.isIntersecting) {
       e.target.classList.add('in');
       e.target.querySelectorAll('[data-n]').forEach(countUp);
-      if (e.target.id === 'diagram') walk();
       io.unobserve(e.target);
     }
   }, { threshold: 0.2 }) : null;
-  const targets = [...document.querySelectorAll('#home .reveal'), document.getElementById('diagram')];
+  const targets = [...document.querySelectorAll('#home .reveal')];
   if (io) targets.forEach((el) => io.observe(el)); else targets.forEach((el) => el.classList.add('in'));
 
-  // diagram walk: POST, CLAIM, CHALLENGE, read gate, RESOLVE
-  const svg = document.getElementById('diagram'), dot = document.getElementById('sig'), pins = document.getElementById('dpins');
-  const rows = [...document.querySelectorAll('#pinout .pr')];
-  const STEPS = [
-    { w: 0, box: 'b-poster', pin: 0 }, { w: 1, box: 'b-operator', pin: 1 }, { w: 2, box: 'b-watcher', pin: 2, lie: true },
-    { w: 3, box: 'b-circuit', pin: 4 }, { w: 4, pin: 4, lie: true },
-  ];
-  const clear = () => {
-    svg.querySelectorAll('.on').forEach((n) => n.classList.remove('on'));
-    rows.forEach((r) => r.classList.remove('on'));
-  };
-  let walking = false;
-  function walk() {
-    if (walking || still) return;
-    walking = true;
-    let i = 0;
-    const next = () => {
-      if (i === STEPS.length) { setTimeout(() => { clear(); dot.setAttribute('cx', -20); i = 0; setTimeout(next, 900); }, 2200); return; }
-      const st = STEPS[i++], path = document.getElementById('w' + st.w), len = path.getTotalLength();
-      if (i === 1) clear();
-      path.classList.add('on'); document.getElementById('l' + st.w).classList.add('on');
-      if (st.box) document.getElementById(st.box).classList.add('on');
-      rows.forEach((r) => r.classList.toggle('on', Number(r.dataset.step) === st.pin));
-      dot.classList.toggle('lie', !!st.lie);
-      const back = st.w === 3, t0 = performance.now(), dur = 900;
-      const f = (now) => {
-        const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        const p = path.getPointAtLength((back ? e : e) * len);
-        dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
-        if (k < 1) requestAnimationFrame(f);
-        else { pins.classList.add('on'); setTimeout(() => pins.classList.remove('on'), 260); setTimeout(next, 700); }
-      };
-      requestAnimationFrame(f);
-    };
-    next();
-  }
-  if (still) { STEPS.forEach((st) => { document.getElementById('w' + st.w).classList.add('on'); document.getElementById('l' + st.w).classList.add('on'); }); }
 })();
 </script>
 <script id="run-data" type="application/json">null</script>
@@ -1279,6 +1196,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 <script src="tap02.js"></script>
 <script src="try.js"></script>
 <script id="run-config" type="application/json">null</script>
+<script src="wallet.js"></script>
 <script src="run.js"></script>
 <script id="certs-data" type="application/json">null</script>
 <script id="runs-data" type="application/json">null</script>

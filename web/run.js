@@ -1,6 +1,6 @@
-// "Run a job": post a ready-made machine as an Overclock job from the browser, approve it in OKX Wallet (or any
-// injected wallet), then watch an operator claim it, the challenge window run out and the result finalize, and
-// check that result with the TAP-02 evaluator in this page. No libraries: JSON-RPC and ABI by hand, like board.js.
+// "Run a job": post a ready-made machine as an Overclock job from the browser, approve it in the wallet connected in
+// the top bar (web/wallet.js: MetaMask, OKX Wallet or any injected wallet), then watch an operator claim it, the
+// challenge window run out and the result finalize, and check that result with the TAP-02 evaluator in this page. No libraries: JSON-RPC and ABI by hand, like board.js.
 //
 // Runs against the v2 Overclock contract (contracts/Overclock.sol): X Layer mainnet (196) when deployments/196.json has
 // a `v2Overclock` address, else the testnet playground (1952; set `v2Overclock` in deployments/1952.json). Both are inlined
@@ -106,106 +106,30 @@
   }
 
   // ------------------------------------------------------------ wallet
-  const found = new Map();
-  let wallet = null, walletName = '', account = null;
-  addEventListener('eip6963:announceProvider', (e) => { found.set(e.detail.info.uuid, e.detail); drawWallet(); });
-  dispatchEvent(new Event('eip6963:requestProvider'));
-  // Wallets that don't announce themselves (EIP-6963) still inject an EIP-1193 provider: OKX Wallet as okxwallet, MetaMask as ethereum.
-  const fallbackWallets = () => {
-    if (found.size) return;
-    if (window.okxwallet) found.set('okx', { info: { name: 'OKX Wallet', icon: '' }, provider: window.okxwallet });
-    if (window.ethereum && window.ethereum !== window.okxwallet) found.set('injected', { info: { name: window.ethereum.isMetaMask ? 'MetaMask' : T('Browser wallet'), icon: '' }, provider: window.ethereum });
-  };
-  setTimeout(() => { fallbackWallets(); drawWallet(); }, 400);
-  // Shared with the owner lookup (web/floor.js), which reads the wallets found here.
-  window.OCWallet = { wallets: () => { fallbackWallets(); return [...found.values()]; } };
+  // One connection for the whole page, made with the Connect wallet button in the top bar (web/wallet.js).
+  const W = window.OCWallet;
+  const account = () => W.state().account;
   function drawWallet() {
-    const el = $('runWallet');
-    if (account) {
-      const right = walletChain === NET.chainId;
-      el.innerHTML = `<span class="tag ok">${T('{name} connected', { name: esc(walletName) })}</span> <code>${short(account)}</code> ` +
-        (right ? `<span class="label" id="runBal"></span>`
-          : `<span class="tag bad" id="runWrongNet">${T('Wrong network')}</span><div class="row"><button type="button" class="btn primary" id="runSwitch">${T('Switch to {net}', { net: esc(NET.chain.chainName) })}</button></div><p class="label">${T('Your wallet is on another network. Overclock here runs on {net}; switching is one tap and changes nothing else.', { net: esc(NET.chain.chainName) })}</p>`);
-      if (right) balance();
-      else $('runSwitch').onclick = switchNow;
-      $('runPost').disabled = !right;
+    const el = $('runWallet'), s = W.state();
+    if (s.account) {
+      el.innerHTML = `<div class="row"><span class="tag ok">${T('{name} connected', { name: esc(s.name) })}</span> <code>${short(s.account)}</code> ` +
+        (s.right ? `<span class="label" id="runBal"></span></div>`
+          : `<span class="tag bad" id="runWrongNet">${T('Wrong network')}</span></div><div class="row"><button type="button" class="btn primary" id="runSwitch">${T('Switch to {net}', { net: esc(T(NET.name)) })}</button></div><p class="label">${T('Your wallet is on another network. Overclock here runs on {net}; switching is one tap and changes nothing else.', { net: esc(T(NET.name)) })}</p>`);
+      if (s.right) balance(s);
+      else $('runSwitch').onclick = () => W.switchNow(setStatus);
+      $('runPost').disabled = !s.right;
       return;
     }
-    if (!found.size) {
-      const u = location.href;
-      const okx = 'https://www.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(u));
-      el.innerHTML = `<p class="muted">${T('No wallet in this browser. On a phone, open this page in OKX Wallet; on a computer, install the OKX Wallet or MetaMask extension and reload.')}</p><div class="row"><a class="btn" href="${okx}">${T('Open in OKX Wallet')}</a><a class="btn" href="#replay?play">${T('No wallet? Watch a recorded run')}</a></div>`;
-      return;
-    }
-    el.innerHTML = '<div class="row"></div>';
-    for (const d of found.values()) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn';
-      b.innerHTML = (d.info.icon ? `<img alt="" src="${esc(d.info.icon)}">` : '') + T('Connect {name}', { name: esc(d.info.name) });
-      b.onclick = () => connect(d);
-      el.firstChild.appendChild(b);
-    }
+    el.innerHTML = `<div class="row"><button type="button" class="btn primary" id="runConnect">${T('Connect wallet')}</button><a class="label" href="#replay?play">${T('No wallet? Watch a recorded run')}</a></div>`;
+    $('runConnect').onclick = () => W.open();
+    $('runPost').disabled = true;
   }
-  async function ensureChain() {
-    if (Number(await wallet.request({ method: 'eth_chainId' })) === NET.chainId) return;
-    try { await wallet.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: NET.chain.chainId }] }); }
-    catch (e) {
-      if (e.code === 4902 || (e.data && e.data.originalError && e.data.originalError.code === 4902)) await wallet.request({ method: 'wallet_addEthereumChain', params: [NET.chain] });
-      else throw e;
-    }
+  function balance(s) {
+    if (s.balance == null) return;
+    $('runBal').innerHTML = T('{n} OKB', { n: s.balance.toFixed(4) }) + (s.low ? ` <button type="button" class="btn" id="runFaucet">${T('Get test OKB')}</button>` + (NET.faucet ? ` <a class="label" href="${NET.faucet}" target="_blank" rel="noopener">${T('or the OKX faucet')}</a>` : '') : '');
+    if (s.low) $('runFaucet').onclick = async () => { $('runFaucet').disabled = true; if (!(await W.faucet(setStatus)) && $('runFaucet')) $('runFaucet').disabled = false; };
   }
-  // The network the wallet is on now (a number), kept current by the wallet's chainChanged event.
-  let walletChain = null;
-  async function readChain() { try { walletChain = Number(await wallet.request({ method: 'eth_chainId' })); } catch (e) { walletChain = null; } }
-  async function switchNow() {
-    try { setStatus(() => T('Approve the network switch in your wallet…')); await ensureChain(); await readChain(); setStatus(''); }
-    catch (e) { setStatus(e.code === 4001 ? () => T('You declined the switch. Overclock here needs {net}.', { net: NET.chain.chainName }) : (e.message || String(e)), true); }
-    drawWallet();
-  }
-  async function connect(d) {
-    try {
-      wallet = d.provider; walletName = d.info.name;
-      const [a] = await wallet.request({ method: 'eth_requestAccounts' });
-      account = a;
-      if (wallet.on && !wallet.__ocListen) {
-        wallet.on('chainChanged', (c) => { walletChain = Number(c); drawWallet(); });
-        wallet.on('accountsChanged', (accs) => { account = accs && accs[0] ? accs[0] : null; if (account) dispatchEvent(new CustomEvent('oc:account', { detail: account })); drawWallet(); if (!account) $('runPost').disabled = true; });
-        wallet.__ocListen = true;
-      }
-      dispatchEvent(new CustomEvent('oc:account', { detail: a }));
-      await readChain();
-      // ask to switch straight away; if they decline, the page shows a Switch button instead of failing
-      if (walletChain !== NET.chainId) { try { await ensureChain(); await readChain(); } catch (e) { /* the button stays */ } }
-      drawWallet();
-    } catch (e) { setStatus(e.code === 4001 ? () => T('You declined it in your wallet.') : (e.message || String(e)), true); }
-  }
-  async function balance() {
-    try {
-      const wei = BigInt(await rpc('eth_getBalance', [account, 'latest']));
-      const bal = Number(wei) / 1e18;
-      const low = NET.chainId !== 196 && bal < 0.002;
-      $('runBal').innerHTML = T('{n} OKB', { n: bal.toFixed(4) }) + (low ? ` <button type="button" class="btn" id="runFaucet">${T('Get test OKB')}</button>` + (NET.faucet ? ` <a class="label" href="${NET.faucet}" target="_blank" rel="noopener">${T('or the OKX faucet')}</a>` : '') : '');
-      if (low) $('runFaucet').onclick = faucet;
-    } catch (e) { /* balance is a nicety */ }
-  }
-  // One tap for free test OKB: the faucet next to this page (scripts/debug-server.js) or NET.faucetApi sends 0.005 to
-  // the connected wallet. Where there is none (a static host), say so and point at the OKX faucet.
-  async function faucet() {
-    const btn = $('runFaucet');
-    btn.disabled = true;
-    setStatus(() => T('Sending you free test OKB…'));
-    try {
-      const r = await fetch(NET.faucetApi || '/__faucet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: account }) });
-      const j = await r.json().catch(() => null);
-      if (!j) throw new Error(T('There is no faucet next to this page. Use the OKX faucet link.'));
-      if (!j.ok) throw new Error(j.error);
-      setStatus(() => T('{n} test OKB is on its way: {tx}', { n: j.amount, tx: txLink(j.hash) }));
-      for (let i = 0; i < 20; i++) { await sleep(1500); const rc = await rpc('eth_getTransactionReceipt', [j.hash]).catch(() => null); if (rc) break; }
-      setStatus(() => T('{n} test OKB arrived. You can post a job now.', { n: j.amount }));
-      balance();
-    } catch (e) { setStatus(e.message || String(e), true); btn.disabled = false; }
-  }
+  addEventListener('oc:wallet', drawWallet);
 
   // ------------------------------------------------------------ post and follow
   function setStatus(text, bad) { $('runStatus').classList.toggle('bad', !!bad); put('runStatus', typeof text === 'function' ? text : () => text); }
@@ -221,10 +145,10 @@
   // Every send checks the wallet's network first, and names the chain, so a wallet that switched networks since
   // refuses it instead of sending to the same address on another chain.
   async function sendTx({ value, data }) {
-    await ensureChain();
-    const tx = { from: account, to: NET.overclock, data, chainId: '0x' + NET.chainId.toString(16) };
+    await W.ensureChain();
+    const tx = { from: account(), to: NET.overclock, data, chainId: '0x' + NET.chainId.toString(16) };
     if (value) tx.value = value;
-    const hash = await wallet.request({ method: 'eth_sendTransaction', params: [tx] });
+    const hash = await W.provider().request({ method: 'eth_sendTransaction', params: [tx] });
     setStatus(() => T('Waiting for X Layer to include it…'));
     let rc = null;
     for (let i = 0; i < 120 && !rc; i++) { rc = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null); if (!rc) await sleep(1500); }
@@ -244,7 +168,7 @@
     ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => unput('sd-' + s));
     unput('runResult');
     try {
-      await ensureChain();
+      await W.ensureChain();
       setStatus(() => T('Approve the job in your wallet…'));
       stepTo('posted');
       const { hash, rc } = await sendTx({ value, data });
@@ -257,8 +181,8 @@
     } catch (e) {
       setStatus(e.code === 4001 ? () => T('You declined it in your wallet. Nothing was sent.') : (e.message || String(e)), true);
     } finally {
-      $('runPost').disabled = !account || walletChain !== NET.chainId;
-      balance();
+      $('runPost').disabled = !W.state().right;
+      W.refreshBalance().then(drawWallet);
     }
   }
 
@@ -323,7 +247,7 @@
           return;
         }
         const waited = opened + CANCEL_WINDOWS * win - await reliably(chainNow);
-        const mine = !!account && j.poster.toLowerCase() === account.toLowerCase();
+        const mine = !!account() && j.poster.toLowerCase() === account().toLowerCase();
         $('runCancel').hidden = !(mine && waited <= 0);
         if (mine && waited <= 0 && !overturned) { put('sd-window', () => ''); setStatus(() => T('No operator claimed this job in {n} windows. You can take your fee back.', { n: CANCEL_WINDOWS })); await sleep(4000); continue; }
         put('sd-window', () => overturned ? T('a watcher proved the claim wrong: the job is open again for an honest claim') : '');
@@ -392,9 +316,10 @@
   addEventListener('hashchange', wake);
   wake();
   put('runNet', () => T(NET.name));
-  put('runNote', () => NET.chainId === 196 ? '' : T(' · free test OKB from the faucet · mainnet opens when its v2 contract is deployed'));
+  put('runNote', () => NET.chainId === 196 ? '' : T(' · test OKB is free'));
   addEventListener('oc:lang', () => { for (const [id, [fn, html]] of said) { const v = fn(); if (html) $(id).innerHTML = v; else $(id).textContent = v; } drawWallet(); preview(); });
   loadTerms();
+  drawWallet();
   $('runContract').href = `${NET.explorer}/address/${NET.overclock}`;
   preview();
 })();

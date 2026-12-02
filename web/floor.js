@@ -336,25 +336,15 @@
     el.innerHTML = ex.map(([a, t]) => `<button type="button" data-addr="${a}">${esc(t)} <span class="muted">${short(a)}</span></button>`).join('');
   }
 
-  // The wallet is found by run.js (window.OCWallet); without it, fall back to whatever the browser injects.
-  const wallets = () => {
-    if (window.OCWallet) return window.OCWallet.wallets();
-    const w = window.okxwallet ? { info: { name: 'OKX Wallet' }, provider: window.okxwallet } : window.ethereum ? { info: { name: T('Browser wallet') }, provider: window.ethereum } : null;
-    return w ? [w] : [];
-  };
+  // The wallet is the page's one connection (web/wallet.js, the Connect wallet button in the top bar).
+  let wantOwner = false;
   function drawOwnerWallet() {
-    const el = $('ownerWallet'), list = wallets();
-    if (!list.length) { el.innerHTML = `<p class="label">${T('No wallet in this browser. Paste an address above, or open this page in OKX Wallet.')}</p>`; return; }
-    el.innerHTML = '<div class="row"></div>';
-    for (const d of list) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn';
-      b.textContent = T('Connect {name}', { name: d.info.name });
-      b.onclick = async () => {
-        try { const [a] = await d.provider.request({ method: 'eth_requestAccounts' }); $('ownerInput').value = a; renderOwner(a); } catch (e) { say(e.code === 4001 ? () => T('You declined it in your wallet.') : () => e.message || String(e), true); }
-      };
-      el.firstChild.appendChild(b);
-    }
+    const el = $('ownerWallet'), W = window.OCWallet, a = W && W.state().account;
+    if (!W) { el.innerHTML = ''; return; }
+    el.innerHTML = a
+      ? `<button type="button" class="btn" id="ownerUse">${T('Look up {addr}', { addr: W.short(a) })}</button>`
+      : `<button type="button" class="btn" id="ownerConnect">${T('Connect wallet')}</button>`;
+    $(a ? 'ownerUse' : 'ownerConnect').onclick = () => { if (a) { $('ownerInput').value = a; renderOwner(a); } else { wantOwner = true; W.open(); } };
   }
 
   // ------------------------------------------------------------ routing and wiring
@@ -380,11 +370,13 @@
     counters(); renderFloor(); renderCerts(); drawExamples(); route(); drawOwnerWallet();
     if (lastQuery != null) renderOwner(lastQuery, true); else if (noteFn) say(noteFn, true);
   });
-  addEventListener('oc:account', (e) => { $('ownerInput').value = e.detail; });
-  addEventListener('eip6963:announceProvider', () => setTimeout(drawOwnerWallet, 450));
+  addEventListener('oc:account', (e) => {
+    $('ownerInput').value = e.detail;
+    if (wantOwner && location.hash.startsWith('#owner')) { wantOwner = false; renderOwner(e.detail); }
+  });
+  addEventListener('oc:wallet', drawOwnerWallet);
   refresh();
   drawOwnerWallet();
-  setTimeout(drawOwnerWallet, 600);
 
   // Live index: only over HTTP (a file: page keeps the inlined copy), and never at the cost of a working page.
   const meta = document.querySelector('meta[name="runs-url"]');

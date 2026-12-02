@@ -51,7 +51,8 @@ test('e2e debug: with ?debug=1, taps, scrolls, page changes and errors reach log
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${base}/?debug=1#floor`);
   const session = await page.evaluate(() => window.OverclockDebug.session);
-  await page.click('a[href="#certs"]');
+  await page.click('#menuBtn'); // on a phone the pages are in the menu
+  await page.click('#navMenu a[href="#certs"]');
   await page.mouse.wheel(0, 1500);
   await page.waitForTimeout(700);
   await page.evaluate(() => setTimeout(() => { throw new Error('boom from the test'); }));
@@ -62,7 +63,7 @@ test('e2e debug: with ?debug=1, taps, scrolls, page changes and errors reach log
   const events = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const types = new Set(events.map((e) => e.type));
   for (const t of ['start', 'tap', 'route', 'scroll', 'error']) assert.ok(types.has(t), `logged a ${t}`);
-  assert.equal(events.find((e) => e.type === 'tap').el.href, '#certs');
+  assert.equal(events.find((e) => e.type === 'tap' && e.el.href).el.href, '#certs');
   assert.match(events.find((e) => e.type === 'error').msg, /boom from the test/);
   // the button shows the count and opens the panel; Turn off stops it
   await page.click('#dbgBtn');

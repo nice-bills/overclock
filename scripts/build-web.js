@@ -1,6 +1,6 @@
 // Inline web/demo-run.json, the mainnet run web/live-run.json (which the replay prefers), the job board script and its event snapshot,
 // the circuit census (docs/census.json), the certificates (docs/certificates/*.json), the runner's index (web/runs.json), the evaluator (src/tap02.js), web/try.js,
-// web/run.js and web/floor.js with their network configs, and the language switch (web/i18n.js with the Chinese dictionary web/i18n-zh.js) into web/index.html, producing one
+// web/wallet.js, web/run.js and web/floor.js with their network configs, and the language switch (web/i18n.js with the Chinese dictionary web/i18n-zh.js) into web/index.html, producing one
 // self-contained page (web/overclock.html) that can be uploaded as a DeWEB site or opened from disk.
 //
 //   node scripts/build-web.js [run.json] [out.html]
@@ -113,6 +113,7 @@ const certBundle = (() => {
   return JSON.stringify({ certs: rows, ...(onchain ? { onchain } : {}) }).replace(/</g, '\\u003c');
 })();
 const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+const walletJs = readFileSync('web/wallet.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const i18nZh = readFileSync('web/i18n-zh.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const i18nJs = readFileSync('web/i18n.js', 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -166,7 +167,7 @@ const swap = (s, from, to) => {
 };
 const shortAddr = `${dep196.overclock.slice(0, 6)}…${dep196.overclock.slice(-4)}`;
 let html = swapRe(page, /(id="contractLink" href="https:\/\/www\.oklink\.com\/x-layer\/address\/)0x[0-9a-fA-F]{40}/, `$1${dep196.overclock}`);
-html = swapRe(html, /(<text class="pkg-t"[^>]*>)0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}</, `$1${shortAddr}<`);
+html = html.replace(/(<text class="pkg-t"[^>]*>)0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}</, `$1${shortAddr}<`); // the landing's chip label, when it has one
 html = swap(html, '<script id="run-data" type="application/json">null</script>', `<script id="run-data" type="application/json">${run}</script>`);
 html = swap(html, '<script id="live-run-data" type="application/json">null</script>', `<script id="live-run-data" type="application/json">${live}</script>`);
 html = swap(html, '<script id="board-data" type="application/json">null</script>', `<script id="board-data" type="application/json">${snapshot}</script>`);
@@ -178,6 +179,7 @@ html = swap(html, '<script id="census-data" type="application/json">null</script
 html = swap(html, '<script src="tap02.js"></script>', `<script>\n${tap02}</script>`);
 html = swap(html, '<script src="try.js"></script>', `<script>\n${tryJs}</script>`);
 html = swap(html, '<script id="run-config" type="application/json">null</script>', `<script id="run-config" type="application/json">${runConfig}</script>`);
+html = swap(html, '<script src="wallet.js"></script>', `<script>\n${walletJs}</script>`);
 html = swap(html, '<script src="run.js"></script>', `<script>\n${runJs}</script>`);
 html = swap(html, '<script id="certs-data" type="application/json">null</script>', `<script id="certs-data" type="application/json">${certBundle}</script>`);
 html = swap(html, '<script id="runs-data" type="application/json">null</script>', `<script id="runs-data" type="application/json">${runs}</script>`);
