@@ -80,6 +80,29 @@ async function main() {
     console.log(`${id} ${t.address}: the source at ${t.commit} reproduces the deploy transaction exactly; ${ctorArgs.length / 2} bytes of constructor arguments`);
     console.log(`  standard input: ${file.slice(ROOT.length + 1)} · compiler ${compilerVersion()} · contract ${c.file}:${t.name}`);
 
+    if (args.includes('--sourcify')) {
+      // Sourcify (sourcify.dev) supports X Layer mainnet and testnet and needs no API key.
+      const prev = status[`sourcify-${id}`];
+      if (prev?.match && prev.address === t.address) { console.log(`  Sourcify: already ${prev.match}`); }
+      else {
+        const S = 'https://sourcify.dev/server';
+        const r = await fetch(`${S}/v2/verify/${t.chainId}/${t.address}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stdJsonInput: input, compilerVersion: compilerVersion().slice(1), contractIdentifier: `${c.file}:${t.name}`, creationTransactionHash: t.deployTx }) });
+        const j = await r.json();
+        let match = j.match ?? null, error = null;
+        if (j.verificationId) {
+          for (let i = 0; i < 60; i++) {
+            await new Promise((res) => setTimeout(res, 3000));
+            const s = await (await fetch(`${S}/v2/verify/${j.verificationId}`)).json();
+            if (s.isJobCompleted) { match = s.contract?.match ?? null; error = s.error?.message ?? null; break; }
+          }
+        } else if (!r.ok) error = j.message ?? `HTTP ${r.status}`;
+        status[`sourcify-${id}`] = { address: t.address, match, error, checkedAt: new Date().toISOString(), url: `https://repo.sourcify.dev/${t.chainId}/${t.address}` };
+        writeFileSync(statusFile, JSON.stringify(status, null, 1) + '\n');
+        console.log(`  Sourcify: ${match ?? 'not verified'}${error ? ` (${error})` : ''}`);
+      }
+    }
+
     if (!key) continue;
     if (status[id]?.result === 'Success' && status[id].address === t.address) { console.log('  already verified on OKLink'); continue; }
     const post = async (path, body) => {
