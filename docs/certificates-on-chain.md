@@ -1,6 +1,6 @@
 # Certificates on X Layer
 
-**Status (1 Dec 2026): built and tested; nothing has been sent to X Layer.** The registry and the script that files the 1,317 FabX miner verdicts are tested on local chains and, with the netlist guard on, against the **real TapeOut** on a local fork of X Layer mainnet ([mainnet-rehearsal.md](mainnet-rehearsal.md)). Filing them on the testnet is two commands for the owner (below). Until then the site shows no "Recorded on X Layer" link and the JSON files in [certificates/](certificates/) are the only copy.
+**Status (2 Dec 2026): all 1,317 certificates are filed on X Layer testnet.** Registry [`0x6afcE6f48644eECBA68d0b88E45496953720A904`](https://www.oklink.com/x-layer-testnet/address/0x6afcE6f48644eECBA68d0b88E45496953720A904), attester `0xA9B4…689F`, 66 transactions, 156,337,339 gas, **0.003087 test OKB** spent. Every record was then read back from the chain and compared with its JSON file: **1,317 of 1,317 match** (1,204 certified, 71 failed, 42 unsound-reference). The transactions are listed in [certificates-on-chain.json](certificates-on-chain.json); the site links each certificate to the batch that filed it. Mainnet: not filed (needs the owner's OK; projected about 0.0037 OKB). The guard-on path is tested against the **real TapeOut** on a local fork of X Layer mainnet ([mainnet-rehearsal.md](mainnet-rehearsal.md)).
 
 ## What it is
 
@@ -75,6 +75,7 @@ Gas is measured on the fork of X Layer mainnet (same EVM rules, real TapeOut net
 | A batch of 20 (the largest measured) | 4,606,002 | 0.000092 |
 | **All 1,317 on mainnet, guard on** (projected: 131,864 gas a record + 11.9 gas per netlist byte, 943,951 bytes) | 184.9M | **0.0037** |
 | **All 1,317 on testnet, guard off** (`--dry-run`, read-only estimate) | 156.3M | **0.0031** |
+| **All 1,317 on testnet, guard off, actually filed (1–2 Dec 2026)** | 156.3M | **0.003087** |
 | `--covered`, one record per covered miner (7,027), mainnet | 974.8M | 0.0195 |
 
 - A guarded record costs more with a bigger netlist (11.9 gas a byte read and hashed); the fit is within 2.2% on every measured batch.

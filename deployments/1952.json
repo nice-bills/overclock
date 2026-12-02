@@ -19,5 +19,12 @@
    "processor": "0x08348aec35f3a7a94fd11814f376b955e335d4e5",
    "circuitId": 3
   }
+ },
+ "certificates": {
+  "address": "0x6afcE6f48644eECBA68d0b88E45496953720A904",
+  "tx": "0xb5e485225d625e732949ef904f3e1097494cdabc54e6d325394e2fc23c3c16a0",
+  "block": 47702513,
+  "gas": 712177,
+  "checkNetlist": false
  }
 }

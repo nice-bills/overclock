@@ -1199,7 +1199,10 @@ test('e2e: the Certificates page and the miner page link the on-chain record, in
   assert.deepEqual(await englishLeft(page, '#certsBody .onchain'), []);
   assert.deepEqual(page.errors, []);
   await page.close();
+  // the shipped build: every filed certificate's row links its record (the "On-chain record" cards are only the featured ones)
   const plain = await open('#certs');
-  assert.equal(await plain.locator('#certsBody a:has-text("On-chain record")').count(), certsDoc(out).certs.filter((r) => r.rec !== undefined).length);
+  await plain.click('#certAll');
+  assert.equal(await plain.locator('#certsBody tbody tr:has(a:text-is("on-chain"))').count(), certsDoc(out).certs.filter((r) => r.rec !== undefined).length);
+  assert.deepEqual(plain.errors, []);
   await plain.close();
 });
