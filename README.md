@@ -344,7 +344,7 @@ What the server offers depends on its configuration:
 
 ## Status and limits
 
-- **Source verified.** Every contract we deployed on X Layer (mainnet v1, and v2, the TapeOut stand-in and the Certificates registry on testnet) is an [exact match on Sourcify](docs/verified-source/README.md), rebuilt from this repository and checked byte for byte against its deploy transaction.
+- **Source verified.** Every contract we deployed on X Layer (mainnet v1, and v2, the TapeOut stand-in and the Certificates registry on testnet) is an [exact match on Sourcify](docs/verified-source/README.md), rebuilt from this repository and checked byte for byte against its deploy transaction. Three of the four also show verified source on OKLink; OKLink rejects testnet v2 without a reason.
 
 - **v2 is on testnet, not mainnet.** It is live on X Layer testnet at `0x52bD3f18263c4b05cE7550B5c601780F9A495742` (the `TapeOutLocal` stand-in, 120 s window; [docs/testnet-run.md](docs/testnet-run.md)). The mainnet contract at `0xe29F…E710` is v1: pre-audit, binary disputes, one flat bond, no owner or upgrade path. It held 0 OKB when checked, so nothing is at risk, and v2 will replace it. Certificates are recorded on X Layer testnet, not yet on mainnet.
 - **Mainnet parameters will be small at first.** The v1 deployment's 0.001 OKB bond and 10-minute window suit a demo, and so does the testnet's 120 s window; `deploy.js` now defaults to 3,600 s and refuses less on mainnet. A deployment for real value needs a bigger minimum bond and a longer window: the audit says hours ([L-2](docs/security-audit.md)), and the window for the v2 mainnet deployment is not fixed yet. The only value in the docs is a 3,600 s example command in [HANDOFF.md](HANDOFF.md).

@@ -8,7 +8,9 @@
 //   4. with --key-file, submits it to OKLink's verify API and waits for the result.
 //
 //   node scripts/verify-source.js                 # steps 1-3 only: reads the chain, sends nothing
-//   node scripts/verify-source.js --key-file <f>  # also submit to OKLink (the key is read from the file, never printed)
+//   node scripts/verify-source.js --oklink        # also submit to OKLink's verify API (no key needed as of Dec 2026)
+//   node scripts/verify-source.js --key-file <f>  # the same with an OKLink API key (read from the file, never printed)
+//   node scripts/verify-source.js --sourcify      # also submit to Sourcify (no key)
 //   node scripts/verify-source.js --only 1952     # one chain
 //
 // Submitting is free: it is an HTTP call to OKLink, not a transaction.
@@ -45,7 +47,7 @@ export function compileNamed(input, name) {
   const out = JSON.parse(solc.compile(JSON.stringify(input)));
   const errors = (out.errors ?? []).filter((e) => e.severity === 'error');
   if (errors.length) throw new Error(errors.map((e) => e.formattedMessage).join('\n'));
-  for (const [file, cs] of Object.entries(out.contracts ?? {})) if (cs[name]) return { file, abi: cs[name].abi, creation: cs[name].evm.bytecode.object, runtime: cs[name].evm.deployedBytecode.object };
+  for (const [file, cs] of Object.entries(out.contracts ?? {})) if (cs[name]) return { file, abi: cs[name].abi, creation: cs[name].evm.bytecode.object, runtime: cs[name].evm.deployedBytecode.object, metadata: JSON.parse(cs[name].metadata) };
   throw new Error(`no contract ${name}`);
 }
 
@@ -67,8 +69,13 @@ async function main() {
   for (const t of targets) {
     const id = `${t.chainId}-${t.name}`;
     const p = new JsonRpcProvider(RPC[t.chainId], Network.from(t.chainId), { staticNetwork: true, batchMaxCount: 1 });
-    const input = standardInput(t.commit);
+    const full = standardInput(t.commit);
+    const c0 = compileNamed(full, t.name);
+    // only the files this contract is built from (its metadata lists them); the bytecode, metadata hash included, is
+    // the same, and OKLink's verifier fails on an input that also holds unrelated contracts
+    const input = { ...full, sources: Object.fromEntries(Object.keys(c0.metadata.sources).map((k) => [k, full.sources[k]])) };
     const c = compileNamed(input, t.name);
+    if (c.creation !== c0.creation) throw new Error(`${id}: trimming the input changed the bytecode`);
     const tx = await p.getTransaction(t.deployTx);
     const receipt = await p.getTransactionReceipt(t.deployTx);
     if (receipt?.contractAddress?.toLowerCase() !== t.address.toLowerCase()) throw new Error(`${id}: ${t.deployTx} did not create ${t.address}`);
@@ -103,22 +110,21 @@ async function main() {
       }
     }
 
-    if (!key) continue;
+    if (!key && !args.includes('--oklink')) continue;
     if (status[id]?.result === 'Success' && status[id].address === t.address) { console.log('  already verified on OKLink'); continue; }
     const post = async (path, body) => {
-      const r = await fetch(`${API}/${path}`, { method: 'POST', headers: { 'Ok-Access-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(`${API}/${path}`, { method: 'POST', headers: { ...(key ? { 'Ok-Access-Key': key } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({ code: String(r.status), msg: r.statusText }));
       if (j.code !== '0') throw new Error(`${id}: OKLink ${path}: ${j.code} ${j.msg}`);
       return j.data;
     };
     const [guid] = await post('verify-source-code', {
-      chainShortName: OKLINK_CHAIN[t.chainId], contractAddress: t.address, contractName: `${c.file}:${t.name}`,
+      chainShortName: OKLINK_CHAIN[t.chainId], contractAddress: t.address, contractName: t.name,
       sourceCode: JSON.stringify(input), codeFormat: 'solidity-standard-json-input', compilerVersion: compilerVersion(),
       optimization: input.settings.optimizer.enabled ? '1' : '0', optimizationRuns: String(input.settings.optimizer.runs),
       evmVersion: input.settings.evmVersion, viaIr: input.settings.viaIR, licenseType: 'MIT License (MIT)',
-      ...(ctorArgs ? { constructorArguments: ctorArgs } : {}),
     });
-    let result = 'Pending';
+    let result = /already verified/i.test(guid) ? 'Success' : 'Pending'; // OKLink answers with a sentence instead of a guid
     for (let i = 0; i < 40 && result === 'Pending'; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       [result] = await post('check-verify-result', { chainShortName: OKLINK_CHAIN[t.chainId], guid });

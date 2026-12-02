@@ -26,5 +26,29 @@
   "error": null,
   "checkedAt": "2026-12-02T08:36:51.100Z",
   "url": "https://repo.sourcify.dev/196/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710"
+ },
+ "196-Overclock": {
+  "address": "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
+  "result": "Success",
+  "checkedAt": "2026-12-02T08:47:00.235Z",
+  "url": "https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710#code"
+ },
+ "1952-Overclock": {
+  "address": "0x52bD3f18263c4b05cE7550B5c601780F9A495742",
+  "result": "Fail",
+  "checkedAt": "2026-12-02T08:50:23.215Z",
+  "url": "https://www.oklink.com/x-layer-testnet/address/0x52bD3f18263c4b05cE7550B5c601780F9A495742#code"
+ },
+ "1952-TapeOutFactoryLocal": {
+  "address": "0xa348712FBB2C472b2e4685A9b727D29c66D35726",
+  "result": "Success",
+  "checkedAt": "2026-12-02T08:48:56.876Z",
+  "url": "https://www.oklink.com/x-layer-testnet/address/0xa348712FBB2C472b2e4685A9b727D29c66D35726#code"
+ },
+ "1952-Certificates": {
+  "address": "0x6afcE6f48644eECBA68d0b88E45496953720A904",
+  "result": "Success",
+  "checkedAt": "2026-12-02T08:49:31.139Z",
+  "url": "https://www.oklink.com/x-layer-testnet/address/0x6afcE6f48644eECBA68d0b88E45496953720A904#code"
  }
 }
