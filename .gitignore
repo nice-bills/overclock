@@ -2,3 +2,4 @@ node_modules/
 cache/
 .fabx-on-chain.*.state.json
 .attest-certificates.*.state.json
+logs/

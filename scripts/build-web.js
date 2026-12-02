@@ -116,6 +116,8 @@ const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/scr
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const i18nZh = readFileSync('web/i18n-zh.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const i18nJs = readFileSync('web/i18n.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+// The debug log (off unless the address has ?debug=1): web/debug.js.
+const debugJs = readFileSync('web/debug.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 // The runner's index (docs/runs-schema.md). The page also fetches a fresh copy when it is served over HTTP.
 const runs = existsSync('web/runs.json') ? json('web/runs.json') : 'null';
 // Where "Run a job" posts, always a v2 contract: the testnet playground (scripts/deploy-stack.js, whose address is set in
@@ -168,6 +170,7 @@ html = swapRe(html, /(<text class="pkg-t"[^>]*>)0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4
 html = swap(html, '<script id="run-data" type="application/json">null</script>', `<script id="run-data" type="application/json">${run}</script>`);
 html = swap(html, '<script id="live-run-data" type="application/json">null</script>', `<script id="live-run-data" type="application/json">${live}</script>`);
 html = swap(html, '<script id="board-data" type="application/json">null</script>', `<script id="board-data" type="application/json">${snapshot}</script>`);
+html = swap(html, '<script src="debug.js"></script>', `<script>\n${debugJs}</script>`);
 html = swap(html, '<script src="i18n-zh.js"></script>', `<script>\n${i18nZh}</script>`);
 html = swap(html, '<script src="i18n.js"></script>', `<script>\n${i18nJs}</script>`);
 html = swap(html, '<script src="board.js"></script>', `<script>\n${board}</script>`);
