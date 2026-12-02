@@ -143,19 +143,166 @@ test('e2e wallet: every page has the top-bar Connect wallet button, and one conn
   }
 });
 
-test('e2e wallet: a phone browser with no wallet gets links that open the page in the MetaMask and OKX apps', e2e, async () => {
+test('e2e wallet: a phone browser with no wallet gets MetaMask (remote) first, and links that open the page in the MetaMask and OKX apps', e2e, async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
   const page = await ctx.newPage();
   await page.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort());
   await page.goto(`${base}/#run`);
   await page.waitForTimeout(500);
   await page.click('#walletBtn');
+  // MetaMask first, connecting to the app remotely; opening the page in MetaMask's own browser is the small fallback
+  assert.match(await page.textContent('#walletSheet .wopt >> nth=0'), /MetaMask.*Opens MetaMask to approve, then come back here/);
+  assert.equal(await page.getAttribute('#walletMMApp', 'href'), `https://metamask.app.link/dapp/${new URL(base).host}/#run`);
   const links = await page.locator('#walletSheet a.wopt').evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href')]));
-  assert.equal(links.length, 2);
-  assert.match(links[0][0], /MetaMask/);
-  assert.equal(links[0][1], `https://metamask.app.link/dapp/${new URL(base).host}/#run`);
-  assert.match(links[1][0], /OKX Wallet/);
-  assert.match(links[1][1], /^https:\/\/www\.okx\.com\/download\?deeplink=okx/);
-  assert.ok(decodeURIComponent(decodeURIComponent(links[1][1])).includes(`${base}/#run`));
+  assert.equal(links.length, 1);
+  assert.match(links[0][0], /OKX Wallet/);
+  assert.match(links[0][1], /^https:\/\/www\.okx\.com\/download\?deeplink=okx/);
+  assert.ok(decodeURIComponent(decodeURIComponent(links[0][1])).includes(`${base}/#run`));
   await ctx.close();
+});
+
+// MetaMask Connect, stubbed: the page imports it from jsdelivr (pinned) only when the chooser is opened with no MetaMask in
+// the browser. The stub stands in for @metamask/connect-evm: connect() hands the page a link to the MetaMask app (phone) or a
+// URI for a QR code (computer), then answers as window.MM says: approve (after `delay` ms), decline, or never.
+const MM_CONNECT = 'https://cdn.jsdelivr.net/npm/@metamask/connect-evm@2.1.1/+esm';
+const QR_LIB = 'https://cdn.jsdelivr.net/npm/@paulmillr/qr@0.2.1/+esm';
+const STUB = `
+export async function createEVMClient(o) {
+  window.MM.created = o;
+  const L = {}; let accounts = [], chain = '0x1', status = 'disconnected';
+  const provider = {
+    on: (e, f) => { (L[e] ||= []).push(f); },
+    request: async ({ method, params }) => {
+      window.MM.calls.push(method);
+      if (method === 'eth_accounts' || method === 'eth_requestAccounts') return accounts;
+      if (method === 'eth_chainId') return chain;
+      if (method === 'wallet_switchEthereumChain') { o.mobile.preferredOpenLink('metamask://connect/mwp?switch'); chain = params[0].chainId; (L.chainChanged || []).forEach((f) => f(chain)); return null; }
+      return null;
+    },
+  };
+  return {
+    get status() { return status; },
+    getProvider: () => provider,
+    disconnect: async () => { status = 'disconnected'; accounts = []; window.MM.disconnects++; },
+    connect: (opts) => {
+      window.MM.connects.push(opts);
+      o.eventHandlers.displayUri('metamask://connect/mwp?p=test');
+      o.mobile.preferredOpenLink('metamask://connect/mwp?p=test');
+      const mode = window.MM.modes.shift() || 'approve';
+      return new Promise((ok, no) => {
+        if (mode === 'never') return;
+        setTimeout(() => {
+          if (mode === 'decline') return no(Object.assign(new Error('User rejected the request.'), { code: 4001 }));
+          accounts = [window.MM.addr]; chain = window.MM.chain; status = 'connected';
+          ok({ accounts, chainId: chain });
+        }, window.MM.delay);
+      });
+    },
+  };
+}`;
+async function phonePage({ modes = [], delay = 300, chain = '0x7a0', width = 390, ua = true, debug = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, ...(ua ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' } : {}) });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  page.sdkLoads = 0;
+  await page.route((u) => !/^(data|about):/.test(u.protocol) && u.hostname !== '127.0.0.1', (r) => r.abort());
+  await page.route(MM_CONNECT, (r) => { page.sdkLoads++; return r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: STUB }); });
+  await page.route(QR_LIB, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: 'export default (t, f) => `<svg id="qrStub" viewBox="0 0 10 10" data-for="${t}"><rect width="10" height="10"/></svg>`;' }));
+  await page.route('https://testrpc.xlayer.tech/', async (r) => {
+    const req = JSON.parse(r.request().postData());
+    const one = (q) => ({ jsonrpc: '2.0', id: q.id, result: q.method === 'eth_getBalance' ? '0x' + (10n ** 16n).toString(16) : null });
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify(Array.isArray(req) ? req.map(one) : one(req)) });
+  });
+  await page.addInitScript(({ modes, delay, chain, a }) => { window.MM = { modes, delay, chain, addr: a, calls: [], connects: [], disconnects: 0, opened: [] }; window.OC_LAUNCH = (l) => window.MM.opened.push(l); window.OC_WAIT_MS = 1500; }, { modes, delay, chain, a: ADDR });
+  await page.goto(`${base}/${debug ? '?debug=1' : ''}#run`);
+  await page.waitForTimeout(500);
+  page.ctx = ctx;
+  return page;
+}
+const SHOTS = process.env.WALLET_SHOTS;
+const shot = async (page, name) => { if (SHOTS) await page.waitForTimeout(400), await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+
+test('e2e wallet: Safari on a phone, no wallet: MetaMask connects through the MetaMask app (MetaMask Connect) and lands in the top bar', e2e, async () => {
+  const page = await phonePage({ delay: 1200, debug: true });
+  assert.equal(page.sdkLoads, 0, 'not loaded with the page');
+  await page.click('#walletBtn');
+  await shot(page, '1-chooser');
+  await page.click('#walletMM');
+  await page.waitForSelector('#walletOpenApp');
+  assert.match(await page.textContent('#walletTitle'), /Approve in MetaMask/);
+  assert.match(await page.textContent('#walletBody'), /Come back to this tab/);
+  assert.equal(await page.getAttribute('#walletOpenApp', 'href'), 'metamask://connect/mwp?p=test', 'a button to open the app, should Safari not');
+  await shot(page, '2-connecting');
+  await page.waitForFunction(() => /0x1111…1111/.test(document.getElementById('walletBtn').textContent));
+  assert.equal(page.sdkLoads, 1);
+  assert.deepEqual(await page.evaluate(() => window.MM.opened), ['metamask://connect/mwp?p=test'], 'the MetaMask app was opened with the link');
+  const made = await page.evaluate(() => ({ c: window.MM.created, n: window.MM.connects }));
+  assert.deepEqual(made.c.api.supportedNetworks, { '0x7a0': 'https://testrpc.xlayer.tech' }, 'only the page network, its public RPC, no API key');
+  assert.equal(made.c.ui.headless, true);
+  assert.equal(made.c.analytics.enabled, false);
+  assert.deepEqual(made.n, [{ chainIds: ['0x7a0'] }]);
+  assert.ok(await page.evaluate(() => document.getElementById('walletBtn').classList.contains('on')));
+  await page.waitForSelector('#runBal');
+  assert.match(await page.textContent('#runWallet'), /MetaMask connected/);
+  assert.equal(await page.isDisabled('#runPost'), false, 'ready to post through the same provider');
+  // debug.js logs the remote provider's requests like any injected wallet's
+  const logged = await page.evaluate(() => window.OverclockDebug.events.filter((e) => e.type === 'wallet' && e.wallet === 'MetaMask Connect').map((e) => e.method || e.phase));
+  for (const x of ['load', 'loaded', 'open-app', 'connected', 'eth_chainId']) assert.ok(logged.includes(x), `logged ${x}: ${logged}`);
+  assert.ok(!JSON.stringify(await page.evaluate(() => window.OverclockDebug.events)).includes('mwp?p='), 'never the link with the session key');
+  // a reload (Safari may drop the tab while MetaMask is open) picks the session up again without asking
+  assert.equal(await page.evaluate(() => localStorage.getItem('oc:wallet:via')), 'remote');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('e2e wallet: MetaMask Connect on a phone: wrong network waits for a tap to switch; declining and never answering both offer Try again', e2e, async () => {
+  const page = await phonePage({ modes: ['decline', 'approve'], chain: '0x1' });
+  await page.click('#walletBtn');
+  await page.click('#walletMM');
+  await page.waitForSelector('#walletRetry');
+  assert.match(await page.textContent('#walletTitle'), /You declined it in MetaMask/);
+  await shot(page, '3-declined');
+  await page.click('#walletRetry');
+  await page.waitForFunction(() => /Switch/.test(document.getElementById('walletBtn').textContent));
+  assert.ok(!(await page.evaluate(() => window.MM.calls)).includes('wallet_switchEthereumChain'), 'no second trip to the app without a tap');
+  await page.click('#walletSwitch');
+  await page.waitForFunction(() => document.getElementById('walletBtn').classList.contains('on'));
+  assert.equal((await page.evaluate(() => window.MM.opened)).at(-1), 'metamask://connect/mwp?switch', 'the switch went to the app too');
+  // Disconnect ends the remote session too
+  await page.keyboard.press('Escape');
+  await page.click('#walletBtn');
+  await page.click('#walletOff');
+  assert.ok((await page.evaluate(() => window.MM.disconnects)) >= 2);
+  assert.equal(await page.evaluate(() => localStorage.getItem('oc:wallet:via')), null);
+  // never coming back from the app: after the wait (2 minutes; 1.5 s here) it says so and offers Try again
+  await page.evaluate(() => { window.MM.modes.push('never', 'never'); });
+  await page.click('#walletMM');
+  await page.waitForSelector('#walletRetry');
+  assert.match(await page.textContent('#walletTitle'), /MetaMask did not answer/);
+  assert.match(await page.textContent('#walletBody'), /come back to this tab and try again/);
+  await shot(page, '5-timeout');
+  // and Cancel goes back to the list at any time
+  await page.click('#walletRetry');
+  await page.waitForSelector('#walletCancel');
+  await page.click('#walletCancel');
+  assert.match(await page.textContent('#walletTitle'), /Connect a wallet/);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('e2e wallet: a computer without the MetaMask extension gets a QR code for the MetaMask app', e2e, async () => {
+  const page = await phonePage({ width: 1280, ua: false, delay: 60000 });
+  await page.click('#walletBtn');
+  assert.match(await page.textContent('#walletMM'), /Scan a QR code with the MetaMask app/);
+  assert.equal(await page.getAttribute('#walletMMGet', 'href'), 'https://metamask.io/download/');
+  await page.click('#walletMM');
+  await page.waitForSelector('#qrStub');
+  assert.equal(await page.getAttribute('#qrStub', 'data-for'), 'metamask://connect/mwp?p=test');
+  assert.match(await page.textContent('#walletTitle'), /Scan with MetaMask/);
+  await shot(page, '4-qr-desktop');
+  await page.evaluate(() => document.querySelector('.lang [data-lang=zh]').click()); // the chooser covers the switch; the words follow the language
+  assert.match(await page.textContent('#walletTitle'), /用 MetaMask 扫码/);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
 });

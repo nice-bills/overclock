@@ -156,5 +156,5 @@
   if (document.body) ui(); else document.addEventListener('DOMContentLoaded', ui);
 
   log('start', { url: short(location.pathname + location.hash, 160), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, lang: navigator.language, wallet: !!window.ethereum });
-  window.OverclockDebug = { log: log, events: all, session: session };
+  window.OverclockDebug = { log: log, events: all, session: session, wrapWallet: wrapWallet }; // web/wallet.js wraps the MetaMask Connect provider with it
 })();

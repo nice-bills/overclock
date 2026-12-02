@@ -119,6 +119,21 @@ a:hover { text-decoration-color: currentColor; }
 .wrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .btn.wide { width: 100%; justify-content: center; }
 .linkish { border: 0; padding: 4px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
+.wsub { font-size: 13px; justify-self: start; }
+/* MetaMask on a phone or a computer without the extension: waiting for the app, its QR code, and what to do next */
+.wwait { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 8px 0 4px; }
+.wwait .wlogo { position: relative; width: 64px; height: 64px; display: grid; place-items: center; }
+.wwait .wlogo svg { width: 48px; height: 48px; border-radius: 12px; }
+.wwait .wlogo::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: wspin 1s linear infinite; }
+.wwait.stop .wlogo::after { display: none; }
+@keyframes wspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wwait .wlogo::after { animation-duration: 3s; } }
+.wwait p { max-width: 32ch; }
+.wsteps { display: grid; gap: 6px; text-align: left; margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.wqr { width: min(264px, 100%); aspect-ratio: 1; padding: 10px; background: #fff; border-radius: 14px; display: grid; place-items: center; }
+.wqr svg { width: 100%; height: 100%; fill: #000; shape-rendering: crispEdges; }
+.wqr.empty { background: var(--bg); border: 1px dashed var(--line); }
+.wacts { display: grid; gap: 8px; width: 100%; }
 #walletNote.bad { color: var(--lie); }
 #walletNote:empty { display: none; }
 html.sheet-open { overflow: hidden; }

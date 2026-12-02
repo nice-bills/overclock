@@ -10,8 +10,10 @@
 //   'oc:wallet'                    fires whenever any of it changes; 'oc:account' fires with the address on connect
 //
 // The wallets: every EIP-6963 announcement, plus window.okxwallet and window.ethereum for wallets that don't announce.
-// MetaMask is listed first, then OKX Wallet, then any other. A phone browser with none gets links that open this page
-// inside the MetaMask or OKX app instead.
+// MetaMask is listed first, then OKX Wallet, then any other. Where the browser has no MetaMask (Safari on a phone, a
+// computer without the extension), tapping MetaMask connects to the MetaMask app remotely with MetaMask Connect (see
+// "MetaMask without the extension" below); a smaller link still opens this page inside the MetaMask app. OKX Wallet
+// without its extension gets a link that opens this page in the OKX app.
 (function () {
   const $ = (id) => document.getElementById(id);
   let CFG = null;
@@ -48,7 +50,7 @@
   }
 
   // ------------------------------------------------------------ state
-  const S = { provider: null, name: '', account: null, chain: null, balance: null };
+  const S = { provider: null, name: '', account: null, chain: null, balance: null, via: '' };
   const right = () => !!S.account && (!NET || S.chain === NET.chainId);
   const low = () => !!NET && NET.chainId !== 196 && S.balance != null && S.balance < 0.002;
   const state = () => ({ name: S.name, account: S.account, chain: S.chain, balance: S.balance, right: right(), low: low() });
@@ -103,24 +105,129 @@
       sayHere(() => T('Approve the connection in {name}…', { name: d.info.name }));
       const [a] = await d.provider.request({ method: 'eth_requestAccounts' });
       if (!a) throw new Error(T('The wallet gave no address.'));
-      S.provider = d.provider; S.name = d.info.name; S.account = a;
-      try { localStorage.setItem(KEY, d.info.name); } catch (e) { /* storage blocked */ }
-      listen(d.provider);
-      sayHere('');
-      dispatchEvent(new CustomEvent('oc:account', { detail: a }));
-      await readChain();
-      emit();
-      // ask to switch straight away; if they decline, the button offers it again instead of failing
-      if (NET && S.chain !== NET.chainId) { try { await ensureChain(); await readChain(); } catch (e) { /* the switch button stays */ } }
-      await refreshBalance();
-      emit();
-      if (right() && !low()) close();
+      await adopt(d, a, '');
     } catch (e) { sayHere(e.code === 4001 ? () => T('You declined it in your wallet.') : (e.message || String(e)), true); }
   }
-  function disconnect() {
-    S.provider = null; S.name = ''; S.account = null; S.chain = null; S.balance = null;
-    try { localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+  // The wallet said yes with address a: from here on every page uses d.provider. via is 'remote' for MetaMask Connect.
+  async function adopt(d, a, via) {
+    S.provider = d.provider; S.name = d.info.name; S.account = a; S.via = via;
+    try { localStorage.setItem(KEY, d.info.name); if (via) localStorage.setItem(VIA, via); else localStorage.removeItem(VIA); } catch (e) { /* storage blocked */ }
+    listen(d.provider);
+    sayHere('');
+    dispatchEvent(new CustomEvent('oc:account', { detail: a }));
+    await readChain();
     emit();
+    // ask to switch straight away; if they decline, the button offers it again instead of failing. Not on a phone
+    // connected remotely: that would send the person to the MetaMask app again with no tap of theirs, which Safari may
+    // block; the Switch button there is one tap and opens the app reliably.
+    if (NET && S.chain !== NET.chainId && !(via && phone)) { try { await ensureChain(); await readChain(); } catch (e) { /* the switch button stays */ } }
+    await refreshBalance();
+    emit();
+    if (right() && !low()) close();
+  }
+  function disconnect() {
+    if (S.via && mmClient) mmClient.disconnect().catch(() => {});
+    S.provider = null; S.name = ''; S.account = null; S.chain = null; S.balance = null; S.via = '';
+    try { localStorage.removeItem(KEY); localStorage.removeItem(VIA); } catch (e) { /* storage blocked */ }
+    emit();
+  }
+
+  // ------------------------------------------------------------ MetaMask without the extension
+  // Safari on a phone has no wallet inside it, so tapping MetaMask there starts a remote connection with MetaMask Connect
+  // (@metamask/connect-evm, MetaMask's successor to @metamask/sdk): the MetaMask app opens to an approval, the person
+  // approves and comes back, and the page is connected through MetaMask's relay. Later requests (switching network,
+  // posting a job) open the app the same way. On a computer without the extension it gives a QR code for the app instead.
+  // It needs no API key: the one network it must know is this page's, with its public RPC. It is loaded from jsdelivr,
+  // pinned, only once someone opens the chooser without MetaMask in the browser, so the page itself stays light. Its own
+  // pop-ups are off (headless): the chooser shows the waiting state, the QR code and the retry, in both languages.
+  const MM_CONNECT = 'https://cdn.jsdelivr.net/npm/@metamask/connect-evm@2.1.1/+esm';
+  const QR_LIB = 'https://cdn.jsdelivr.net/npm/@paulmillr/qr@0.2.1/+esm';
+  const VIA = KEY + ':via';
+  const WAIT_MS = window.OC_WAIT_MS || 120000; // after this with no answer from the app, offer Try again (OC_WAIT_MS: the tests)
+  const dbg = (data) => { try { if (window.OverclockDebug) window.OverclockDebug.log('wallet', Object.assign({ wallet: 'MetaMask Connect' }, data)); } catch (e) { /* never break the page */ } };
+  const R = { phase: '', link: '', qr: '', why: '', msg: '', run: 0 }; // phase: '' | 'loading' | 'waiting' | 'failed'
+  let mmClient = null, mmLoading = null, mmModule = null;
+  const mmPrefetch = () => { if (!mmModule) mmModule = import(MM_CONNECT).catch((e) => { mmModule = null; throw e; }); return mmModule; };
+  function mmLoad() {
+    if (mmLoading) return mmLoading;
+    const t0 = Date.now();
+    dbg({ phase: 'load' });
+    mmLoading = mmPrefetch().then((m) => m.createEVMClient({
+      dapp: { name: 'Overclock', url: location.href.split('#')[0] },
+      api: { supportedNetworks: NET ? { [NET.chain.chainId]: NET.rpc[0] } : {} },
+      analytics: { enabled: false },
+      ui: { headless: true },
+      skipAutoAnnounce: true, // it is MetaMask in the chooser already, not a second wallet
+      mobile: { preferredOpenLink: openApp },
+      eventHandlers: { displayUri: showUri },
+    })).then((c) => { mmClient = c; dbg({ phase: 'loaded', ms: Date.now() - t0 }); return c; },
+      (e) => { mmLoading = null; dbg({ phase: 'load-fail', msg: String(e && e.message || e).slice(0, 200) }); throw e; });
+    return mmLoading;
+  }
+  // The SDK hands over a link to the MetaMask app: for the connection, and again for every request that needs approving.
+  function openApp(link) {
+    R.link = link;
+    dbg({ phase: 'open-app' }); // never the link itself: it carries the session key
+    if (R.phase) draw();
+    try { (window.OC_LAUNCH || ((l) => { location.href = l; }))(link); } catch (e) { /* the Open MetaMask button is there */ } // OC_LAUNCH: the tests
+  }
+  // On a computer: the same request as a QR code for the MetaMask app's scanner.
+  function showUri(uri) {
+    if (phone) { if (!R.link) R.link = uri; return; }
+    dbg({ phase: 'qr' });
+    import(QR_LIB).then((q) => { R.qr = q.default(uri, 'svg'); R.link = uri; draw(); }, () => { R.link = uri; draw(); });
+  }
+  const mmProvider = (c) => {
+    const p = c.getProvider();
+    if (window.OverclockDebug && window.OverclockDebug.wrapWallet) window.OverclockDebug.wrapWallet(p, 'MetaMask Connect');
+    return { info: { name: 'MetaMask' }, provider: p };
+  };
+  async function connectRemote() {
+    const run = ++R.run;
+    Object.assign(R, { phase: 'loading', link: '', qr: '', why: '', msg: '' });
+    note = null;
+    draw();
+    let timer = null;
+    try {
+      const c = await mmLoad();
+      if (run !== R.run) return;
+      R.phase = 'waiting'; draw();
+      const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('timeout'), { code: 'timeout' })), WAIT_MS); });
+      const r = await Promise.race([c.connect({ chainIds: NET ? [NET.chain.chainId] : undefined }), late]);
+      if (run !== R.run) return;
+      const a = r && r.accounts && r.accounts[0];
+      if (!a) throw new Error(T('The wallet gave no address.'));
+      dbg({ phase: 'connected' });
+      R.phase = '';
+      await adopt(mmProvider(c), a, 'remote');
+    } catch (e) {
+      if (run !== R.run) return;
+      const code = e && (e.code || (e.data && e.data.code));
+      R.phase = 'failed'; R.why = code === 4001 ? 'declined' : code === 'timeout' ? 'timeout' : 'error'; R.msg = (e && (e.message || String(e))) || '';
+      dbg({ phase: 'connect-fail', code: code, msg: R.msg.slice(0, 200) });
+      if (mmClient) mmClient.disconnect().catch(() => {}); // a fresh request next time, not the stale one
+      draw();
+    } finally { clearTimeout(timer); }
+  }
+  function cancelRemote() {
+    R.run++; R.phase = '';
+    dbg({ phase: 'cancel' });
+    if (mmClient) mmClient.disconnect().catch(() => {});
+    draw();
+  }
+  // Back on the page after connecting remotely (Safari may even have reloaded it): the SDK keeps the session, so pick it up.
+  async function restoreRemote() {
+    try {
+      const c = await mmLoad();
+      if (S.account || c.status !== 'connected') return;
+      const d = mmProvider(c);
+      const [a] = await d.provider.request({ method: 'eth_accounts' });
+      if (!a || S.account) return;
+      S.provider = d.provider; S.name = d.info.name; S.account = a; S.via = 'remote';
+      listen(d.provider);
+      dispatchEvent(new CustomEvent('oc:account', { detail: a }));
+      await readChain(); emit(); await refreshBalance(); emit();
+    } catch (e) { /* stay disconnected */ }
   }
   // A wallet connected before (in this browser) is picked up again without a prompt, if it still shares the address.
   async function restore() {
@@ -128,6 +235,9 @@
     try { name = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
     if (!name || S.account) return;
     const d = wallets().find((w) => w.info.name === name);
+    let via = null;
+    try { via = localStorage.getItem(VIA); } catch (e) { /* storage blocked */ }
+    if (via === 'remote' && !(d && kind(d) === 'metamask')) { restoreRemote(); return; }
     if (!d) return;
     try {
       const [a] = await d.provider.request({ method: 'eth_accounts' });
@@ -208,25 +318,68 @@
       if ($('walletSwitch')) $('walletSwitch').onclick = () => switchNow();
       if ($('walletFaucet')) $('walletFaucet').onclick = async (e) => { e.target.disabled = true; if (!(await faucet())) e.target.disabled = false; };
       $('walletOff').onclick = disconnect;
+    } else if (R.phase) {
+      drawRemote();
     } else {
       const list = wallets();
       const has = (k) => list.find((d) => kind(d) === k);
       const rows = [];
-      // MetaMask first, then OKX Wallet: connect when the browser has it, else open this page in its app (or get it)
-      for (const [k, name, app, get] of [['metamask', 'MetaMask', metamaskLink(), 'https://metamask.io/download/'], ['okx', 'OKX Wallet', okxLink(), 'https://web3.okx.com/download']]) {
-        const d = has(k);
-        if (d) rows.push(`<button type="button" class="wopt" data-w="${esc(d.info.uuid || d.info.name)}">${iconOf(d)}<span><b>${esc(d.info.name)}</b><small>${T('Detected in this browser')}</small></span></button>`);
-        else if (phone) rows.push(`<a class="wopt" href="${esc(app)}">${ICON[k]}<span><b>${name}</b><small>${T('Opens this page in the {name} app', { name })}</small></span></a>`);
-        else rows.push(`<a class="wopt dim" href="${get}" target="_blank" rel="noopener">${ICON[k]}<span><b>${name}</b><small>${T('Not installed · get the extension')}</small></span></a>`);
-      }
+      // MetaMask first: connect when the browser has it, else connect to the MetaMask app remotely (MetaMask Connect)
+      const mm = has('metamask');
+      if (mm) rows.push(`<button type="button" class="wopt" data-w="${esc(mm.info.uuid || mm.info.name)}">${iconOf(mm)}<span><b>${esc(mm.info.name)}</b><small>${T('Detected in this browser')}</small></span></button>`);
+      else rows.push(`<button type="button" class="wopt" id="walletMM">${ICON.metamask}<span><b>MetaMask</b><small>${phone ? T('Opens MetaMask to approve, then come back here') : T('Scan a QR code with the MetaMask app')}</small></span></button>`);
+      // then OKX Wallet: connect when the browser has it, else open this page in its app (or get it)
+      const okx = has('okx');
+      if (okx) rows.push(`<button type="button" class="wopt" data-w="${esc(okx.info.uuid || okx.info.name)}">${iconOf(okx)}<span><b>${esc(okx.info.name)}</b><small>${T('Detected in this browser')}</small></span></button>`);
+      else if (phone) rows.push(`<a class="wopt" href="${esc(okxLink())}">${ICON.okx}<span><b>OKX Wallet</b><small>${T('Opens this page in the {name} app', { name: 'OKX Wallet' })}</small></span></a>`);
+      else rows.push(`<a class="wopt dim" href="https://web3.okx.com/download" target="_blank" rel="noopener">${ICON.okx}<span><b>OKX Wallet</b><small>${T('Not installed · get the extension')}</small></span></a>`);
       for (const d of list.filter((x) => kind(x) === 'other')) rows.push(`<button type="button" class="wopt" data-w="${esc(d.info.uuid || d.info.name)}">${iconOf(d)}<span><b>${esc(T(d.info.name))}</b><small>${T('Detected in this browser')}</small></span></button>`);
+      // the old way stays as a small fallback: this page inside MetaMask's own browser (or, on a computer, the extension)
+      const alt = mm ? '' : phone ? `<a class="label wsub" id="walletMMApp" href="${esc(metamaskLink())}">${T('Or open this page in the MetaMask app')}</a>`
+        : `<a class="label wsub" id="walletMMGet" href="https://metamask.io/download/" target="_blank" rel="noopener">${T('Or get the MetaMask extension')}</a>`;
       body.innerHTML = `<h2 id="walletTitle">${T('Connect a wallet')}</h2>
         <p class="label">${NET ? T('Overclock runs jobs on {net}. Connecting only shares your address.', { net: esc(netName()) }) : T('Connecting only shares your address.')}</p>
-        <div class="wopts">${rows.join('')}</div>
+        <div class="wopts">${rows.join('')}</div>${alt}
         <p class="label" id="walletNote" role="status"></p>
         <p class="label">${T('No wallet? <a href="#replay?play" data-close>Watch a recorded run</a> instead.')}</p>`;
+      if ($('walletMM')) $('walletMM').onclick = connectRemote;
     }
     if (note) sayHere(note[0], note[1]);
+  }
+  // The chooser while connecting to the MetaMask app: what is happening, what to do, and a way out.
+  function drawRemote() {
+    const loading = R.phase === 'loading', failed = R.phase === 'failed';
+    let title, text, extra = '', acts = '';
+    if (failed) {
+      title = R.why === 'declined' ? T('You declined it in MetaMask') : R.why === 'timeout' ? T('MetaMask did not answer') : T('Could not reach MetaMask');
+      text = R.why === 'declined' ? T('Nothing was shared. Try again when you are ready.')
+        : R.why === 'timeout' ? T('If you approved in MetaMask, come back to this tab and try again.')
+        : `${T('Check your connection and try again.')}${R.msg ? ` <small>(${esc(R.msg.slice(0, 120))})</small>` : ''}`;
+      acts = `<button type="button" class="btn primary wide" id="walletRetry">${T('Try again')}</button>
+        ${phone ? `<a class="btn wide" href="${esc(metamaskLink())}">${T('Open this page in the MetaMask app')}</a>` : ''}
+        <button type="button" class="linkish" id="walletBack">${T('Choose another wallet')}</button>`;
+    } else if (phone) {
+      title = loading ? T('Starting MetaMask…') : T('Approve in MetaMask');
+      text = '';
+      extra = `<ol class="wsteps"><li>${T('MetaMask opens and asks to connect')}</li><li>${T('Tap Connect')}</li><li>${T('Come back to this tab. It connects by itself.')}</li></ol>`;
+      acts = `${R.link ? `<a class="btn primary wide" id="walletOpenApp" href="${esc(R.link)}">${T('Open MetaMask')}</a><p class="label">${T('MetaMask did not open? Tap the button.')}</p>` : ''}
+        <button type="button" class="linkish" id="walletCancel">${T('Cancel')}</button>`;
+    } else {
+      title = T('Scan with MetaMask');
+      text = T('Open the MetaMask app on your phone, tap the scan button, and scan this code.');
+      extra = R.qr ? `<div class="wqr" role="img" aria-label="${esc(T('QR code to connect MetaMask'))}">${R.qr}</div>` : `<div class="wqr empty"><span class="label">${T('Preparing the code…')}</span></div>`;
+      acts = `<button type="button" class="linkish" id="walletCancel">${T('Cancel')}</button>`;
+    }
+    body.innerHTML = `<h2 id="walletTitle">${title}</h2>
+      <div class="wwait${failed || (!phone && R.qr) ? ' stop' : ''}" aria-live="polite">
+        ${!phone && !failed ? '' : `<div class="wlogo">${ICON.metamask}</div>`}
+        ${text ? `<p class="label">${text}</p>` : ''}${extra}
+        <div class="wacts">${acts}</div>
+      </div>
+      <p class="label" id="walletNote" role="status"></p>`;
+    if ($('walletRetry')) $('walletRetry').onclick = connectRemote;
+    if ($('walletCancel')) $('walletCancel').onclick = cancelRemote;
+    if ($('walletBack')) $('walletBack').onclick = () => { R.phase = ''; draw(); };
   }
   function draw() { drawButton(); if (sheet && !sheet.hidden) drawSheet(); }
   let opener = null;
@@ -234,6 +387,7 @@
     if (!sheet) return;
     opener = document.activeElement;
     note = null;
+    if (!S.account && !wallets().some((d) => kind(d) === 'metamask')) mmPrefetch().catch(() => {}); // loads the code early; nothing connects until a tap
     drawSheet();
     sheet.hidden = false;
     document.documentElement.classList.add('sheet-open');
