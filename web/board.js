@@ -336,7 +336,7 @@
           ${until}
         </dl>
         ${states}
-        <div class="txs">${links.join('') || `<span class="empty">${T('transactions not found yet')}</span>`}</div>
+        ${links.length ? `<details class="txfold"><summary>${T('{n} transactions', { n: links.length })}</summary><div class="txs">${links.join('')}</div></details>` : `<div class="txs"><span class="empty">${T('transactions not found yet')}</span></div>`}
       </article>`;
     });
     $('jobs').innerHTML = jobHtml.join('') || `<p class="empty">${T('No jobs posted yet.')}</p>`;
@@ -362,7 +362,7 @@
       else if (!open) outcome = T('settled');
       const moveLinks = moves.map((e) => txLink(e.tx, T(e.name === 'Picked' ? 'pick L{l}' : 'reveal L{l}', { l: e.level }))).join('');
       const txs = [start ? txLink(start.tx, T('challenge'), 'lie') : '', moves.length ? `<details><summary>${T('{n} moves', { n: moves.length })}</summary><div class="txs">${moveLinks}</div></details>` : '', res ? txLink(res.tx, T('resolve'), 'ok') : ''].join('');
-      return `<tr><td>${g.gameId}</td><td>${g.jobId}</td><td>${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
+      return `<tr><td data-k="${T('Game')}">${g.gameId}</td><td data-k="${T('Job')}">${g.jobId}</td><td data-k="${T('Challenger')}">${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
     }).join('') || `<tr><td colspan="6" class="empty">${T('No disputes yet. Every claim so far has gone unchallenged or been upheld.')}</td></tr>`;
 
     const LABEL = Object.fromEntries(Object.entries({ JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', Cancelled: 'cancelled', TakenOver: 'taken over', Owed: 'payout owed', Withdrawn: 'withdrawn', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' }).map(([k, v]) => [k, T(v)]));

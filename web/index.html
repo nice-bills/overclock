@@ -440,8 +440,6 @@ footer a:hover { color: var(--ink); }
   .rung { grid-template-columns: 2.6em minmax(120px, 1fr); }
   .rung .where { grid-column: 2; }
   .gas-row { grid-template-columns: 1fr; gap: 4px; }
-  .disputes th:nth-child(3), .disputes td:nth-child(3), .feed th:nth-child(4), .feed td:nth-child(4) { display: none; }
-  .disputes td:nth-child(6) { min-width: 220px; }
 }
 /* your circuit */
 #try .dim { color: var(--faint); }
@@ -669,7 +667,82 @@ details.card.examples:not([open]) { gap: 0; }
 #ownerWallet .btn img { width: 18px; height: 18px; margin-right: 8px; }
 #ownerNote.bad { color: var(--lie); }
 .trylist a.ev b { font-weight: 500; }
-@media (max-width: 640px) { .cell { width: 18px; height: 18px; } .shapehead .label { margin-left: 0; } #ownerOut .trylist th:nth-child(3), #ownerOut .trylist td:nth-child(3) { display: table-cell; } }
+@media (max-width: 640px) { .cell { width: 12px; height: 12px; } .cells { gap: 3px; } .shapehead .label { margin-left: 0; } #ownerOut .trylist th:nth-child(3), #ownerOut .trylist td:nth-child(3) { display: table-cell; } }
+
+/* calmer secondary pages: a headline, one line, the main thing; everything else behind a Details fold */
+.intro p { max-width: 40em; }
+.lead { font-size: 16px; color: var(--ink); }
+.folds { display: grid; min-width: 0; border-bottom: 1px solid var(--line); }
+details.fold { border-top: 1px solid var(--line); display: grid; gap: 20px; min-width: 0; }
+details.fold[open] { padding-bottom: 24px; }
+details.fold > summary { display: flex; align-items: center; gap: 12px; padding: 16px 0; margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+details.fold > summary::before { content: none; }
+details.fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px auto; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .2s; }
+details.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
+details.fold > summary .label { font-weight: 400; margin-left: auto; }
+details.fold > summary:has(.label)::after { margin-left: 0; }
+section[hidden] { display: none; }
+#circuitBody, #owner > section, #ownerOut { max-width: 960px; }
+#certsBody { display: grid; gap: 56px; min-width: 0; }
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.share .links button { font: inherit; color: var(--muted); border: 0; padding: 0; border-radius: 0; text-decoration: underline; text-underline-offset: 3px; }
+.share .links button:hover { color: var(--ink); }
+details.fold > summary h2 { font: inherit; letter-spacing: -0.01em; display: inline; }
+details.fold > summary:hover { color: var(--ink); }
+details.fold > summary:hover::after { border-color: var(--ink); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 13px; }
+.links a { color: var(--muted); text-underline-offset: 3px; }
+.links a:hover { color: var(--ink); }
+.links a.go { color: var(--ink); font-weight: 500; text-decoration: none; }
+.specs.mini { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.specs.mini .spec { padding: 14px 12px 16px 0; }
+.specs.mini .spec .v { font-size: 22px; }
+.txfold > summary { font-size: 13px; }
+.txfold[open] > summary { margin-bottom: 10px; }
+.ticket .txfold { padding-top: 14px; border-top: 1px solid var(--line); }
+.fails .card { gap: 10px; padding: 18px; }
+.fails .card h3 { font-size: 16px; }
+.fails .card p { font-size: 14px; }
+.trylist:not(.all) tr.extra { display: none; }
+@media (max-width: 640px) {
+  .view:not(#home), #certsBody { gap: 32px; }
+  .fails .card:nth-child(n+4) { display: none; } /* every failing miner is also first in the list below */
+  .certtable td:nth-child(2) small { display: inline; margin-left: 6px; }
+  #ownerOut .stack td:nth-child(4) { order: 1; }
+  #ownerOut .specs.mini { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #ownerOut .stack td:nth-child(2), #ownerOut .stack td:nth-child(3) { order: 2; }
+  .intro p, .lead { font-size: 15px; }
+  .specs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .specs.mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .specs.three .spec, .specs.mini .spec { padding: 14px 10px 16px 0; }
+  .specs.three .spec .v, .specs.mini .spec .v { font-size: 22px; }
+  .specs .spec .label { font-size: 12px; }
+  .boards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .board .head h3 { font-size: 14px; }
+  /* tables become stacked rows */
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody { display: block; }
+  table.stack tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  table.stack tr:last-child { border-bottom: 0; }
+  table.stack td, .trylist.stack td:nth-child(n) { display: block; border: 0; padding: 0; min-width: 0; text-align: left; }
+  table.stack td.full { flex-basis: 100%; }
+  table.stack td[data-k]::before { content: attr(data-k) " "; color: var(--muted); }
+  table.stack td.empty { flex-basis: 100%; }
+  .certtable td:nth-child(-n+4) { flex-basis: 100%; }
+  .certtable td:nth-child(4), .certtable td:nth-child(n+5) { font-size: 12px; color: var(--muted); }
+  .certtable td:nth-child(3) small { display: inline; margin-left: 6px; }
+  .certtable td:nth-child(3) .tag { margin-bottom: 0; }
+  #tryList td:nth-child(1) { flex: 1 1 calc(100% - 100px); }
+  #tryList td:nth-child(3) { display: none; }
+  #tryList td:nth-child(4) { order: 2; }
+  #tryList td:nth-child(2) { order: 3; color: var(--muted); font-size: 12px; }
+  #ownerOut .stack td:nth-child(1) { flex: 1 1 calc(100% - 140px); }
+  #ownerOut .stack td.num { font-size: 12px; color: var(--muted); }
+  .disputes .stack td:nth-child(5) { order: -1; flex-basis: 100%; }
+  .disputes .stack td:nth-child(6) { flex-basis: 100%; }
+  .feed .stack td:nth-child(3) { flex-basis: 100%; }
+  .feed .stack td:nth-child(4) { display: none; }
+}
 </style>
 
 <div class="wrap">
@@ -765,7 +838,7 @@ details.card.examples:not([open]) { gap: 0; }
   <main class="view" id="board" aria-live="polite" hidden>
     <div class="intro">
       <h1>Job board</h1>
-      <p>Every job on the Overclock contract, read live from X Layer mainnet by this page.</p>
+      <p>Every job on the Overclock contract, read live from X Layer mainnet.</p>
     </div>
 
     <section>
@@ -775,7 +848,7 @@ details.card.examples:not([open]) { gap: 0; }
         <a id="contractLink" href="https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710">Contract on OKLink</a>
         <button type="button" id="liveRefresh">Refresh</button>
       </div>
-      <div class="specs" id="liveSpecs"></div>
+      <div class="specs mini" id="liveSpecs"></div>
     </section>
 
     <section>
@@ -785,15 +858,17 @@ details.card.examples:not([open]) { gap: 0; }
 
     <section>
       <div class="sec-head"><h2>Disputes</h2></div>
-      <div class="log disputes"><table><thead><tr><th>Game</th><th>Job</th><th>Challenger</th><th>Where</th><th>Outcome</th><th>Transactions</th></tr></thead><tbody id="games"></tbody></table></div>
+      <div class="log disputes"><table class="stack"><thead><tr><th>Game</th><th>Job</th><th>Challenger</th><th>Where</th><th>Outcome</th><th>Transactions</th></tr></thead><tbody id="games"></tbody></table></div>
     </section>
 
-    <section>
-      <div class="sec-head"><h2>Activity</h2><span class="label" id="feedNote"></span></div>
-      <div class="log feed"><table><thead><tr><th>When</th><th>Event</th><th>Detail</th><th>Tx</th></tr></thead><tbody id="feed"></tbody></table></div>
-    </section>
+    <div class="folds">
+    <details class="fold">
+      <summary><h2>Activity</h2></summary>
+      <p class="label" id="feedNote"></p>
+      <div class="log feed"><table class="stack"><thead><tr><th>When</th><th>Event</th><th>Detail</th><th>Tx</th></tr></thead><tbody id="feed"></tbody></table></div>
+    </details>
 
-    <details class="more howto">
+    <details class="fold howto">
       <summary>Post or work a job yourself</summary>
       <p>Anyone can post a job, run an operator that claims jobs for fees, or run a watcher that challenges wrong claims for bonds. From a checkout of the repository:</p>
       <pre>export RPC_URL=https://rpc.xlayer.tech PRIVATE_KEY=0x…
@@ -802,23 +877,24 @@ node bin/overclock.js operator   # claim open jobs, defend the claims
 node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre>
       <p>AI agents get the same actions as MCP tools through the Claude Code plugin in the repository.</p>
     </details>
+    </div>
   </main>
 
   <main class="view" id="replay" hidden>
     <div class="intro">
       <h1>How a cheat gets caught</h1>
-      <p id="replayIntro">A recorded run of Conway's Game of Life built from TapeOut circuits. A cheating operator flips one NAND in one cell and computes everything after it faithfully. One transaction proves it.</p>
+      <p id="replayIntro">A recorded Game of Life run built from TapeOut circuits. A cheat flips one gate. One transaction proves it.</p>
     </div>
 
     <section class="card story" id="story">
-      <div class="sec-head"><h2>Watch it work: the real run, step by step</h2></div>
+      <div class="sec-head"><h2>Watch the real run</h2></div>
       <p class="label" id="storyNote">A replay of a recorded run. No wallet needed. Every step links to its real transaction on the explorer.</p>
       <div class="row"><button type="button" class="btn primary" id="storyPlay">Play the run</button><span class="label" id="storyState" role="status"></span></div>
       <ol id="storySteps"></ol>
       <p class="label" id="storyMore"></p>
     </section>
 
-    <div class="specs" id="specs"></div>
+    <div class="specs mini" id="specs"></div>
 
     <section>
       <div class="sec-head">
@@ -843,31 +919,27 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       </div>
     </section>
 
-    <section>
-      <div class="sec-head">
-        <h2 id="leafHead">Narrowing 1,817,800 steps down to one</h2>
-        <p>Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.</p>
-      </div>
+    <div class="folds">
+    <details class="fold">
+      <summary><h2 id="leafHead">Narrowing 1,817,800 steps down to one</h2></summary>
+        <p class="label">Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.</p>
       <div class="card">
         <div class="legend"><span style="--k: var(--ink)">part that disagrees</span><span style="--k: var(--lie)">the wrong step</span></div>
         <div class="ladder" id="ladder"></div>
         <div class="verdict" id="verdict"></div>
       </div>
-    </section>
+    </details>
 
-    <section>
-      <div class="sec-head">
-        <h2>What the chain actually runs</h2>
-        <p id="gasNote">Gas on a local EVM, log scale.</p>
-      </div>
+    <details class="fold">
+      <summary><h2>What the chain actually runs</h2></summary>
+        <p class="label" id="gasNote">Gas on a local EVM, log scale.</p>
       <div class="card">
         <div class="gas" id="gas"></div>
         <div class="gas-row"><span></span><div class="axis" id="axis"></div></div>
       </div>
-    </section>
+    </details>
 
-    <div class="more">
-      <details>
+      <details class="fold">
         <summary>TapeOut setup</summary>
         <div class="howto">
           <p>Both circuits go through TapeOut's normal flow: a processor from the factory, transistors minted and burned at tapeout, and REFs from the board into the cell rule. When the first job finalized, the board circuit's own ERC-6551 account paid for the next one.</p>
@@ -875,29 +947,29 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
           <div class="log"><table><thead><tr><th>Step</th><th style="text-align:right">Gas</th></tr></thead><tbody id="setupBody"></tbody></table></div>
         </div>
       </details>
-      <details class="log">
+      <details class="fold">
         <summary id="logSummary">Every transaction in the run</summary>
-        <table><thead><tr><th>Who</th><th>Action</th><th style="text-align:right">Gas</th></tr></thead><tbody id="logBody"></tbody></table>
+        <div class="log"><table><thead><tr><th>Who</th><th>Action</th><th style="text-align:right">Gas</th></tr></thead><tbody id="logBody"></tbody></table></div>
       </details>
-      <p class="label" id="foot"></p>
     </div>
+    <p class="label" id="foot"></p>
   </main>
 
   <main class="view" id="try" hidden>
     <div class="intro">
       <h1>Overclock your circuit</h1>
-      <p>Pick any circuit taped out on X Layer mainnet. This page reads its netlist from the chain, runs it right here with the same TAP-02 evaluator our operators use, and shows what running it on-chain costs directly and through Overclock. No wallet needed.</p>
+      <p>Pick a circuit on X Layer mainnet. This page runs it here and shows what it costs on-chain. No wallet needed.</p>
     </div>
 
-    <div class="specs" id="censusSpecs"></div>
-
     <section>
-      <div class="sec-head"><h2>Circuits the chain can't run today</h2><p class="label" id="censusNote"></p></div>
-      <div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th class="num">Gates</th><th class="num">State bits</th><th>Directly on-chain</th><th></th></tr></thead><tbody id="tryList"></tbody></table></div>
+      <div class="sec-head"><h2>Circuits the chain can't run today</h2></div>
+      <div class="log"><table class="trylist stack"><thead><tr><th>Circuit</th><th class="num">Gates</th><th class="num">State bits</th><th>Directly on-chain</th><th></th></tr></thead><tbody id="tryList"></tbody></table></div>
+      <div class="row" id="tryListMore"></div>
     </section>
 
-    <section>
-      <div class="sec-head"><h2>Or bring your own</h2></div>
+    <div class="folds">
+    <details class="fold" id="tryOwn">
+      <summary><h2>Bring your own circuit</h2></summary>
       <form class="card tryform" id="tryForm">
         <label class="wide">Processor<input id="tryCpu" placeholder="0x… the circuits contract from the TapeOut factory" spellcheck="false" autocomplete="off" required></label>
         <label>Circuit ID<input id="tryId" type="number" min="1" value="1" required></label>
@@ -906,7 +978,13 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <label class="wide">Starting state <span class="muted">empty for all zeros</span><input id="tryState" placeholder="0x" spellcheck="false" autocomplete="off"></label>
         <div class="wide row"><button type="submit" class="btn primary">Run it here</button><button type="button" id="tryRandom">Random inputs</button><span class="label" id="tryNote" role="status"></span></div>
       </form>
-    </section>
+    </details>
+    <details class="fold">
+      <summary>About the census</summary>
+      <div class="specs mini" id="censusSpecs"></div>
+      <p class="label" id="censusNote"></p>
+    </details>
+    </div>
 
     <section id="tryOut" hidden>
       <div class="sec-head"><h2 id="tryTitle"></h2><p class="label" id="tryMeta"></p></div>
@@ -996,23 +1074,25 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by status. Tap a cell for its page.</p>
+      <p>Every TapeOut machine too big for one block, and every FabX miner. One square each, coloured by status. Tap one for its page.</p>
     </div>
-    <div class="specs" id="floorSpecs"></div>
+    <div class="specs three" id="floorSpecs"></div>
     <section>
       <div class="floorbar">
         <div class="legend" id="floorLegend"></div>
         <div class="filters" id="floorFilters"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="machine" aria-pressed="false">Machines</button><button type="button" data-f="miner" aria-pressed="false">Miners</button></div>
       </div>
-      <p class="label" id="floorNote"></p>
+      <div id="floorGrid"></div>
     </section>
-    <div id="floorGrid"></div>
+    <div class="folds">
+      <details class="fold" id="floorMore"><summary>Details</summary><div class="specs mini" id="floorStats"></div><p class="label" id="floorNote"></p></details>
+    </div>
   </main>
 
   <main class="view" id="certs" hidden>
     <div class="intro">
       <h1>Certificates</h1>
-      <p>Each FabX miner checked against FabX's own reference. A certificate says which inputs it covered and what it found, in a file anyone can re-check.</p>
+      <p>Each FabX miner, checked against FabX's own reference. Every verdict is a file anyone can re-check.</p>
     </div>
     <div id="certsBody"></div>
   </main>
@@ -1020,14 +1100,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="owner" hidden>
     <div class="intro">
       <h1>Find your circuits</h1>
-      <p>Paste an address, or use your wallet, to see its circuits on the Floor with their runs and certificates.</p>
+      <p>Paste an address to see its circuits, runs and certificates.</p>
     </div>
     <section>
       <form class="card tryform" id="ownerForm">
         <label class="wide">Address<input id="ownerInput" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
-        <div class="wide row"><button type="submit" class="btn primary">Look up</button><span class="label" id="ownerNote" role="status"></span></div>
+        <div class="wide row"><button type="submit" class="btn primary">Look up</button><div id="ownerWallet"></div><span class="label" id="ownerNote" role="status"></span></div>
+        <p class="label wide" data-no-wallet>Connecting only reads your address. It sends nothing.</p>
       </form>
-      <div class="card"><h3>Or use your wallet</h3><div id="ownerWallet"></div><p class="label" data-no-wallet>Connecting only reads your address. It sends nothing.</p></div>
       <details class="card examples"><summary>Try an example owner</summary><div class="row" id="ownerExamples"></div><p class="label">Real owners from the certificates and the census. Nothing is sent.</p></details>
     </section>
     <div id="ownerOut"></div>
@@ -1462,7 +1542,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
     $('play').textContent = timer ? T('Pause') : T('Play');
 
     // TapeOut setup
-    if (run.mode === 'live') $('replayIntro').textContent = T('The first Overclock job on X Layer mainnet: {beats} generations of Conway\'s Game of Life on an {w}×{h} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.', { beats: run.beats, w: W, h: H });
+    if (run.mode === 'live') $('replayIntro').textContent = T('The first Overclock job on X Layer mainnet: {beats} generations of Game of Life on an {w}×{h} TapeOut board. A cheat flipped one gate. One transaction proved it.', { beats: run.beats, w: W, h: H });
     if (run.mode === 'live') $('gasNote').textContent = T('Gas on X Layer mainnet. Direct is {src}, estimated; the rest are real transactions. Log scale.', { src: TD(run.directSource ?? 'running every gate') });
     if (run.addresses) {
       const where = run.mode === 'live' ? T('X Layer mainnet, chain {chain}, from block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : run.realTapeOut ? T('X Layer mainnet fork, chain {chain}, block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : T('local EVM with a TapeOut-shaped stand-in (fork run pending)');

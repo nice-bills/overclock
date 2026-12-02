@@ -94,22 +94,24 @@
   const sp = () => (OCI.get() === 'zh' ? '' : ' '); // what joins two sentences
 
   // ------------------------------------------------------------ landing counters and the Floor
-  let filter = 'all';
+  let filter = 'all', shapesOpen = false;
   function counters() {
     const total = onFloor().length;
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('cCerts', fmt(minersOf(bundle)));
     set('cFail', fmt(minersOf(failedFabx())));
     const q = onFloor().reduce((n, c) => n + (statusOf(c) === 'queued'), 0);
+    const spec = ([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`;
     $('floorSpecs').innerHTML = [
       [stats.valid ? fmt(stats.run) : '—', T('of {n} machines run', { n: fmt(total) })],
       [fmt(stats.issued), T('certificates issued')],
       [stats.valid ? big(stats.steps) : '—', T('steps settled on X Layer')],
-      [fmt(q), T('queued: nothing has run them yet')],
-    ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
+    ].map(spec).join('');
+    $('floorStats').innerHTML = [[fmt(total), T('circuits on the Floor')], [fmt(q), T('queued: nothing has run them yet')]].map(spec).join('');
   }
 
   function renderFloor() {
+    const was = $('floorShapes'); if (was) shapesOpen = was.open; // keep the long tail open across redraws
     const list = onFloor();
     const count = { queued: 0, running: 0, final: 0, certified: 0, failed: 0, unsound: 0 };
     for (const c of list) count[statusOf(c)]++;
@@ -127,11 +129,16 @@
       const shapes = new Map();
       for (const c of miners) { if (!shapes.has(c.shape)) shapes.set(c.shape, []); shapes.get(c.shape).push(c); }
       const groups = [...shapes.values()].sort((a, b) => b.length - a.length || b[0].gates - a[0].gates);
+      const shapeHtml = (g) => {
+        const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
+        return `<div class="shape"><div class="shapehead"><b>${c0.gates === 1 ? T('1 gate') : T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
+      };
+      // the biggest shapes in view; the long tail of small ones behind one tap
+      const TOP = 6, rest = groups.slice(TOP);
       html += `<section class="group"><div class="sec-head"><h2>${T('Miners, by shape')}</h2><p class="label">${T('{n} FabX miner circuits in {shapes} shapes. One certificate can cover a whole shape.', { n: fmt(miners.length), shapes: fmt(groups.length) })}</p></div>`
-        + groups.map((g) => {
-          const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
-          return `<div class="shape"><div class="shapehead"><b>${c0.gates === 1 ? T('1 gate') : T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
-        }).join('') + '</section>';
+        + groups.slice(0, TOP).map(shapeHtml).join('')
+        + (rest.length ? `<div class="folds"><details class="fold" id="floorShapes"${shapesOpen ? ' open' : ''}><summary>${T('{n} more shapes', { n: fmt(rest.length) })}<span class="label">${T('{n} miners', { n: fmt(rest.reduce((t, g) => t + g.length, 0)) })}</span></summary>${rest.map(shapeHtml).join('')}</details></div>` : '')
+        + '</section>';
     }
     $('floorGrid').innerHTML = html;
     for (const b of document.querySelectorAll('#floorFilters button')) b.setAttribute('aria-pressed', String(b.dataset.f === filter));
@@ -156,25 +163,23 @@
   const certKv = (x) => `<dl class="kv"><dt>${T('Challenge')}</dt><dd>${esc(x.task)} ${taskName(x)}</dd><dt>${T('Checked')}</dt><dd>${checkedText(x)}</dd><dt>${T('Issued')}</dt><dd>${dayOf(x)} · ${x.settled === false ? T('replayed off-chain by the TAP-02 evaluator; no job was settled') : T('on a local test chain (chain {n}), not on mainnet', { n: x.chain })}</dd></dl>`;
   // The on-chain proof (scripts/fabx-on-chain.js, docs/fabx-on-chain.json): present only when the miner was proved wrong on X Layer testnet.
   const proofUrl = (x) => `${x.proof.explorer}/tx/${x.proof.leaf}`;
-  const proofBtn = (x) => (x.proof ? `<a class="btn" href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')} <span class="arr">→</span></a>` : '');
+  const proofBtn = (x) => (x.proof ? `<a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')}</a>` : '');
   const proofText = (x) => (x.proof ? `<p class="muted">${T('Proved on X Layer testnet: a liar claimed {e}, which is what FabX expects, a watcher proved the one wrong gate on-chain (leaf {leaf}) and took the bond, and the miner\'s own output {g} finalized. TapeOut has no testnet, so this miner\'s mainnet netlist was copied byte for byte into a stand-in.', { e: esc(x.proof.claimed), leaf: fmt(x.proof.wrongLeaf), g: esc(x.proof.finalized) })} <a href="${x.proof.explorer}/tx/${x.proof.lie}" target="_blank" rel="noopener">${T('the lie')}</a> · <a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('the proof')}</a> · <a href="${x.proof.explorer}/tx/${x.proof.finalize}" target="_blank" rel="noopener">${T('the result')}</a></p>` : '');
   // The record in the Certificates registry on X Layer: the batch transaction that filed it.
   const recUrl = (x) => (onchain && x.rec !== undefined ? `${onchain.explorer}/tx/${onchain.txs[x.rec]}` : '');
   const recLabel = () => (onchain && onchain.chainId === 196 ? T('Recorded on X Layer') : T('Recorded on X Layer (testnet)'));
-  const recBtn = (x) => (recUrl(x) ? `<a class="btn" href="${recUrl(x)}" target="_blank" rel="noopener">${T('On-chain record')} <span class="arr">→</span></a>` : '');
+  const recBtn = (x) => (recUrl(x) ? `<a href="${recUrl(x)}" target="_blank" rel="noopener">${T('On-chain record')}</a>` : '');
   const recText = (x) => (recUrl(x) ? `<p class="muted"><b>${recLabel()}.</b> ${T('This verdict is filed in the Certificates registry, where any app, wallet or contract can read it.')}${onchain.checkNetlist ? '' : ' ' + T('TapeOut has no testnet, so the registry here stores the record without checking the netlist on-chain; the record says so.')} <a href="${recUrl(x)}" target="_blank" rel="noopener">${T('the transaction')}</a></p>` : '');
   // The certificate on a circuit's page: its own, or the one that covers it because the netlist is the same.
   function bundleCard(x, c) {
     const own = isOwn(x, c);
     return `<div class="card"><div class="top"><h3>${T('Certificate')}</h3>${verdictTag(x)}</div>
-      <p>${verdictLine(x)}</p>
+      <p class="lead">${verdictLine(x)}</p>
       ${own ? '' : `<p class="muted">${T('This miner has exactly the same netlist as miner <a href="{href}">#{id}</a>, which this certificate checked, so the verdict holds for it too.', { href: `#c/${x.proc}/${x.id}`, id: x.id })}</p>`}
-      ${proofText(x)}
-      ${recText(x)}
-      ${certKv(x)}
-      <div class="row">${proofBtn(x)}${recBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
+      <div class="links">${proofBtn(x)}${recBtn(x)}<a href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a href="#certs">${T('All certificates')}</a></div>
+      <details class="txfold"><summary>${T('Details')}</summary>${proofText(x)}${recText(x)}${certKv(x)}</details></div>`;
   }
-  let certFilter = 'all', certLimit = 100;
+  let certFilter = 'all', certLimit = 25, certOpen = false;
   function renderCerts() {
     const el = $('certsBody');
     if (!bundle.length) { el.innerHTML = `<p class="muted">${T('No certificates are bundled with this page.')}</p>`; return; }
@@ -185,33 +190,38 @@
     const fails = failedFabx(), same = minersOf(fails);
     const own = (x) => (x.owner ? `<a href="#owner?addr=${x.owner}">${short(x.owner)}</a>` : `<span class="muted">?</span>`);
     const shown = fails.slice().sort((a, b) => (b.fail ? 1 : 0) - (a.fail ? 1 : 0) || b.covers.length - a.covers.length || a.id - b.id).slice(0, 6); // published-vector failures first
+    const vectors = (x) => (x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) }));
     const finding = fails.length ? `<section><div class="card finding"><div class="top"><span class="tag bad">${T('The finding')}</span></div>
-        <h2>${T('{n} miners that FabX marks “verified” fail FabX\'s own test vectors', { n: fmt(same) })}</h2>
-        <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p>
-        <div class="fails">${shown.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
+        <h2>${T('{n} “verified” miners fail FabX\'s own tests', { n: fmt(same) })}</h2>
+        <p class="lead">${T('FabX lets a miner into its verified pool after a few tests. On FabX\'s own reference, these give wrong answers.')}</p>
+        <div class="fails">${shown.map((x) => `<div class="card"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>
           <p class="what"><b>${failAt(x)}.</b> ${expectedGot(x)}</p>
-          <p class="muted">${x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) })} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
-          <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}${recBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
+          <p class="muted">${vectors(x)} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
+          <div class="links"><a class="go" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}${recBtn(x)}<a href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div>
+        <details class="txfold"><summary>${T('How we checked')}</summary><p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p></details></div></section>` : '';
     const spec = (v, l) => `<div class="spec"><span class="v">${fmt(v)}</span><span class="label">${l}</span></div>`;
-    const specs = `<div class="specs">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
+    const specs = `<div class="specs mini">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
       <p class="label">${T('Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).', { a: fmt(n('certified')), b: fmt(n('failed')), c: fmt(n('unsound-reference')) })}</p>`;
     const filed = bundle.filter((x) => x.rec !== undefined).length;
-    const registry = onchain && filed ? `<section><div class="card onchain"><div class="top"><h3>${recLabel()}</h3><span class="tag ok">${T('{n} of {m} certificates', { n: fmt(filed), m: fmt(bundle.length) })}</span></div>
+    const registry = onchain && filed ? `<div class="card onchain"><div class="top"><h3>${recLabel()}</h3><span class="tag ok">${T('{n} of {m} certificates', { n: fmt(filed), m: fmt(bundle.length) })}</span></div>
         <p>${T('Each verdict is filed in the Certificates registry on X Layer, keyed by who attested, the processor and the circuit id, so any app, wallet or contract can read it with one call and choose whom to trust.')}${onchain.checkNetlist ? '' : ' ' + T('TapeOut has no testnet, so this registry stores the records about mainnet circuits without checking the netlist on-chain, and each record says so; the same contract deployed on mainnet, where TapeOut lives, would check every record against TapeOut (not deployed there yet).')}</p>
-        <dl class="kv"><dt>${T('Registry')}</dt><dd><a href="${onchain.explorer}/address/${onchain.registry}" target="_blank" rel="noopener">${short(onchain.registry)}</a></dd>${onchain.attester ? `<dt>${T('Filed by')}</dt><dd><a href="${onchain.explorer}/address/${onchain.attester}" target="_blank" rel="noopener">${short(onchain.attester)}</a></dd>` : ''}<dt>${T('Transactions')}</dt><dd>${fmt(onchain.txs.length)}</dd></dl></div></section>` : '';
+        <dl class="kv"><dt>${T('Registry')}</dt><dd><a href="${onchain.explorer}/address/${onchain.registry}" target="_blank" rel="noopener">${short(onchain.registry)}</a></dd>${onchain.attester ? `<dt>${T('Filed by')}</dt><dd><a href="${onchain.explorer}/address/${onchain.attester}" target="_blank" rel="noopener">${short(onchain.attester)}</a></dd>` : ''}<dt>${T('Transactions')}</dt><dd>${fmt(onchain.txs.length)}</dd></dl></div>` : '';
     const list = certFilter === 'all' ? sorted : sorted.filter((x) => x.verdict === certFilter);
     const rows = list.slice(0, certLimit).map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a>${x.covers.length > 1 ? `<small>${T('{n} miners', { n: fmt(x.covers.length) })}</small>` : ''}</td>
       <td>${esc(x.task)}<small class="tname">${taskName(x)}</small></td>
       <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small>${x.proof ? `<small><a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')}</a></small>` : ''}</td>
       <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a>${recUrl(x) ? ` · <a href="${recUrl(x)}" target="_blank" rel="noopener">${T('on-chain')}</a>` : ''}</td></tr>`).join('');
     const btn = (f, label) => `<button type="button" data-cf="${f}" aria-pressed="${certFilter === f}">${label}</button>`;
-    el.innerHTML = `${finding}${specs}${registry}
-      <section><div class="sec-head"><h2>${T('Every certificate')}</h2><p class="label">${T('Issued on a local test chain: they are computed off-chain and cost nothing.')}</p></div>
-        <div class="filters" id="certFilters">${btn('all', T('All'))}${btn('failed', T('Fail'))}${btn('certified', T('Certified'))}${btn('unsound-reference', T('Unsound reference'))}</div>
-        <div class="log"><table class="certtable"><thead><tr><th>${T('Miner')}</th><th>${T('Challenge')}</th><th>${T('Verdict')}</th><th>${T('Checked')}</th><th>${T('Owner')}</th><th>${T('Issued')}</th><th>${T('File')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-        ${list.length > certLimit ? `<div class="row"><button type="button" class="btn" id="certMore">${T('Show {n} more', { n: fmt(Math.min(100, list.length - certLimit)) })}</button><button type="button" class="btn" id="certAll">${T('Show all {n}', { n: fmt(list.length) })}</button></div>` : ''}
-        <p class="label">${T('Unsound reference: FabX\'s own reference gives the same output on every test, so no verdict can be trusted. Each file holds every number behind its verdict.')}</p></section>`;
-    for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => { certFilter = b.dataset.cf; certLimit = 100; renderCerts(); };
+    el.innerHTML = `${finding}
+      <section><div class="sec-head"><h2>${T('Every certificate')}</h2>
+        <div class="filters" id="certFilters">${btn('all', T('All'))}${btn('failed', T('Fail'))}${btn('certified', T('Certified'))}${btn('unsound-reference', T('Unsound reference'))}</div></div>
+        <div class="log"><table class="certtable stack"><thead><tr><th>${T('Miner')}</th><th>${T('Challenge')}</th><th>${T('Verdict')}</th><th>${T('Checked')}</th><th>${T('Owner')}</th><th>${T('Issued')}</th><th>${T('File')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${list.length > certLimit ? `<div class="row"><button type="button" class="btn" id="certMore">${T('Show {n} more', { n: fmt(Math.min(100, list.length - certLimit)) })}</button><button type="button" class="btn" id="certAll">${T('Show all {n}', { n: fmt(list.length) })}</button></div>` : ''}</section>
+      <div class="folds"><details class="fold"${certOpen ? ' open' : ''} id="certMoreInfo"><summary>${T('Numbers and method')}</summary>${specs}${registry}
+        <p class="label">${T('Issued on a local test chain: they are computed off-chain and cost nothing.')}</p>
+        <p class="label">${T('Unsound reference: FabX\'s own reference gives the same output on every test, so no verdict can be trusted. Each file holds every number behind its verdict.')}</p></details></div>`;
+    $('certMoreInfo').ontoggle = (e) => { certOpen = e.target.open; };
+    for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => { certFilter = b.dataset.cf; certLimit = 25; renderCerts(); };
     const more = $('certMore'), all = $('certAll');
     if (more) more.onclick = () => { certLimit += 100; renderCerts(); };
     if (all) all.onclick = () => { certLimit = Infinity; renderCerts(); };
@@ -267,25 +277,28 @@
     const runCards = runs.length ? runs.map((r) => `<div class="card">
       <div class="top"><h3>${T('Job {id} <span class="dim">on {net}</span>', { id: r.jobId, net: esc((runsDoc.networks && runsDoc.networks[r.chainId] && runsDoc.networks[r.chainId].name) || T('chain {id}', { id: r.chainId })) })}</h3>${tag(r.status === 'final' ? 'final' : 'running')}</div>
       <p class="muted">${esc(TD(r.what || ''))}</p>
-      <dl class="kv"><dt>${T('Beats')}</dt><dd>${fmt(r.beats)}</dd><dt>${T('Steps committed')}</dt><dd>${fmt(r.steps || 0)}</dd><dt>${T('Fee · bond')}</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>${T('Disputes')}</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${T('{n} transactions', { n: fmt(r.disputeTxs) })})` : ''}</dd>` : ''}<dt>${T('Contract')}</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
-      ${r.outcome ? `<p class="muted">${esc(TD(r.outcome))}</p>` : ''}${txChips(r.txs, r.chainId)}</div>`).join('') : `<div class="card"><div class="top"><h3>${T('Not run yet')}</h3>${tag('queued')}</div><p class="muted">${T('Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.')}</p></div>`;
+      ${r.outcome ? `<p class="muted">${esc(TD(r.outcome))}</p>` : ''}
+      <details class="txfold"><summary>${T('Details')}</summary><dl class="kv"><dt>${T('Beats')}</dt><dd>${fmt(r.beats)}</dd><dt>${T('Steps committed')}</dt><dd>${fmt(r.steps || 0)}</dd><dt>${T('Fee · bond')}</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>${T('Disputes')}</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${T('{n} transactions', { n: fmt(r.disputeTxs) })})` : ''}</dd>` : ''}<dt>${T('Contract')}</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
+      ${txChips(r.txs, r.chainId)}</details></div>`).join('') : `<div class="card"><div class="top"><h3>${T('Not run yet')}</h3>${tag('queued')}</div><p class="muted">${T('Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.')}</p></div>`;
     const certCard = bundleOf(c).map((x) => bundleCard(x, c)).join('') + (certs.length ? certs.map((x) => `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag ${x.status === 'certified' ? 'ok' : 'bad'}">${x.status === 'certified' ? T('Certified') : T('Failed')}</span></div>
       <p class="muted">${x.mismatches === 0 ? T('This design matched its reference on all {n} inputs, settled as an Overclock job.', { n: fmt(x.inputs) }) : T('{m} mismatch{es} in {n} inputs', { m: fmt(x.mismatches), es: x.mismatches > 1 ? 'es' : '', n: fmt(x.inputs) }) + (x.firstFailingInput ? T('; first failing input {input}', { input: esc(x.firstFailingInput) }) : '') + T('.')}</p>
       <dl class="kv">${x.reference ? `<dt>${T('Reference')}</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>${T('Inputs checked')}</dt><dd>${fmt(x.inputs)}</dd><dt>${T('Mismatches')}</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>${T('Job')}</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
       : bundleOf(c).length ? '' : `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag same">${T('None yet')}</span></div><p class="muted">${T('A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit')}${c.kind === 'miner' ? T('; miner certificates are issued per shape, and this shape has {n} circuit{s}', { n: fmt(peers), s: plural(peers) }) : ''}${T('.')}</p></div>`);
-    const verdictFirst = bundleOf(c).length > 0, certSection = `<section><div class="sec-head"><h2>${T('Certificate')}</h2></div>${certCard}</section>`;
+    const verdictFirst = bundleOf(c).length > 0;
+    // one line on what it is, then the verdict or the run; the numbers, the cost and the addresses behind one tap
+    const lead = verdictFirst ? '' : `<p>${esc(what)}</p>`;
+    const share = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
     el.innerHTML = `
-      <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
-        <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</p></div>
-      <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
-      <section><div class="sec-head"><h2>${T('What it is')}</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><code>${c.cpu}</code></dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd></dl>
-        <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a></div></div></section>
-      ${verdictFirst ? certSection : ''}
+      <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>${lead}</div>
+      ${verdictFirst ? certCard : ''}
       ${c.viaCert ? '' : `<section><div class="sec-head"><h2>${T('Current state')}</h2></div>${runCards}</section>`}
-      ${verdictFirst ? '' : certSection}
-      ${c.viaCert ? '' : `<section><div class="sec-head"><h2>${T('Direct cost vs Overclock')}</h2></div><div class="card">${costs(c, run)}</div></section>`}
-      <section><div class="sec-head"><h2>${T('Share')}</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
-        <div class="row"><button type="button" class="btn" id="shareCopy">${T('Copy link')}</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">${T('Post on X')}</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
+      ${verdictFirst ? '' : certCard}
+      <div class="share"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a><div class="links"><button type="button" id="shareCopy">${T('Copy link')}</button><a href="${share}" target="_blank" rel="noopener">${T('Post on X')}</a><a href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div>
+      <div class="folds"><details class="fold"><summary><h2>${T('What it is')}</h2></summary>
+        <div class="specs mini"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
+        ${verdictFirst ? `<p>${esc(what)}</p>` : ''}
+        <dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${c.cpu}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd><dt>${T('Link')}</dt><dd><code id="shareUrl">${esc(url)}</code></dd></dl></details>
+      ${c.viaCert ? '' : `<details class="fold"><summary><h2>${T('Direct cost vs Overclock')}</h2></summary>${costs(c, run)}</details>`}</div>`;
   }
 
   // ------------------------------------------------------------ owner lookup
@@ -313,14 +326,14 @@
     const certs = [...mine.flatMap((c) => certsOf(c).filter((x) => x.status === 'certified').map((x) => [c, 'certified', x.inputs, x.mismatches])),
       ...mine.flatMap((c) => bundleOf(c).filter((x) => isOwn(x, c)).map((x) => [c, VERDICT[x.verdict], x.allInputs || x.official.total, x.mismatches]))];
     const SHOW = 50, more = mine.length - SHOW;
-    const row = (c) => `<tr><td><a class="ev" href="${circuitHref(c)}"><b>${esc(c.name || short(c.cpu))}</b> <span class="muted">#${c.id}</span></a></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${tag(statusOf(c))}</td></tr>`;
+    const row = (c) => `<tr><td><a class="ev" href="${circuitHref(c)}"><b>${esc(c.name || short(c.cpu))}</b> <span class="muted">#${c.id}</span></a></td><td class="num" data-k="${T('Gates')}">${fmt(c.gates)}</td><td class="num" data-k="${T('State bits')}">${fmt(c.nState)}</td><td>${tag(statusOf(c))}</td></tr>`;
     out.innerHTML = `
-      <div class="specs"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">${T('circuits found')}</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">${T('runs')}</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">${T('queued')}</span></div></div>
+      <div class="specs mini"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">${T('circuits found')}</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">${T('runs')}</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">${T('queued')}</span></div></div>
       <section><div class="sec-head"><h2>${T('Your circuits')}</h2><p class="label"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${short(addr)}</a></p></div>
-        <div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Gates')}</th><th class="num">${T('State bits')}</th><th>${T('Status')}</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
+        <div class="log"><table class="trylist stack"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Gates')}</th><th class="num">${T('State bits')}</th><th>${T('Status')}</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
         ${more > 0 ? `<div class="row"><button type="button" id="ownerMore">${T('Show the other {n}', { n: fmt(more) })}</button></div>` : ''}</section>
-      ${runs.length ? `<section><div class="sec-head"><h2>${T('Runs')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Job')}</th><th>${T('Result')}</th><th class="num">${T('Gas, Overclock vs direct')}</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-      ${certs.length ? `<section><div class="sec-head"><h2>${T('Certificates')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Verdict')}</th><th class="num">${T('Inputs checked')}</th><th class="num">${T('Mismatches')}</th></tr></thead><tbody>${certs.map(([c, v, inputs, mism]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${tag(v)}</td><td class="num">${fmt(inputs)}</td><td class="num">${fmt(mism)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+      ${runs.length || certs.length ? '<div class="folds">' : ''}${runs.length ? `<details class="fold"><summary><h2>${T('Runs')}</h2><span class="label">${fmt(runs.length)}</span></summary><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Job')}</th><th>${T('Result')}</th><th class="num">${T('Gas, Overclock vs direct')}</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      ${certs.length ? `<details class="fold"><summary><h2>${T('Certificates')}</h2><span class="label">${fmt(certs.length)}</span></summary><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Verdict')}</th><th class="num">${T('Inputs checked')}</th><th class="num">${T('Mismatches')}</th></tr></thead><tbody>${certs.map(([c, v, inputs, mism]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${tag(v)}</td><td class="num">${fmt(inputs)}</td><td class="num">${fmt(mism)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}${runs.length || certs.length ? '</div>' : ''}`;
     const btn = $('ownerMore');
     if (btn) btn.addEventListener('click', () => { $('ownerRows').innerHTML = mine.map(row).join(''); btn.remove(); });
   }

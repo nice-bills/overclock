@@ -108,7 +108,7 @@
   let shown = null; // what show() last drew: drawn again if the language changes
 
   function renderCensus() {
-    if (!census) { $('censusSpecs').hidden = true; $('tryList').closest('section').hidden = true; return; }
+    if (!census) { $('censusSpecs').hidden = true; $('tryList').closest('section').hidden = true; $('tryOwn').open = true; return; }
     const s = census.summary;
     $('censusSpecs').innerHTML = [
       [fmt(s.circuits), T('circuits on X Layer mainnet')],
@@ -117,11 +117,16 @@
       [fmt(s.ownersToReach), T('holders of those circuits')],
     ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
     $('censusNote').textContent = T('Census of all {n} processors at block {block} (scripts/census.js).', { n: fmt(s.processors), block: fmt(s.block) });
-    $('tryList').innerHTML = census.featured.map((c) => {
+    const SHOW = 8, all = $('tryList').closest('table');
+    $('tryList').innerHTML = census.featured.map((c, i) => {
       const beat = c.gates * GAS_PER_GATE;
       const reach = beat > BLOCK_GAS ? `<span class="tag bad">${T('{n} blocks per run', { n: (beat / BLOCK_GAS).toFixed(2) })}</span>` : `<span class="tag warn">${T('{n} beats per block', { n: fmt(Math.floor(BLOCK_GAS / beat)) })}</span>`;
-      return `<tr><td><b>${esc(c.processorName || short(c.processor))}</b> <span class="muted">#${c.id}</span></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${reach}</td><td><button type="button" data-cpu="${c.processor}" data-id="${c.id}" data-beats="${c.nState ? 1000 : 1}">${T('Run it')}</button></td></tr>`;
+      return `<tr${i >= SHOW ? ' class="extra"' : ''}><td><b>${esc(c.processorName || short(c.processor))}</b> <span class="muted">#${c.id}</span></td><td class="num" data-k="${T('Gates')}">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${reach}</td><td><button type="button" data-cpu="${c.processor}" data-id="${c.id}" data-beats="${c.nState ? 1000 : 1}">${T('Run it')}</button></td></tr>`;
     }).join('');
+    // the eight biggest in view, the rest one tap away
+    const more = census.featured.length - SHOW;
+    $('tryListMore').innerHTML = more > 0 && !all.classList.contains('all') ? `<button type="button" class="btn" id="tryShowAll">${T('Show all {n}', { n: fmt(census.featured.length) })}</button>` : '';
+    if ($('tryShowAll')) $('tryShowAll').onclick = () => { all.classList.add('all'); $('tryListMore').innerHTML = ''; };
   }
 
   // The note under the form: text from a function (or a string), so it can be said again in another language.
@@ -243,6 +248,7 @@
     const b = e.target.closest('button[data-cpu]');
     if (!b) return;
     $('tryCpu').value = b.dataset.cpu; $('tryId').value = b.dataset.id; $('tryBeats').value = b.dataset.beats; $('tryInputs').value = ''; $('tryState').value = '';
+    $('tryOwn').open = true;
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
     form.requestSubmit();
   });
@@ -259,6 +265,7 @@
     $('tryCpu').value = q.get('cpu'); $('tryId').value = q.get('id') || '1'; $('tryBeats').value = q.get('beats') || '1';
     if (q.get('inputs')) $('tryInputs').value = q.get('inputs');
     if (q.get('state')) $('tryState').value = q.get('state');
+    $('tryOwn').open = true;
     if (!loaded || loaded.cpu !== q.get('cpu').toLowerCase()) form.requestSubmit();
   }
   renderCensus();
