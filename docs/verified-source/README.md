@@ -18,4 +18,10 @@ records the result in `status.json`.
 
 **Sourcify (2 Dec 2026): all four are an exact match**, the strongest level (the metadata hash matches too), via `node scripts/verify-source.js --sourcify`. Sourcify supports X Layer mainnet and testnet and needs no API key.
 
-**OKLink:** not submitted yet. It needs an OKLink API key (`--key-file`), or a manual upload of the JSON files on OKLink's verify page.
+**OKLink:** not done yet. OKLink's API-key page (`oklink.com/account/my-api`) now returns 404, so the script's `--key-file` path cannot be used until OKLink shows where keys live now. The manual form works and needs no key. Do it on a laptop (it needs a file upload), once per contract:
+
+1. Open the form: [testnet](https://www.oklink.com/x-layer-testnet/verify-contract-preliminary) or [mainnet](https://www.oklink.com/x-layer/evm/verify-contract-preliminary).
+2. Contract address: from the table above.
+3. Compiler type: **Solidity (Standard-Json-Input)**. Compiler version: **v0.8.28+commit.7893614a**. Licence: MIT.
+4. Upload the matching file from this folder: `1952-Overclock.json`, `1952-TapeOutFactoryLocal.json`, `1952-Certificates.json` (testnet) or `196-Overclock.json` (mainnet).
+5. If the form asks for constructor arguments, leave it blank (OKLink reads them from the deploy transaction); if it insists, `node scripts/verify-source.js` prints their length and they are the tail of the deploy transaction's input.

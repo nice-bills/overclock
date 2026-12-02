@@ -38,7 +38,7 @@ So "test before mainnet" means two free rehearsals:
 
 Item 2 is built: `npm run rehearse:mainnet`, result in [mainnet-rehearsal.md](mainnet-rehearsal.md).
 
-Item 4: every deployed contract is an exact match on Sourcify ([verified-source](verified-source/README.md)); OKLink itself needs an API key or a manual upload.
+Item 4: every deployed contract is an exact match on Sourcify ([verified-source](verified-source/README.md)); OKLink itself needs a manual upload (its API-key page is gone), steps in that file.
 
 Item 3 is done on testnet: all 1,317 certificates filed on X Layer testnet and read back (1,317 of 1,317 match), 0.003087 test OKB: [certificates-on-chain.md](certificates-on-chain.md). The site links each certificate to its transaction; `get_certificate` and overclock-js `readCertificate` read the registry.
 
