@@ -1,0 +1,6 @@
+[
+ { "chainId": 196, "name": "Overclock", "address": "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710", "commit": "5063b87", "deployTx": "0x9233c8513265da20893b49a276dc744fde098ea8525175c3f5c6b2442037ea3a", "what": "Overclock v1 on X Layer mainnet (to be retired)" },
+ { "chainId": 1952, "name": "Overclock", "address": "0x52bD3f18263c4b05cE7550B5c601780F9A495742", "commit": "3a81575", "deployTx": "0xb257813483ceb90f2e5cbe7b8d8c57214d1becf37a2d136b9119f8c3e8edca49", "what": "Overclock v2 on X Layer testnet" },
+ { "chainId": 1952, "name": "TapeOutFactoryLocal", "address": "0xa348712FBB2C472b2e4685A9b727D29c66D35726", "commit": "3a81575", "deployTx": "0x514640a1828678b6d2d7f7111848d411de8a7fe543e6b454b900c61dd0f013f7", "what": "TapeOut stand-in factory on X Layer testnet (TapeOut has no testnet)" },
+ { "chainId": 1952, "name": "Certificates", "address": "0x6afcE6f48644eECBA68d0b88E45496953720A904", "commit": "ff40798", "deployTx": "0xb5e485225d625e732949ef904f3e1097494cdabc54e6d325394e2fc23c3c16a0", "what": "FabX certificates registry on X Layer testnet" }
+]
