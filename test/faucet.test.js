@@ -12,7 +12,7 @@ const fresh = () => Wallet.createRandom().address;
 
 test('faucet: drips 0.005 to an empty wallet, then refuses the same wallet, a full wallet, a busy IP and a spent day', async () => {
   let t = Date.UTC(2026, 11, 2);
-  const f = makeFaucet({ key: KEY, chainId: 31337, provider, dailyCap: '0.015', now: () => t });
+  const f = makeFaucet({ key: KEY, chainId: 31337, provider, dailyCap: '0.015', perIp: 3, now: () => t });
   const a = fresh();
   const r = await f.give(a, '1.1.1.1');
   assert.equal(r.ok, true, r.error);

@@ -8,6 +8,11 @@
 // trace. A watcher that catches it is paid a jackpot; if nobody does, the operator reveals the salt
 // after the window and its bond comes back, then claims the job honestly.
 //
+// Demo liar (testnet only, `demoLiar`): a job whose posting transaction ends with DEMO_LIAR_MARKER (the Run page's
+// "Catch a cheat") asks for a lying operator. The operator claims it once with one gate flipped on purpose, so the
+// poster can challenge it and watch the dispute; it never finalizes such a lie, and once the lie is overturned it claims
+// the job honestly like any other. Jobs without the marker are untouched.
+//
 // Challenger: re-runs every claim, challenges any whose trace root or result differs from its own,
 // plays the 16-way dissection, and proves the one wrong step.
 //
@@ -21,7 +26,7 @@
 //     claim counts as checked only once it was found correct or the challenge has landed.
 
 import { traceJob, Tree, layout } from './trace.js';
-import { depsOf, resultPos, revealNodes, Bisector, foldNodes } from './game.js';
+import { depsOf, resultPos, revealNodes, Bisector, foldNodes, latchDPos } from './game.js';
 import { pack, bytesToHex, hexToBytes, unpack } from './tap02.js';
 import { keccak256, AbiCoder, randomBytes, hexlify } from 'ethers';
 import { loadCircuit, readJob, readGame, isStale, queryLogs, blockAt, Turn, CLOSED } from './chain.js';
@@ -33,12 +38,36 @@ import { tmpdir } from 'node:os';
 // machine streams in well under the testnet's two-minute window (README: 1e9 steps end to end in ~137 s).
 export const MAX_LEAVES = 2 ** 30;
 export const TRACE_TIMEOUT_MS = 10 * 60_000;
+// The longest a demo-liar operator holds back a new job while it looks for the job's posting transaction.
+export const DEMO_WAIT_MS = 20_000;
 
 export class TraceTooBig extends Error {
   constructor(jobId, n, max) {
     super(`job ${jobId} has ${n.toLocaleString('en-US')} trace leaves, over this agent's limit of ${max.toLocaleString('en-US')} (maxLeaves): not traced`);
     Object.assign(this, { jobId, n, max });
   }
+}
+
+// ascii "overclock:liar" at the end of postJob's calldata (web/cheat-core.js appends it); the contract ignores trailing bytes
+export const DEMO_LIAR_MARKER = '6f766572636c6f636b3a6c696172';
+export const isDemoLiarData = (data) => typeof data === 'string' && data.toLowerCase().endsWith(DEMO_LIAR_MARKER);
+
+// The leaf a demo lie flips: the gate that computes one cell's next state in the last beat (for a machine with RAM at
+// state bits 13..76, the 4-bit CPU, a RAM bit), followed down through REF copies to the NAND (or LATCH read) behind it,
+// so the claimed final state shows one wrong cell and the dispute ends on that one gate.
+export function demoFault(c, job) {
+  const { F, B } = layout(c, job.beats);
+  const p = (job.beats - 1) * B;
+  const cand = c.nState >= 77 ? Array.from({ length: 64 }, (_, i) => 13 + i) : Array.from({ length: c.nState }, (_, i) => i);
+  if (!cand.length) return p + F - 1;
+  const k = cand[(Number(job.jobId) * 37 + 11) % cand.length];
+  let q = latchDPos(c, p, k);
+  for (let i = 0; i < 256; i++) {
+    const d = depsOf(c, q, job.beats);
+    if (d.length !== 1 || d[0] < p) break;
+    q = d[0];
+  }
+  return q;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -197,6 +226,37 @@ export class Operator extends Agent {
     this.commit = opts.commit ?? true; // commit to each honest claim a block ahead (R-10)
     this.committed = new Map(); // jobId -> { root, outputs, newState } of a claim we committed to
     this.rebuilt = new Set(); // jobs whose commitment we looked for after a restart
+    this.demoLiar = !!opts.demoLiar; // lie once on jobs whose poster asked for it (DEMO_LIAR_MARKER); testnets only
+    this.demoJobs = new Map(); // jobId -> true when its posting transaction asks for a lying operator
+    this.demoLied = new Set(); // jobs we lied on (memory; on chain, claimCount > 0 keeps a restarted operator honest)
+    this.demoScan = null; // { from, known, since }: next block to read JobPosted from, jobs known up to, when job `known` first waited
+  }
+
+  // Read new JobPosted events and the transactions behind them, to learn which jobs ask for a lie. Returns the first job
+  // id not looked at yet: an unclaimed job from there on waits a tick (never more than DEMO_WAIT_MS) instead of being
+  // claimed before we know. Jobs posted before this operator started are never lied on.
+  async scanDemo() {
+    const provider = this.oc.runner?.provider ?? this.signer.provider;
+    const latest = await provider.getBlockNumber();
+    if (!this.demoScan) {
+      this.demoScan = { from: latest + 1, known: Number(await this.oc.jobCount()), since: 0 };
+      return this.demoScan.known;
+    }
+    // re-read the last blocks too: a load-balanced RPC can answer a log query from a node a block behind
+    const from = Math.max(0, Math.min(this.demoScan.from, latest) - 5);
+    for (let a = from; a <= latest; a += 100) {
+      for (const ev of await this.oc.queryFilter(this.oc.filters.JobPosted(), a, Math.min(a + 99, latest))) {
+        const id = Number(ev.args.jobId);
+        if (!this.demoJobs.has(id)) {
+          const tx = await provider.getTransaction(ev.transactionHash);
+          this.demoJobs.set(id, isDemoLiarData(tx?.data));
+          if (this.demoJobs.get(id)) this.log({ who: this.name, what: `job ${id} asks for a lying operator (demo): it will be claimed once with one wrong gate` });
+        }
+        if (id + 1 > this.demoScan.known) this.demoScan.known = id + 1;
+      }
+    }
+    this.demoScan.from = latest + 1;
+    return this.demoScan.known;
   }
 
   // The salt of our forced claim on job i: memory first, then the file a previous run wrote.
@@ -224,9 +284,17 @@ export class Operator extends Agent {
     const now = await this.now();
     await this.games$(now); // our open disputes come first: a missed reveal loses the bond
     const nJobs = Number(await this.oc.jobCount());
+    let known = Infinity;
+    if (this.demoLiar) {
+      try { known = await this.scanDemo(); } catch (e) { known = this.demoScan?.known ?? Infinity; this.log({ who: this.name, level: 'error', what: `could not read new jobs' transactions: ${short(e)}` }); }
+      if (!this.demoScan || nJobs <= known) { if (this.demoScan) this.demoScan.since = 0; }
+      else if (!this.demoScan.since) this.demoScan.since = Date.now();
+      else if (Date.now() - this.demoScan.since > DEMO_WAIT_MS) known = Infinity; // never hold an honest job back for long
+    }
     for (let i = 0; i < nJobs; i++) {
       if (this.only && !this.only.has(i)) continue;
       if (this.skip.has(i) || !this.due(i)) continue;
+      if (i >= known && !this.mine.has(i)) continue; // posted too recently to know whether it asks for a lie
       try {
         await this.job(i, me, window, now);
         this.failures.delete(i);
@@ -245,6 +313,11 @@ export class Operator extends Agent {
       this.dropSalt(i); // a forced claim that was caught needs no reveal
       let fault = this.lie(job, { flat: job.flat, block: job.flat + job.nState });
       if (fault === null) return; // this operator passes on the job
+      if (fault < 0 && this.demoLiar && this.demoJobs.get(i) && !this.demoLied.has(i) && (await this.oc.claimCount(i)) === 0n) {
+        fault = demoFault(await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits), job);
+        this.demoLied.add(i);
+        this.log({ who: this.name, what: `lies on job ${i} on purpose, as its poster asked (demo): flips leaf ${fault}`, leaf: fault });
+      }
       if (fault < 0 && !this.forcedDone.has(i) && me === (await this.forcedRunner()) && !(await this.oc.forcedUsed(i))) { // forcedUsed: a restarted runner has forgotten forcedDone
         const leaf = this.forced(job, { flat: job.flat, block: job.flat + job.nState });
         if (leaf !== null && leaf >= 0) {
@@ -283,6 +356,9 @@ export class Operator extends Agent {
       this.dropSalt(i);
       this.mine.delete(i);
       for (const k of [...this.traces.keys()]) if (k.startsWith(`${i}:`) && k !== `${i}:-1`) this.traces.delete(k);
+    } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window && this.demoLiar && (await this.isDemoLie(job))) {
+      // a demo lie nobody challenged: we never make it the result ourselves
+      if (!this.skip.has(`lie:${i}`)) { this.skip.add(`lie:${i}`); this.log({ who: this.name, what: `leaves its demo lie on job ${i} unfinalized: nobody challenged it` }); }
     } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window) {
       // review-4 P0-1: our claim is a forced (deliberately wrong) one whose salt we no longer have. The contract
       // would let the runner finalize it after one window, which would make the lie the result. Never.
@@ -294,6 +370,15 @@ export class Operator extends Agent {
       this.skip.add(i);
       this.forget(i);
     }
+  }
+
+  // Our claim on this job is a demo lie: we flipped a leaf for it (this run), or, after a restart, it is not the honest trace.
+  async isDemoLie(job) {
+    const i = Number(job.jobId);
+    if (this.mine.has(i)) return this.mine.get(i) >= 0;
+    if (!this.demoJobs.get(i) && !this.demoLied.has(i)) return false;
+    const { tree } = await this.trace(job, -1);
+    return tree.root !== job.traceRoot;
   }
 
   // Commit to a claim (R-10), once. A commitment that already exists counts: anyone can copy a

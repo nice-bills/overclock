@@ -1,6 +1,6 @@
 // Inline web/demo-run.json, the mainnet run web/live-run.json (which the replay prefers), the job board script and its event snapshot,
 // the circuit census (docs/census.json), the certificates (docs/certificates/*.json), the runner's index (web/runs.json), the evaluator (src/tap02.js), web/try.js,
-// web/wallet.js, web/run.js and web/floor.js with their network configs, and the language switch (web/i18n.js with the Chinese dictionary web/i18n-zh.js) into web/index.html, producing one
+// web/wallet.js, web/run.js (with the bundled demo code, web/cheat-core.js) and web/floor.js with their network configs, and the language switch (web/i18n.js with the Chinese dictionary web/i18n-zh.js) into web/index.html, producing one
 // self-contained page (web/overclock.html) that can be uploaded as a DeWEB site or opened from disk.
 //
 //   node scripts/build-web.js [run.json] [out.html]
@@ -113,6 +113,13 @@ const certBundle = (() => {
   return JSON.stringify({ certs: rows, ...(onchain ? { onchain } : {}) }).replace(/</g, '\\u003c');
 })();
 const runJs = readFileSync('web/run.js', 'utf8').replace(/<\/script/gi, '<\\/script');
+// The "Catch a cheat" demo's chain side (web/cheat-core.js with the evaluator, trace and dispute code the agents run, and
+// secp256k1 for its throwaway key), bundled by esbuild into one classic script exposing window.OCCheat.
+const cheatJs = await (async () => {
+  const { build } = await import('esbuild');
+  const r = await build({ entryPoints: ['web/cheat-core.js'], bundle: true, write: false, format: 'iife', globalName: 'OCCheat', platform: 'browser', target: 'es2020', minify: true, legalComments: 'none', inject: ['web/cheat-buffer.js'], logLevel: 'warning' });
+  return r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+})();
 const walletJs = readFileSync('web/wallet.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const floorJs = readFileSync('web/floor.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const i18nZh = readFileSync('web/i18n-zh.js', 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -180,6 +187,7 @@ html = swap(html, '<script src="tap02.js"></script>', `<script>\n${tap02}</scrip
 html = swap(html, '<script src="try.js"></script>', `<script>\n${tryJs}</script>`);
 html = swap(html, '<script id="run-config" type="application/json">null</script>', `<script id="run-config" type="application/json">${runConfig}</script>`);
 html = swap(html, '<script src="wallet.js"></script>', `<script>\n${walletJs}</script>`);
+html = swap(html, '<script src="cheat.js"></script>', `<script>\n${cheatJs}</script>`);
 html = swap(html, '<script src="run.js"></script>', `<script>\n${runJs}</script>`);
 html = swap(html, '<script id="certs-data" type="application/json">null</script>', `<script id="certs-data" type="application/json">${certBundle}</script>`);
 html = swap(html, '<script id="runs-data" type="application/json">null</script>', `<script id="runs-data" type="application/json">${runs}</script>`);

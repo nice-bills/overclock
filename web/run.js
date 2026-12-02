@@ -7,6 +7,19 @@
 // as #run-config by scripts/build-web.js. The poster pays only the fee; whoever claims puts up bondFor(jobId), which is
 // the contract's minimum bond plus a share of the fee. If a watcher challenges, the dispute is played 16 ways at a time
 // (reveal16 / pick16) down to one gate, and no wallet is needed for that: operators and watchers do it.
+//
+// Gas before the tap: as soon as a job is chosen and a wallet is connected, the page works out the postJob transaction's
+// gas limit (eth_estimateGas on the public RPC, plus headroom) and its fees (EIP-1559 from the latest block, or a gas
+// price), refreshes them every 20 s, and hands them to the wallet with the transaction, so the wallet skips its own
+// estimate. With MetaMask Connect on a phone that is a relay round trip less before MetaMask shows the approval. The tap
+// itself sends eth_sendTransaction before anything else is awaited (when the wallet is known to be on the right
+// network), so the request, and the link that opens the MetaMask app, leave inside the tap.
+//
+// Catch a cheat (testnets only): "Post it with a lying operator" posts the same job from a throwaway key kept in this tab
+// (sessionStorage), funded by the faucet next to the page, with a marker in the calldata that asks the laptop's operator
+// to lie once (src/agents.js, demoLiar). The page re-runs the job itself, shows the wrong cell, and on Challenge plays the
+// whole dispute from that key (web/cheat-core.js, bundled as window.OCCheat): no wallet prompts at all, and the key, not
+// a server, is the challenger that gets half the liar's bond. The operator then claims the job honestly and it settles.
 (function () {
   const $ = (id) => document.getElementById(id);
   let CFG = null;
@@ -29,8 +42,9 @@
     if (html) el.innerHTML = v; else el.textContent = v;
     // a step's detail that appears (a transaction, a claim) rises in once; later updates of the same line don't
     if (id.startsWith('sd-') && !was && v) { el.classList.remove('land'); void el.offsetWidth; el.classList.add('land'); }
+    if (id.startsWith('cd-')) el.parentElement.classList.toggle('on', !!v); // a line of the cheat demo's story
   }
-  function unput(id) { said.delete(id); $(id).innerHTML = ''; }
+  function unput(id) { said.delete(id); $(id).innerHTML = ''; if (id.startsWith('cd-')) $(id).parentElement.classList.remove('on'); }
   // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
   const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', cancel: '0x40e58ee5', openedAt: '0x07f9f760', cancelled: '0xe050be57', netlist: '0x3fc4be56', info: '0x084d60f1' };
   const CANCEL_WINDOWS = 4; // Overclock.CANCEL_WINDOWS: the poster may take an unclaimed job's fee back after this many windows
@@ -77,6 +91,8 @@
   const pct = (bps) => String(Number(bps) / 100);
 
   // ------------------------------------------------------------ machines
+  // postJob(processor, id, inputs = '', state, beats, perBeat = false)
+  const postData = (m, beats, state) => SEL.postJob + '000000000000000000000000' + NET.processor.slice(2).toLowerCase() + word(m.id) + word(192) + word(192 + 32) + word(beats) + word(0) + dyn('0x') + dyn(state);
   const lifeState = (pattern) => {
     const cells = new Array(64).fill(0);
     PATTERNS[pattern].split('/').forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch === 'O') cells[(1 + dy) * 8 + 1 + dx] = 1; }));
@@ -117,6 +133,7 @@
     $('factBond').textContent = !TERMS ? '…' : fee === null ? `${okb(TERMS.bond)}+ OKB` : `${okb(bondIf(fee))} OKB`;
     $('factWin').textContent = !TERMS ? '…' : clock(TERMS.window);
     if (!flying) track.machine(machine, m.state());
+    soonGas();
   }
   const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
@@ -217,7 +234,7 @@
     // Draw 64 bits; cells that just came on flash lime, then settle (the next draw clears the flash, and CSS fades it).
     function draw(bits, flash) {
       cells.forEach((c, i) => {
-        c.classList.remove('b');
+        c.classList.remove('b', 'x', 'xo');
         const on = !!bits[i];
         if (flash && on && last && !last[i]) c.classList.add('b');
         c.classList.toggle('on', on);
@@ -272,6 +289,18 @@
         box();
       }, 750);
     }
+    // The demo: cells where the claim differs from this page's own run, red (claimed alive) or a red outline (claimed empty)
+    function mark(wrong, bits) { for (const i of wrong) if (cells[i]) cells[i].classList.add(bits[i] ? 'x' : 'xo'); }
+    // ... and a frame that closes in on the wrong cell as the dispute narrows (t from 0, the whole board, to 1, one cell)
+    function focus(target, t) {
+      if (!bis) { bis = document.createElement('span'); bis.className = 'bisect focus'; grid.appendChild(bis); }
+      const at = (c) => { const o = c.offsetParent === grid ? { l: 0, t: 0 } : { l: c.offsetParent.offsetLeft, t: c.offsetParent.offsetTop }; return { x: c.offsetLeft + o.l, y: c.offsetTop + o.t, w: c.offsetWidth, h: c.offsetHeight }; };
+      const all = cells.map(at), one = all[target] || all[0];
+      const full = { l: Math.min(...all.map((p) => p.x)), t: Math.min(...all.map((p) => p.y)), r: Math.max(...all.map((p) => p.x + p.w)), b: Math.max(...all.map((p) => p.y + p.h)) };
+      const e = 1 - (1 - Math.max(0, Math.min(1, t))) ** 2, mix = (a, b) => a + (b - a) * e;
+      const l = mix(full.l, one.x) - 3, tp = mix(full.t, one.y) - 3, r = mix(full.r, one.x + one.w) + 3, bt = mix(full.b, one.y + one.h) + 3;
+      Object.assign(bis.style, { left: l + 'px', top: tp + 'px', width: r - l + 'px', height: bt - tp + 'px' });
+    }
     function set(name) {
       stop();
       if (stage !== name) { copy.classList.remove('swap'); void copy.offsetWidth; copy.classList.add('swap'); }
@@ -312,9 +341,73 @@
         if (ok && !still()) { void grid.offsetWidth; grid.classList.add('sweep'); }
       },
       cancelled() { set('cancelled'); arcTo(0); say(() => T('Cancelled'), () => T('Your fee is back'), () => T('Nobody claimed it, so you took the fee back.')); },
+      // the cheat demo
+      prep() { set('prep'); arcTo(0); say(() => T('Demo · testnet'), () => T('Setting up a demo key'), () => T('A throwaway key in this tab plays your side, with free test OKB. No wallet.')); },
+      lie(k, newHex, wrong, deadline, win, skew) {
+        const fresh = stage !== 'lie';
+        set('lie'); build(k);
+        const bits = bitsOf(k, newHex);
+        draw(bits, false); mark(wrong, bits);
+        const left = () => Math.max(0, deadline - (Date.now() / 1000 + skew));
+        const kick = () => T('Wrong claim · {t} left to challenge', { t: clock(Math.ceil(left())) });
+        say(kick, () => k === 'cpu' ? T('The operator claimed the wrong memory') : T('The operator claimed a wrong board'), () => T('This page ran the job too. The red cell is wrong.'));
+        if (fresh) { arc.style.transition = 'none'; arcTo(1); void arc.getBoundingClientRect(); arc.style.transition = ''; }
+        const show = () => { arcTo(left() / win); $('stageKicker').textContent = kick(); };
+        show();
+        tick = setInterval(show, 250);
+      },
+      // round `done` of `total` played; chain: the narrowing so far, as HTML
+      narrow(k, newHex, wrong, target, done, total, chain) {
+        if (stage !== 'narrow') { set('narrow'); build(k); const bits = bitsOf(k, newHex); draw(bits, false); mark(wrong, bits); }
+        arcTo(total ? done / total : 0);
+        say(() => T('Dispute · round {r} of {n}', { r: Math.min(done + 1, total), n: total }), () => done >= total ? T('Down to one gate') : T('Narrowing it down'), () => T('Each round the operator opens 16 pieces of its work; this page picks the piece that differs.'));
+        put('runResult', chain, true);
+        requestAnimationFrame(() => focus(target, total ? done / total : 0));
+      },
+      caught(k, newHex, wrong, target, title, amounts) {
+        set('caught'); build(k);
+        const bits = bitsOf(k, newHex);
+        draw(bits, false); mark(wrong, bits); arcTo(1);
+        say(() => T('Caught'), title, () => T('Liar\'s bond slashed: half to you, half to treasury.'));
+        put('runResult', amounts, true);
+        requestAnimationFrame(() => focus(target, 1));
+      },
       stop,
     };
   })();
+
+  // ------------------------------------------------------------ gas, worked out before the tap
+  // GAS: the postJob transaction it was worked out for (from, data, value), when, and the fields for the wallet. Used only
+  // for that exact transaction and for 60 s; otherwise the wallet estimates as before.
+  let GAS = null, gasTimer = 0, gasRun = 0;
+  const hx = (n) => '0x' + BigInt(n).toString(16);
+  const gasKey = (tx) => `${String(tx.from).toLowerCase()}|${tx.data}|${tx.value || '0x0'}`;
+  async function feeFields() {
+    const b = await rpc('eth_getBlockByNumber', ['latest', false]);
+    if (b && b.baseFeePerGas != null) {
+      let tip = 0n;
+      try { tip = BigInt(await rpc('eth_maxPriorityFeePerGas', [])); } catch (e) { /* not every node has it */ }
+      if (tip < 1000000n) tip = 1000000n; // 0.001 gwei: X Layer suggests 1 wei, which some wallets frown at; it costs nothing
+      return { maxPriorityFeePerGas: hx(tip), maxFeePerGas: hx(2n * BigInt(b.baseFeePerGas) + tip) };
+    }
+    return { gasPrice: hx(BigInt(await rpc('eth_gasPrice', [])) * 11n / 10n) };
+  }
+  async function precomputeGas() {
+    const run = ++gasRun, s = W.state();
+    if (!s.account || !s.right || flying) return;
+    const m = MACHINES[machine], fee = parseOkb($('runFee').value);
+    if (fee === null || !(m.beats() >= 1)) return;
+    const tx = { from: s.account, to: NET.overclock, data: postData(m, m.beats(), m.state()), value: hx(fee) };
+    try {
+      const [gas, fees] = await Promise.all([rpc('eth_estimateGas', [tx]), feeFields()]);
+      if (run !== gasRun) return;
+      GAS = { key: gasKey(tx), at: Date.now(), fields: { gas: hx(BigInt(gas) * 13n / 10n + 10000n), ...fees } };
+    } catch (e) { if (run === gasRun) GAS = null; } // the wallet estimates it then
+  }
+  function soonGas(ms = 250) { clearTimeout(gasTimer); gasTimer = setTimeout(precomputeGas, ms); }
+  const gasFor = (tx) => (GAS && GAS.key === gasKey(tx) && Date.now() - GAS.at < 60000 ? GAS.fields : null);
+  setInterval(() => { if (location.hash.startsWith('#run') && !flying && !document.hidden) precomputeGas(); }, 20000);
+  addEventListener('oc:wallet', () => soonGas());
 
   // ------------------------------------------------------------ post and follow
   function setStatus(text, bad) { $('runStatus').classList.toggle('bad', !!bad); put('runStatus', typeof text === 'function' ? text : () => text); }
@@ -329,10 +422,14 @@
   // Send one transaction to the Overclock contract from the connected wallet and wait for it to be mined.
   // Every send checks the wallet's network first, and names the chain, so a wallet that switched networks since
   // refuses it instead of sending to the same address on another chain.
+  // When the page already knows the wallet is on the right network, nothing is awaited before eth_sendTransaction: the
+  // chainId in the transaction still makes a wallet on another network refuse it.
   async function sendTx({ value, data, sent }) {
-    await W.ensureChain();
+    if (!W.state().right) await W.ensureChain();
     const tx = { from: account(), to: NET.overclock, data, chainId: '0x' + NET.chainId.toString(16) };
     if (value) tx.value = value;
+    const g = gasFor(tx);
+    if (g) Object.assign(tx, g);
     const hash = await W.provider().request({ method: 'eth_sendTransaction', params: [tx] });
     setStatus(() => T('Waiting for X Layer to include it…'));
     if (sent) sent(hash);
@@ -359,7 +456,7 @@
     const feeWei = parseOkb($('runFee').value);
     if (feeWei === null) return setStatus(() => T('The fee is an amount of OKB, like 0.0001.'), true);
     const value = '0x' + feeWei.toString(16);
-    const data = SEL.postJob + '000000000000000000000000' + NET.processor.slice(2).toLowerCase() + word(m.id) + word(192) + word(192 + 32) + word(beats) + word(0) + dyn('0x') + dyn(state);
+    const data = postData(m, beats, state);
     $('runPost').disabled = true;
     ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => unput('sd-' + s));
     unput('runResult');
@@ -371,7 +468,6 @@
     $('runTrack').scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     let posted = false;
     try {
-      await W.ensureChain();
       setStatus(() => T('Approve the job in your wallet…'));
       const { hash, rc } = await sendTx({ value, data, sent: () => track.mining() });
       posted = true;
@@ -427,17 +523,20 @@
       }
     }
   }
-  async function follow(jobId, m, state, beats) {
+  // D: the cheat demo being played on this job (catch a cheat), or null for an ordinary job
+  async function follow(jobId, m, state, beats, D = null) {
     followed = jobId;
     $('runFinalize').disabled = false;
-    if (NET.operatorUrl) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); // wakes the hosted operator if it is asleep
+    // wakes the hosted operator if it is asleep (not for the demo: the lying operator is the one next to this page)
+    if (NET.operatorUrl && !D) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {});
     const win = await reliably(async () => num(await call(NET.overclock, SEL.window), 0));
     const ZERO = '0x0000000000000000000000000000000000000000';
-    let j, claimant = null, overturned = 0, bondNow = 0n;
+    let j, claimant = null, claimedAt = -1, overturned = 0, bondNow = 0n;
     const machine0 = m === MACHINES.cpu ? 'cpu' : 'life';
     for (;;) {
       j = await reliably(() => readJob(jobId));
       if (j.finalized) break;
+      if (D && D.owns) { await sleep(1000); continue; } // the demo draws the lie and the dispute itself
       if (j.claimant === ZERO) {
         // not claimed yet, or a claim that was proven wrong: the job is open again for an honest operator
         if (claimant) { overturned++; claimant = null; unput('sd-claimed'); }
@@ -462,12 +561,14 @@
         await sleep(4000);
         continue;
       }
-      if (j.claimant !== claimant) {
-        claimant = j.claimant;
+      // a new claim (the demo's liar and the honest operator after it are the same address: a new claim has a new time)
+      if (j.claimant !== claimant || j.claimedAt !== claimedAt) {
+        claimant = j.claimant; claimedAt = j.claimedAt;
         stepTo('window');
         const bond = await reliably(async () => BigInt(await call(NET.overclock, SEL.bondFor + word(jobId))));
         bondNow = bond;
         put('sd-claimed', () => T('by <a href="{href}" target="_blank" rel="noopener">{who}</a>, with a bond of {bond} OKB', { href: `${NET.explorer}/address/${j.claimant}`, who: short(j.claimant), bond: okb(bond) }), true);
+        if (D && !D.seen) { D.seen = true; D.bond = bond; if (await demoClaim(D, jobId, win)) continue; }
       }
       const now = await reliably(chainNow), left = j.claimedAt + win - now;
       const challenged = j.challenged, ready = !challenged && left <= 0;
@@ -495,6 +596,7 @@
       put('sd-checked', () => ok ? `<span class="tag ok">${T('matches this page\'s own run, bit for bit')}</span>` : `<span class="tag bad">${T('differs from this page\'s run')}</span>`, true);
       document.querySelector('#st-checked').className = 'done';
       track.checked(ok);
+      if (D) cheatLog('honest', () => ok ? T('The honest result is final on X Layer, and this page checked it bit for bit.') : T('The final result differs from the run in this page.'));
       // the result, revealed under the ring: the CPU's last two Fibonacci numbers, or the board's live cells
       put('runResult', () => m.result(j.newState), true);
       $('runResult').classList.add('reveal-in');
@@ -522,13 +624,231 @@
     return resolve(cpu, id);
   }
 
+
+  // ------------------------------------------------------------ catch a cheat (testnets only)
+  const C = window.OCCheat;
+  const DEMO = !!C && NET.chainId !== 196;
+  const KEYSLOT = 'oc:demo-key', RUNSLOT = 'oc:demo-run';
+  const DEMO_LEAVES = 300000; // the page re-runs the job and keeps its Merkle tree: about this many steps is easy on a phone
+  // sessionStorage: the throwaway key and the demo in flight survive a reload of this tab, and nothing else sees them
+  const keep = {
+    get: (k) => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } },
+    set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: the demo still runs, it just won't survive a reload */ } },
+  };
+  let crpc = null, demo = null;
+  const cheatRpc = () => (crpc = crpc || C.makeRpc(NET.rpc));
+  function demoKey() {
+    let k = keep.get(KEYSLOT);
+    if (!/^0x[0-9a-f]{64}$/.test(k || '')) { k = C.newKey(); keep.set(KEYSLOT, k); }
+    return new C.Burner(k, { rpc: cheatRpc(), chainId: NET.chainId });
+  }
+  const cheatLog = (key, fn) => put('cd-' + key, fn, true);
+  function demoMode(on) {
+    put('runTrackH', () => on ? T('3 · Catch the cheat') : T('3 · Watch it settle'));
+    for (const k of ['lie', 'challenged', 'narrow', 'checked', 'slashed', 'honest']) unput('cd-' + k);
+    $('runCheatLog').hidden = !on;
+    $('runChallengeBox').hidden = true;
+    if (!on && demo) { clearInterval(demo.auto); demo = null; }
+  }
+  // The honest run of the job, in this page: what the claim is checked against, and what the dispute is played from.
+  const honestly = (id, state, beats) => C.loadCircuit(cheatRpc(), NET.processor, id).then(async (c) => { await sleep(30); return C.honestRun(c, { state, beats }); });
+  // Where the lie is, in words: the board's cell, or the CPU's RAM bit.
+  function whereWrong(D) {
+    const b = D.wrongBits[0];
+    if (b === undefined) return '';
+    const claimed = TAP02.unpack(TAP02.hexToBytes(D.claim.newState), D.run.c.nState)[b];
+    if (D.k === 'cpu') return T('RAM word {w}, bit {b} should be {v}', { w: (b - 13) >> 2, b: (b - 13) & 3, v: claimed ? 0 : 1 });
+    return T('the cell at row {r}, column {c} should be {v}', { r: (b >> 3) + 1, c: (b & 7) + 1, v: claimed ? T('empty') : T('alive') });
+  }
+
+  async function cheat() {
+    const m = MACHINES[machine], k = machine, state = m.state();
+    const feeWei = parseOkb($('runFee').value);
+    if (feeWei === null) return setStatus(() => T('The fee is an amount of OKB, like 0.0001.'), true);
+    $('runCheat').disabled = true;
+    ['posted', 'claimed', 'window', 'finalized', 'checked'].forEach((s) => unput('sd-' + s));
+    unput('runResult'); $('runResult').classList.remove('reveal-in');
+    $('runTrack').hidden = false;
+    fly(true); demoMode(true);
+    const D = demo = { k, m, state, fee: feeWei };
+    track.prep(); stepTo('posted');
+    $('runTrack').scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
+    let posted = false;
+    try {
+      const b = D.burner = demoKey();
+      setStatus(() => T('Reading the machine from X Layer…'));
+      const c = await C.loadCircuit(cheatRpc(), NET.processor, m.id);
+      // a long job is cut down for the demo, so this page can re-run it and keep its proof tree
+      const per = C.layout(c, 1).B, cap = Math.max(1, Math.floor(DEMO_LEAVES / per));
+      let beats = m.beats();
+      if (beats > cap) beats = k === 'cpu' ? Math.max(16, cap - (cap % 16)) : cap;
+      D.beats = beats;
+      D.runP = honestly(m.id, state, beats);
+      if (!TERMS) await loadTerms();
+      const need = feeWei + (TERMS ? bondIf(feeWei) : 0n) + 500000000000000n; // fee, the challenge bond and gas (0.0005)
+      let bal = await b.balance();
+      if (bal < need) {
+        setStatus(() => T('Getting free test OKB for the demo key…'));
+        const r = await fetch(NET.faucetApi || '/__faucet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: b.address }) }).catch(() => null);
+        const j = r && await r.json().catch(() => null);
+        if (!j) throw new Error(T('The demo needs the faucet next to this page, and there is none here.'));
+        if (!j.ok) throw new Error(T('Could not get test OKB for the demo key: {err}', { err: j.error }));
+        for (let i = 0; i < 40 && bal < need; i++) { await sleep(1500); bal = await b.balance().catch(() => bal); }
+        if (bal < need) throw new Error(T('The test OKB has not arrived yet. Try again in a minute.'));
+      }
+      setStatus(() => T('Posting the job from the demo key. No wallet needed.'));
+      track.mining();
+      const rc = await b.send({ to: NET.overclock, data: C.postJobData({ cpu: NET.processor, id: m.id, state, beats }), value: feeWei });
+      posted = true;
+      const log = rc.logs.find((l) => l.topics[0] === JOB_POSTED && l.address.toLowerCase() === NET.overclock.toLowerCase());
+      const jobId = D.jobId = Number(BigInt(log.topics[1]));
+      keep.set(RUNSLOT, { jobId, k, state, beats, at: Date.now() });
+      history.replaceState(null, '', `#run?job=${jobId}`);
+      stepTo('claimed');
+      put('sd-posted', () => T('job {id} · fee {fee} OKB · {tx}', { id: jobId, fee: okb(feeWei), tx: txLink(rc.transactionHash) }) + ' · ' + T('asks for a lying operator'), true);
+      await follow(jobId, m, state, beats, D);
+    } catch (e) {
+      if (!posted) { demoMode(false); fly(false); }
+      setStatus(e.message || String(e), true);
+    } finally { $('runCheat').disabled = false; }
+  }
+
+  // The claim arrived: compare it with this page's own run. A lie: show it, offer Challenge (and challenge by itself if
+  // time is nearly up). Returns true when the demo takes over the tracker.
+  async function demoClaim(D, jobId, win) {
+    const [run, claim] = await Promise.all([D.runP, reliably(() => C.reader(cheatRpc(), NET.overclock).job(jobId))]);
+    D.run = run; D.claim = claim;
+    const saved = keep.get(RUNSLOT);
+    if (claim.traceRoot.toLowerCase() === run.root.toLowerCase()) {
+      D.done = true;
+      if (!(saved && saved.game)) cheatLog('lie', () => T('An honest operator claimed it first, so there is no lie to catch this time.'));
+      return false;
+    }
+    D.owns = true;
+    D.wrongBits = C.wrongBits(claim.newState, run.newState, run.c.nState);
+    D.cells = D.k === 'cpu' ? D.wrongBits.filter((b) => b >= 13 && b < 77).map((b) => b - 13) : D.wrongBits.slice();
+    D.target = D.cells.length ? D.cells[0] : 0;
+    const now = await reliably(chainNow);
+    D.deadline = claim.claimedAt + win; D.skew = now - Date.now() / 1000; D.win = win;
+    stepTo('window');
+    track.lie(D.k, claim.newState, D.cells, D.deadline, win, D.skew);
+    cheatLog('lie', () => `<b>${D.k === 'cpu' ? T('The operator claimed the wrong memory') : T('The operator claimed a wrong board')}</b> · ${esc(whereWrong(D))}`);
+    put('sd-window', () => T('the claim differs from this page\'s own run'));
+    if (saved && saved.game) { challengeNow(false); return true; } // a reload in the middle of the dispute: pick it up
+    put('runChallengeNote', () => T('Your demo key puts up {bond} OKB. It comes back, plus half the liar\'s bond, when you are right.', { bond: okb(D.bond) }));
+    $('runChallengeBox').hidden = false;
+    $('runChallenge').disabled = false;
+    setStatus(() => T('This page ran the job too, and its result differs. Tap Challenge before the time runs out.'));
+    D.auto = setInterval(() => {
+      const left = D.deadline - (Date.now() / 1000 + D.skew);
+      if (!D.challenging && left <= 12) { clearInterval(D.auto); challengeNow(true); }
+    }, 500);
+    return true;
+  }
+
+  const narrowing = (D) => `<div class="narrowing">${D.chain.map((n, i) => i === D.chain.length - 1 && i ? `<b>${fmt(n)}</b>` : fmt(n)).join(' → ')}</div>`;
+  async function challengeNow(auto) {
+    const D = demo;
+    if (!D || D.challenging || !D.run) return;
+    D.challenging = true;
+    clearInterval(D.auto);
+    $('runChallenge').disabled = true;
+    if (auto) put('runChallengeNote', () => T('Time was nearly up, so this page challenged for you.'));
+    setStatus(() => T('Challenging from the demo key…'));
+    D.rounds = Math.ceil(D.run.tree.depth / 4);
+    D.chain = [D.run.t.n]; D.done_ = 0;
+    let resume = (keep.get(RUNSLOT) || {}).game || null;
+    if (resume) { for (const [lv] of resume.moves) { D.chain.push(2 ** (lv - Math.min(4, lv))); D.done_++; } }
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await C.playDispute({
+          rpc: cheatRpc(), burner: D.burner || (D.burner = demoKey()), overclock: NET.overclock, jobId: D.jobId, run: D.run, resume, poll: 1200, bond: D.bond,
+          save: (g) => { resume = g; keep.set(RUNSLOT, { ...(keep.get(RUNSLOT) || {}), game: g }); },
+          on: (ev, d) => onDispute(D, ev, d),
+        });
+        return;
+      } catch (e) {
+        if (!resume && attempt >= 2) {
+          // the challenge itself never landed (the window closed, or no test OKB): say so and offer the button again
+          setStatus(() => T('The challenge did not go through: {err}', { err: (e.message || String(e)).slice(0, 140) }), true);
+          D.challenging = false; $('runChallenge').disabled = false;
+          return;
+        }
+        // the game is on chain whatever happened here: pick it up again
+        setStatus(() => T('A move did not go through ({err}). Trying again…', { err: (e.message || String(e)).slice(0, 80) }), true);
+        await sleep(3000);
+      }
+    }
+  }
+  function onDispute(D, ev, d) {
+    const k = D.k, hex = D.claim.newState;
+    if (ev === 'challenged') {
+      $('runChallengeBox').hidden = true;
+      cheatLog('challenged', () => `<b>${T('You challenged')}</b> · ${T('bond {bond} OKB', { bond: okb(d.bond) })} · ${txLink(d.hash)}`);
+      put('sd-window', () => T('you challenged the claim: the dispute is running'));
+    }
+    if (ev === 'challenged' || ev === 'picked' || (ev === 'wait' && !D.drawn)) {
+      if (ev === 'picked') { D.chain.push(d.left); D.done_++; }
+      D.drawn = true;
+      track.narrow(k, hex, D.cells, D.target, D.done_, D.rounds, () => narrowing(D));
+      if (D.chain.length > 1) cheatLog('narrow', () => `<b>${T('Narrowing')}</b>: ${T('{n} steps', { n: fmt(D.chain[0]) })} → ${D.chain.slice(1).map(fmt).join(' → ')}`);
+    }
+    if (ev === 'wait') setStatus(() => T('The operator opens the disputed part of its work, 16 pieces at a time…'));
+    if (ev === 'revealed') setStatus(() => T('The operator opened 16 pieces. This page picks the one that differs from its own run…'));
+    if (ev === 'leaf') { D.q = d.q; D.kind = d.kind; setStatus(() => d.kind === 'gate' ? T('Down to one gate. Asking the contract to check gate #{q} itself…', { q: fmt(d.q) }) : T('Down to one step. Asking the contract to check step #{q} itself…', { q: fmt(d.q) })); }
+    if (ev === 'stale') {
+      cheatLog('checked', () => T('Another watcher caught it first. Your bond came back.'));
+      return release(D, 3000);
+    }
+    if (ev !== 'resolved') return;
+    if (!d.won) {
+      cheatLog('checked', () => T('The contract sided with the operator this time.'));
+      setStatus(() => T('The contract sided with the operator this time.'), true);
+      return release(D, 3000);
+    }
+    const q = d.q !== undefined ? d.q : D.q, kind = d.kind || D.kind;
+    const title = () => q === undefined ? (d.reason === 'claimant timed out' ? T('The operator ran out of time: the claim is void') : T('The claim was proven wrong on-chain')) : kind === 'gate' ? T('Gate #{q} checked on-chain: the claim was wrong', { q: fmt(q) }) : T('Step #{q} checked on-chain: the claim was wrong', { q: fmt(q) });
+    const bond = D.bond || 0n, half = bond / 2n;
+    track.caught(k, hex, D.cells, D.target, title, () => `<div class="narrowing">${T('+{you} OKB to you · {tre} OKB to the treasury', { you: okb(half), tre: okb(bond - half) })}</div>`);
+    cheatLog('checked', () => `<b>${title()}</b>${d.hash ? ' · ' + txLink(d.hash) : ''}`);
+    cheatLog('slashed', () => `<b>${T('Liar\'s bond slashed: half to you, half to treasury')}</b> · ${T('+{you} OKB to your demo key', { you: okb(half) })}`);
+    put('sd-window', () => T('you proved the claim wrong: the liar lost its bond and the job is open again'));
+    setStatus(() => T('Caught. The job is open again, and the honest operator runs it now.'));
+    release(D, 7000);
+  }
+  // after the verdict has been on screen for a while, hand the tracker back: the job settles honestly from here
+  function release(D, ms) {
+    setTimeout(() => {
+      D.owns = false; D.done = true;
+      unput('runResult');
+      cheatLog('honest', () => T('The job reopened. The honest operator is running it now; its result settles below.'));
+    }, ms);
+  }
+  // A reload of this tab during the demo: follow the same job again, and pick the dispute up where it was.
+  function resumeDemo() {
+    if (!DEMO) return;
+    const r = keep.get(RUNSLOT), want = /[#&?]job=(\d+)/.exec(location.hash);
+    if (!r || !want || Number(want[1]) !== r.jobId || Date.now() - r.at > 30 * 60000) return;
+    machine = r.k;
+    const m = MACHINES[machine];
+    $('runTrack').hidden = false;
+    fly(true); demoMode(true);
+    const D = demo = { k: r.k, m, state: r.state, beats: r.beats, jobId: r.jobId, burner: demoKey() };
+    D.runP = honestly(m.id, r.state, r.beats);
+    stepTo('claimed');
+    track.running(r.k, r.state, r.beats);
+    follow(r.jobId, m, r.state, r.beats, D).catch((e) => setStatus(e.message || String(e), true));
+  }
+
   // ------------------------------------------------------------ wire up
   for (const k of Object.keys(MACHINES)) $('pick-' + k).addEventListener('click', () => { machine = k; preview(); });
   for (const id of ['runPattern', 'runGens', 'runPasses', 'runFee']) $(id).addEventListener('input', preview);
   $('runPost').addEventListener('click', post);
+  $('runCheatRow').hidden = !DEMO;
+  if (DEMO) { $('runCheat').addEventListener('click', cheat); $('runChallenge').addEventListener('click', () => challengeNow(false)); }
   $('runFinalize').addEventListener('click', finalizeNow);
   $('runCancel').addEventListener('click', cancelNow);
-  $('runAgain').addEventListener('click', () => { fly(false); history.replaceState(null, '', '#run'); $('run').scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); });
+  $('runAgain').addEventListener('click', () => { demoMode(false); fly(false); history.replaceState(null, '', '#run'); $('run').scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); });
   // Screenshots and tests draw the tracker in any state without a chain: OCRunTrack(stage, { newState, deadline, … }).
   window.OCRunTrack = (stage, o = {}) => {
     const k = machine, m = MACHINES[k], st = o.newState || m.state();
@@ -542,8 +862,36 @@
     else if (stage === 'dispute') track.dispute(k, st); else if (stage === 'closed') track.closed(k, st); else if (stage === 'final') track.final(k, st);
     else if (stage === 'checked') { track.final(k, st); track.checked(true); put('runResult', () => m.result(st), true); $('runResult').classList.add('reveal-in'); document.querySelector('#st-checked').className = 'done'; landed(); }
     else if (stage === 'cancelled') { track.cancelled(); landed(); }
+    else if (['prep', 'lie', 'narrow', 'caught'].includes(stage) && DEMO) demoStage(stage, k, o);
     return track.stage;
   };
+  // The cheat demo's stages with made-up numbers, for screenshots and tests (OCRunTrack('lie'), ('narrow', { done: 2 }), ...)
+  function demoStage(stage, k, o) {
+    const m = MACHINES[k], bits = TAP02.unpack(TAP02.hexToBytes(m.state()), k === 'cpu' ? 205 : 64);
+    const bit = o.bit !== undefined ? o.bit : k === 'cpu' ? 13 + 22 : 45;
+    bits[bit] ^= 1;
+    const hex = TAP02.bytesToHex(TAP02.pack(bits)), cell = k === 'cpu' ? bit - 13 : bit;
+    const D = demo && demo.fake ? demo : (demoMode(true), demo = { fake: true, k, bond: 1100000000000000n });
+    Object.assign(D, { wrongBits: [bit], cells: [cell], target: cell, claim: { newState: hex }, run: { c: { nState: bits.length } }, rounds: o.rounds || 5, chain: o.chain || [181840, 16384, 1024, 64, 4, 1] });
+    const tx = (n) => '0x' + String(n).repeat(64).slice(0, 64);
+    stepTo(stage === 'prep' ? 'posted' : 'window');
+    if (stage === 'prep') { track.prep(); return; }
+    cheatLog('lie', () => `<b>${k === 'cpu' ? T('The operator claimed the wrong memory') : T('The operator claimed a wrong board')}</b> · ${esc(whereWrong(D))}`);
+    if (stage === 'lie') {
+      track.lie(k, hex, D.cells, (o.left ?? 97) + Date.now() / 1000, o.win ?? 120, 0);
+      put('runChallengeNote', () => T('Your demo key puts up {bond} OKB. It comes back, plus half the liar\'s bond, when you are right.', { bond: okb(D.bond) }));
+      $('runChallengeBox').hidden = false; $('runChallenge').disabled = false;
+      return;
+    }
+    $('runChallengeBox').hidden = true;
+    const done = stage === 'caught' ? D.rounds : Math.min(o.done ?? 2, D.rounds);
+    D.chain = D.chain.slice(0, done + 1); D.done_ = done;
+    cheatLog('challenged', () => `<b>${T('You challenged')}</b> · ${T('bond {bond} OKB', { bond: okb(D.bond) })} · ${txLink(tx(3))}`);
+    if (done) cheatLog('narrow', () => `<b>${T('Narrowing')}</b>: ${T('{n} steps', { n: fmt(D.chain[0]) })} → ${D.chain.slice(1).map(fmt).join(' → ')}`);
+    if (stage === 'narrow') { track.narrow(k, hex, D.cells, D.target, done, D.rounds, () => narrowing(D)); return; }
+    onDispute(D, 'resolved', { won: true, q: o.q ?? 181233, kind: 'gate', hash: tx(7) });
+  }
+
   // The hosted operator sleeps when idle; wake it as soon as someone opens this view.
   const wake = () => { if (NET.operatorUrl && location.hash.startsWith('#run')) fetch(NET.operatorUrl, { mode: 'no-cors' }).catch(() => {}); };
   addEventListener('hashchange', wake);
@@ -555,4 +903,5 @@
   drawWallet();
   $('runContract').href = `${NET.explorer}/address/${NET.overclock}`;
   preview();
+  resumeDemo();
 })();

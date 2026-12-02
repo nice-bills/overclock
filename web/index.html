@@ -525,6 +525,7 @@ details.more p { margin-top: 6px; }
 .postrow .btn.primary { justify-content: center; height: 52px; font-size: 16px; width: 100%; }
 .postrow .btn.primary[hidden] { display: none; }
 .postcard.flight .postrow .btn.primary { display: none; }
+.postrow:has(> #runPost[hidden]):has(> #runStatus:empty) { display: none; }
 .btn.ghost { height: 34px; padding: 0 14px; font-size: 13px; color: var(--muted); }
 .btn:disabled { opacity: .45; cursor: default; box-shadow: none; transform: none; }
 
@@ -608,6 +609,55 @@ details.more p { margin-top: 6px; }
 .steps li.now { color: var(--ink); }
 .steps li.now::before { border-color: var(--accent); box-shadow: 0 0 0 0 var(--accent-soft); animation: pulse 1.6s ease-in-out infinite; background: radial-gradient(circle, var(--accent) 0 3px, var(--sheet) 3.5px); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }
+/* "Catch a cheat": the demo's call to action, the wrong claim in red, the Challenge button and the story so far */
+.cheatcta { display: grid; gap: 10px; margin-top: 4px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.cheathead { display: grid; gap: 2px; }
+.cheathead .kicker { color: var(--lie); }
+.cheathead b { font: 600 16px/1.35 var(--sans); letter-spacing: -0.01em; }
+.btn.cheat { justify-content: center; height: 48px; font-size: 15px; font-weight: 600; color: var(--lie); border-color: color-mix(in srgb, var(--lie) 55%, var(--line)); background: var(--lie-soft); }
+.btn.cheat:hover { border-color: var(--lie); box-shadow: 0 0 24px color-mix(in srgb, var(--lie) 25%, transparent); }
+.challenge .btn.cheat { height: 56px; font-size: 17px; background: var(--lie); color: #fff; border-color: var(--lie); box-shadow: 0 0 0 0 color-mix(in srgb, var(--lie) 45%, transparent); animation: beckon 1.8s ease-in-out infinite; }
+.challenge .btn.cheat:disabled { animation: none; }
+@keyframes beckon { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--lie) 0%, transparent), 0 0 30px color-mix(in srgb, var(--lie) 40%, transparent); } }
+.challenge { display: grid; gap: 8px; width: 100%; max-width: 360px; justify-items: center; text-align: center; }
+.challenge[hidden] { display: none; }
+.stage[data-stage="lie"], .stage[data-stage="caught"] { --ring: var(--lie); }
+.stage[data-stage="narrow"] { --ring: var(--warn); }
+.stage[data-stage="narrow"] .orbit::before { opacity: 1; }
+.stage[data-stage="narrow"] .mgrid i.on { background: var(--warn); }
+.stage[data-stage="lie"] .mgrid i.on, .stage[data-stage="caught"] .mgrid i.on { background: var(--cell); }
+.stage[data-stage="prep"] { --ring: var(--muted); }
+.stage[data-stage="prep"] .rspin { opacity: 1; animation: orbit 3.2s linear infinite; stroke-dasharray: 40 538.05; }
+.stage[data-stage="prep"] .mgrid { opacity: .45; }
+.stage[data-stage="lie"] .orbit::before, .stage[data-stage="caught"] .orbit::before { opacity: 1; }
+.mgrid i.x { background: var(--lie) !important; box-shadow: 0 0 0 2px var(--lie-soft), 0 0 14px var(--lie) !important; animation: blink 1.1s ease-in-out infinite; }
+.mgrid i.xo { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--lie), 0 0 12px var(--lie) !important; animation: blink 1.1s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .45; } }
+.stage[data-stage="caught"] .mgrid i.x, .stage[data-stage="caught"] .mgrid i.xo { animation: none; }
+.bisect.focus { border-color: var(--warn); border-width: 2px; transition: all .8s cubic-bezier(.2,.7,.2,1); }
+.stage[data-stage="caught"] .bisect.focus { border-color: var(--lie); box-shadow: 0 0 14px color-mix(in srgb, var(--lie) 50%, transparent); }
+.seal.x { background: var(--lie); color: #fff; }
+.seal.x svg { stroke-dasharray: 30; stroke-dashoffset: 30; }
+.stage[data-stage="caught"] .seal.x { transform: scale(1); }
+.stage[data-stage="caught"] .seal.x svg { stroke-dashoffset: 0; }
+.stage:not([data-stage="caught"]) .seal.x { transform: scale(0); }
+.stitle.chain { font: 500 15px/1.4 var(--mono); letter-spacing: -0.01em; }
+.smeta.chain, .narrowing { font: 500 13px/1.5 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.narrowing b { color: var(--warn); font-weight: 500; }
+.cheatlog { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 0; border: 1px solid color-mix(in srgb, var(--lie) 30%, var(--line)); border-radius: 12px; background: linear-gradient(180deg, var(--lie-soft), var(--sheet) 85%); }
+.cheatlog[hidden] { display: none; }
+.cheatlog li { display: none; grid-template-columns: 18px 1fr; gap: 10px; padding: 7px 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.cheatlog li.on { display: grid; animation: revealIn .5s cubic-bezier(.2,.7,.2,1) both; }
+.cheatlog li::before { content: ""; width: 8px; height: 8px; margin: 6px 5px; border-radius: 50%; background: var(--lie); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lie) 20%, transparent); }
+.cheatlog li#cl-challenged::before, .cheatlog li#cl-narrow::before { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 20%, transparent); }
+.cheatlog li#cl-honest::before { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cheatlog li span { overflow-wrap: anywhere; }
+.cheatlog li a { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.cheatlog code { font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) {
+  .challenge .btn.cheat, .mgrid i.x, .mgrid i.xo, .cheatlog li.on { animation: none !important; }
+  .bisect.focus { transition: none !important; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ring .rspin, .stage[data-stage] .rspin { animation: none !important; }
   .ring .rarc, .mgrid i, .seal, .seal svg, .bisect { transition: none !important; }
@@ -964,15 +1014,21 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <h3 id="runPostH">2 · Connect a wallet and post it</h3>
         <div id="runWallet"></div>
         <div class="postrow"><button type="button" class="btn primary" id="runPost" disabled>Post the job</button><span class="label" id="runStatus" role="status"></span></div>
+        <div class="cheatcta" id="runCheatRow" hidden>
+          <div class="cheathead"><span class="kicker">Demo · testnet</span><b>Catch a cheating operator</b></div>
+          <p class="label">Post this job to an operator that lies on purpose. You see the wrong result, tap Challenge, and watch the contract prove it. No wallet needed: a throwaway key in this tab pays with free test OKB.</p>
+          <button type="button" class="btn cheat wide" id="runCheat">Post it with a lying operator</button>
+        </div>
       </section>
 
       <section class="card track" id="runTrack" hidden>
-        <div class="trackhead"><h3>3 · Watch it settle</h3><button type="button" class="btn ghost" id="runAgain" hidden>Post another</button></div>
+        <div class="trackhead"><h3 id="runTrackH">3 · Watch it settle</h3><button type="button" class="btn ghost" id="runAgain" hidden>Post another</button></div>
         <div class="stage" id="runStage" data-stage="wallet">
           <div class="orbit">
             <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><g id="ringTicks" class="ticks"></g><circle class="rtrack" cx="100" cy="100" r="92"/><circle class="rarc" id="ringArc" cx="100" cy="100" r="92"/><circle class="rspin" cx="100" cy="100" r="92"/></svg>
             <div class="mgrid" id="runMachine" role="img" aria-label="The machine"></div>
             <span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>
+            <span class="seal x" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg></span>
           </div>
           <div class="stagecopy" aria-live="polite">
             <span class="kicker" id="stageKicker"></span>
@@ -980,7 +1036,19 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
             <span class="smeta" id="stageMeta"></span>
             <div id="runResult"></div>
           </div>
+          <div class="challenge" id="runChallengeBox" hidden>
+            <button type="button" class="btn cheat wide" id="runChallenge">Challenge it</button>
+            <span class="label" id="runChallengeNote"></span>
+          </div>
         </div>
+        <ol class="cheatlog" id="runCheatLog" hidden>
+          <li id="cl-lie"><span id="cd-lie"></span></li>
+          <li id="cl-challenged"><span id="cd-challenged"></span></li>
+          <li id="cl-narrow"><span id="cd-narrow"></span></li>
+          <li id="cl-checked"><span id="cd-checked"></span></li>
+          <li id="cl-slashed"><span id="cd-slashed"></span></li>
+          <li id="cl-honest"><span id="cd-honest"></span></li>
+        </ol>
         <div class="trackstatus" id="runTrackStatus"></div>
         <ol class="steps">
           <li id="st-posted"><b>Posted</b><span id="sd-posted"></span></li>
@@ -1342,6 +1410,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
 <script src="try.js"></script>
 <script id="run-config" type="application/json">null</script>
 <script src="wallet.js"></script>
+<script src="cheat.js"></script>
 <script src="run.js"></script>
 <script id="certs-data" type="application/json">null</script>
 <script id="runs-data" type="application/json">null</script>

@@ -1,12 +1,13 @@
 // A small X Layer TESTNET faucet: sends a little test OKB to a wallet that has almost none, so a visitor can try
 // Overclock without hunting for a faucet. Testnet only (it refuses any other chain), with limits so it cannot be drained:
-// one drip per address and three per IP a day, only to a wallet holding less than `below`, and at most `dailyCap` a day.
+// one drip per address and five per IP a day (a visitor's wallet, plus the throwaway key of each "Catch a cheat" demo on
+// the Run page), only to a wallet holding less than `below`, and at most `dailyCap` (50 drips) a day.
 import { JsonRpcProvider, Network, Wallet, getAddress, parseEther, formatEther } from 'ethers';
 
 export const TESTNET = 1952;
 const DAY = 24 * 3600 * 1000;
 
-export function makeFaucet({ key, rpc = 'https://testrpc.xlayer.tech', chainId = TESTNET, amount = '0.005', below = '0.002', dailyCap = '0.1', perIp = 3, now = () => Date.now(), provider = null } = {}) {
+export function makeFaucet({ key, rpc = 'https://testrpc.xlayer.tech', chainId = TESTNET, amount = '0.005', below = '0.002', dailyCap = '0.25', perIp = 5, now = () => Date.now(), provider = null } = {}) {
   if (chainId !== TESTNET && chainId !== 31337) throw new Error('the faucet only runs on X Layer testnet');
   const p = provider ?? new JsonRpcProvider(rpc, Network.from(chainId), { staticNetwork: true, batchMaxCount: 1 });
   const wallet = new Wallet(key, p);

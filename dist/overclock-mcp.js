@@ -52279,16 +52279,34 @@ var init_stream_trace = __esm({
 var agents_exports = {};
 __export(agents_exports, {
   Challenger: () => Challenger,
+  DEMO_LIAR_MARKER: () => DEMO_LIAR_MARKER,
+  DEMO_WAIT_MS: () => DEMO_WAIT_MS,
   MAX_LEAVES: () => MAX_LEAVES,
   Operator: () => Operator,
   TRACE_TIMEOUT_MS: () => TRACE_TIMEOUT_MS,
   TraceTooBig: () => TraceTooBig,
-  WorldKeeper: () => WorldKeeper
+  WorldKeeper: () => WorldKeeper,
+  demoFault: () => demoFault,
+  isDemoLiarData: () => isDemoLiarData
 });
 import { writeFileSync as writeFileSync2, readFileSync as readFileSync3, mkdirSync as mkdirSync2, rmSync as rmSync2, chmodSync as chmodSync2 } from "node:fs";
 import { join as join2 } from "node:path";
 import { tmpdir } from "node:os";
-var MAX_LEAVES, TRACE_TIMEOUT_MS, TraceTooBig, short, Agent, commitmentOf, sameClaim, plain, Operator, Challenger, WorldKeeper;
+function demoFault(c, job) {
+  const { F, B } = layout(c, job.beats);
+  const p = (job.beats - 1) * B;
+  const cand = c.nState >= 77 ? Array.from({ length: 64 }, (_, i) => 13 + i) : Array.from({ length: c.nState }, (_, i) => i);
+  if (!cand.length) return p + F - 1;
+  const k = cand[(Number(job.jobId) * 37 + 11) % cand.length];
+  let q = latchDPos(c, p, k);
+  for (let i = 0; i < 256; i++) {
+    const d = depsOf(c, q, job.beats);
+    if (d.length !== 1 || d[0] < p) break;
+    q = d[0];
+  }
+  return q;
+}
+var MAX_LEAVES, TRACE_TIMEOUT_MS, DEMO_WAIT_MS, TraceTooBig, DEMO_LIAR_MARKER, isDemoLiarData, short, Agent, commitmentOf, sameClaim, plain, Operator, Challenger, WorldKeeper;
 var init_agents = __esm({
   "src/agents.js"() {
     init_trace();
@@ -52298,12 +52316,15 @@ var init_agents = __esm({
     init_chain();
     MAX_LEAVES = 2 ** 30;
     TRACE_TIMEOUT_MS = 10 * 6e4;
+    DEMO_WAIT_MS = 2e4;
     TraceTooBig = class extends Error {
       constructor(jobId, n2, max) {
         super(`job ${jobId} has ${n2.toLocaleString("en-US")} trace leaves, over this agent's limit of ${max.toLocaleString("en-US")} (maxLeaves): not traced`);
         Object.assign(this, { jobId, n: n2, max });
       }
     };
+    DEMO_LIAR_MARKER = "6f766572636c6f636b3a6c696172";
+    isDemoLiarData = (data4) => typeof data4 === "string" && data4.toLowerCase().endsWith(DEMO_LIAR_MARKER);
     short = (e) => e?.shortMessage ?? e?.message ?? String(e);
     Agent = class {
       // settle(receipt): optional wait after each transaction, for RPCs whose reads can lag a block
@@ -52473,6 +52494,35 @@ var init_agents = __esm({
         this.commit = opts.commit ?? true;
         this.committed = /* @__PURE__ */ new Map();
         this.rebuilt = /* @__PURE__ */ new Set();
+        this.demoLiar = !!opts.demoLiar;
+        this.demoJobs = /* @__PURE__ */ new Map();
+        this.demoLied = /* @__PURE__ */ new Set();
+        this.demoScan = null;
+      }
+      // Read new JobPosted events and the transactions behind them, to learn which jobs ask for a lie. Returns the first job
+      // id not looked at yet: an unclaimed job from there on waits a tick (never more than DEMO_WAIT_MS) instead of being
+      // claimed before we know. Jobs posted before this operator started are never lied on.
+      async scanDemo() {
+        const provider2 = this.oc.runner?.provider ?? this.signer.provider;
+        const latest = await provider2.getBlockNumber();
+        if (!this.demoScan) {
+          this.demoScan = { from: latest + 1, known: Number(await this.oc.jobCount()), since: 0 };
+          return this.demoScan.known;
+        }
+        const from = Math.max(0, Math.min(this.demoScan.from, latest) - 5);
+        for (let a = from; a <= latest; a += 100) {
+          for (const ev of await this.oc.queryFilter(this.oc.filters.JobPosted(), a, Math.min(a + 99, latest))) {
+            const id2 = Number(ev.args.jobId);
+            if (!this.demoJobs.has(id2)) {
+              const tx = await provider2.getTransaction(ev.transactionHash);
+              this.demoJobs.set(id2, isDemoLiarData(tx?.data));
+              if (this.demoJobs.get(id2)) this.log({ who: this.name, what: `job ${id2} asks for a lying operator (demo): it will be claimed once with one wrong gate` });
+            }
+            if (id2 + 1 > this.demoScan.known) this.demoScan.known = id2 + 1;
+          }
+        }
+        this.demoScan.from = latest + 1;
+        return this.demoScan.known;
       }
       // The salt of our forced claim on job i: memory first, then the file a previous run wrote.
       saltFile(i) {
@@ -52506,9 +52556,23 @@ var init_agents = __esm({
         const now = await this.now();
         await this.games$(now);
         const nJobs = Number(await this.oc.jobCount());
+        let known = Infinity;
+        if (this.demoLiar) {
+          try {
+            known = await this.scanDemo();
+          } catch (e) {
+            known = this.demoScan?.known ?? Infinity;
+            this.log({ who: this.name, level: "error", what: `could not read new jobs' transactions: ${short(e)}` });
+          }
+          if (!this.demoScan || nJobs <= known) {
+            if (this.demoScan) this.demoScan.since = 0;
+          } else if (!this.demoScan.since) this.demoScan.since = Date.now();
+          else if (Date.now() - this.demoScan.since > DEMO_WAIT_MS) known = Infinity;
+        }
         for (let i = 0; i < nJobs; i++) {
           if (this.only && !this.only.has(i)) continue;
           if (this.skip.has(i) || !this.due(i)) continue;
+          if (i >= known && !this.mine.has(i)) continue;
           try {
             await this.job(i, me, window2, now);
             this.failures.delete(i);
@@ -52533,6 +52597,11 @@ var init_agents = __esm({
           this.dropSalt(i);
           let fault = this.lie(job, { flat: job.flat, block: job.flat + job.nState });
           if (fault === null) return;
+          if (fault < 0 && this.demoLiar && this.demoJobs.get(i) && !this.demoLied.has(i) && await this.oc.claimCount(i) === 0n) {
+            fault = demoFault(await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits), job);
+            this.demoLied.add(i);
+            this.log({ who: this.name, what: `lies on job ${i} on purpose, as its poster asked (demo): flips leaf ${fault}`, leaf: fault });
+          }
           if (fault < 0 && !this.forcedDone.has(i) && me === await this.forcedRunner() && !await this.oc.forcedUsed(i)) {
             const leaf = this.forced(job, { flat: job.flat, block: job.flat + job.nState });
             if (leaf !== null && leaf >= 0) {
@@ -52565,6 +52634,11 @@ var init_agents = __esm({
           this.dropSalt(i);
           this.mine.delete(i);
           for (const k of [...this.traces.keys()]) if (k.startsWith(`${i}:`) && k !== `${i}:-1`) this.traces.delete(k);
+        } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window2 && this.demoLiar && await this.isDemoLie(job)) {
+          if (!this.skip.has(`lie:${i}`)) {
+            this.skip.add(`lie:${i}`);
+            this.log({ who: this.name, what: `leaves its demo lie on job ${i} unfinalized: nobody challenged it` });
+          }
         } else if (job.claimant.toLowerCase() === me && !job.challenged && now >= job.claimedAt + window2) {
           if (me === await this.forcedRunner() && await this.oc.forcedAt(i) === await this.oc.claimCount(i)) {
             this.log({ who: this.name, level: "error", what: `job ${i} holds our forced claim and its salt is gone: not finalizing it (a watcher can still catch it)` });
@@ -52574,6 +52648,14 @@ var init_agents = __esm({
           this.skip.add(i);
           this.forget(i);
         }
+      }
+      // Our claim on this job is a demo lie: we flipped a leaf for it (this run), or, after a restart, it is not the honest trace.
+      async isDemoLie(job) {
+        const i = Number(job.jobId);
+        if (this.mine.has(i)) return this.mine.get(i) >= 0;
+        if (!this.demoJobs.get(i) && !this.demoLied.has(i)) return false;
+        const { tree } = await this.trace(job, -1);
+        return tree.root !== job.traceRoot;
       }
       // Commit to a claim (R-10), once. A commitment that already exists counts: anyone can copy a
       // commitClaim transaction, and the copy stores the same block (I-2). Contracts without commitClaim

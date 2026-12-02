@@ -399,3 +399,74 @@ test('e2e wallet: with reduced motion the tracker draws still frames', e2e, asyn
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.ring .rspin')).animationName), 'none');
   await page.close();
 });
+
+// Task: the wallet prompt comes up faster. The page works out the postJob transaction's gas and fees as soon as a job is
+// chosen and a wallet is connected, and hands them over with the transaction, so the wallet (MetaMask Connect on a phone
+// especially) skips its own estimate; and the tap sends eth_sendTransaction before awaiting anything else.
+test('e2e wallet: Post hands the wallet a precomputed gas limit and EIP-1559 fees, and asks nothing before eth_sendTransaction', e2e, async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [], estimates = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route((u) => !/^(data|about):/.test(u.protocol) && u.hostname !== '127.0.0.1', (r) => r.abort());
+  await page.route('https://testrpc.xlayer.tech/', async (r) => {
+    const q = JSON.parse(r.request().postData());
+    if (q.method === 'eth_estimateGas') estimates.push(q.params[0]);
+    const result = {
+      eth_estimateGas: '0x30d40', // 200,000
+      eth_getBlockByNumber: { number: '0x10', timestamp: '0x6b1064df', baseFeePerGas: '0x1312d00' }, // 0.02 gwei, as on X Layer
+      eth_maxPriorityFeePerGas: '0x1',
+      eth_getBalance: '0x2386f26fc10000',
+      eth_call: '0x' + '0'.repeat(64),
+      eth_getTransactionReceipt: null,
+    }[q.method] ?? null;
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: q.id, result }) });
+  });
+  await page.addInitScript((a) => {
+    window.walletCalls = []; window.sent = null;
+    window.ethereum = {
+      isMetaMask: true, on() {},
+      request: async ({ method, params }) => {
+        window.walletCalls.push(method);
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [a];
+        if (method === 'eth_chainId') return '0x7a0';
+        if (method === 'eth_sendTransaction') { window.sent = params[0]; throw Object.assign(new Error('User rejected the request.'), { code: 4001 }); }
+        return null;
+      },
+    };
+  }, ADDR);
+  await page.goto(`${base}/#run`);
+  await page.waitForTimeout(500);
+  await connect(page);
+  await page.waitForSelector('#runBal');
+  await page.keyboard.press('Escape');
+  // worked out in the background, for the job on screen
+  for (let i = 0; i < 40 && !estimates.length; i++) await page.waitForTimeout(100);
+  assert.ok(estimates.length >= 1, 'the gas was estimated before the tap');
+  assert.equal(estimates.at(-1).from.toLowerCase(), ADDR);
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() => window.walletCalls.length);
+  await page.click('#runPost');
+  await page.waitForFunction(() => window.sent);
+  const tx = await page.evaluate(() => window.sent);
+  assert.equal(tx.gas, '0x' + (200000n * 13n / 10n + 10000n).toString(16), 'gas limit: the estimate plus 30% and 10,000');
+  assert.equal(tx.maxPriorityFeePerGas, '0x' + (1000000n).toString(16));
+  assert.equal(tx.maxFeePerGas, '0x' + (2n * 0x1312d00n + 1000000n).toString(16));
+  assert.equal(tx.chainId, '0x7a0');
+  assert.equal(tx.nonce, undefined, 'the wallet keeps choosing the nonce');
+  assert.deepEqual((await page.evaluate(() => window.walletCalls)).slice(before), ['eth_sendTransaction'], 'nothing is asked of the wallet before the transaction');
+  // a fee changed since the estimate: the stale numbers are not used, the wallet estimates instead
+  // (declining sent the page back to the Post button)
+  assert.ok(await page.isVisible('#runPost'));
+  await page.evaluate(() => { window.sent = null; });
+  await page.fill('#runFee', '0.0002');
+  await page.evaluate(() => { const r = document.getElementById('runFee'); r.dispatchEvent(new Event('input')); });
+  await page.route('https://testrpc.xlayer.tech/', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'down' } }) }));
+  await page.waitForTimeout(600);
+  await page.click('#runPost');
+  await page.waitForFunction(() => window.sent);
+  const t2 = await page.evaluate(() => window.sent);
+  assert.equal(t2.gas, undefined, 'no precomputed gas: the wallet works it out, as before');
+  assert.equal(t2.value, '0x' + (200000000000000n).toString(16));
+  assert.deepEqual(errors, []);
+  await page.close();
+});

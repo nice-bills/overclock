@@ -29,3 +29,23 @@
 - **Connected = no more asking**: the hero becomes "Run a job", the no-wallet hints hide, the Run card becomes one
   compact line (wallet · address · network · balance) and a full-width Post button; once a job is in flight the
   Post card gives way to the tracker, which scrolls into view, with "Post another" at the end.
+
+## Catch a cheat (testnet demo)
+- **Why a key in the tab, not a watcher service.** The dispute needs one challenge plus a pick16 per round (5 for a
+  40-generation board) and a resolveLeaf; asking a judge's wallet for each would be 7 prompts. A throwaway testnet key
+  in `sessionStorage`, funded once by the faucet next to the page, signs them all: zero wallet prompts, and the key really
+  is the challenger, so "half to you" is literal (the contract pays `msg.sender`). The page re-runs the job itself
+  (the same `src/trace.js` / `src/game.js` the agents use, bundled from `web/cheat-core.js`), so the phone, not a server,
+  finds the wrong cell and picks each piece. A watcher service would pay its own key and only report back.
+- **How the lie is asked for.** The postJob calldata ends with ascii `overclock:liar`; the contract ignores trailing bytes,
+  and the laptop's testnet operator (`demoLiar`, on by default on chains 1952/31337/1337, never 196) reads the posting
+  transaction. It lies once (first claim only), flipping the NAND behind one cell's next state in the last beat, so the
+  board shows exactly one wrong cell and the dispute ends on that gate. It never finalizes a lie; after the slash it claims
+  honestly and the job settles as usual. Jobs without the marker are untouched.
+- **What the judge sees.** The ring turns red with the claimed board and the wrong cell blinking, a countdown, one big
+  Challenge button (auto-challenge at 12 s left). Then amber: the frame closes in on the wrong cell round by round, with the
+  real numbers (`54,552 steps → 4,096 → 256 → 16 → 1`). Then a red ✕ seal: "Gate #N checked on-chain: the claim was
+  wrong", and the split (+0.00055 OKB to you · 0.00055 to the treasury). A short story list under the ring keeps each
+  step with its transaction. After 7 s the tracker hands back to the honest run: window, final, checked.
+- **Robustness.** A reload mid-dispute resumes (the key, job and every revealed node are in sessionStorage); a failed move
+  is retried from chain state; another watcher catching it first refunds the bond; a long job is cut to ~300k steps.

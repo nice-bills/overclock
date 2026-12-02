@@ -8,6 +8,8 @@
 //   OVERCLOCK_MAX_LEAVES   operator and watch skip (and log) any job with more trace leaves (default 2^30)
 //   OVERCLOCK_TRACE_TIMEOUT_MS  give up on one trace after this long (default 600000; a watcher also stops at
 //                the claim's window end)
+//   OVERCLOCK_DEMO_LIAR=0  the operator on a testnet ignores jobs that ask for a lying operator (the Run page's
+//                "Catch a cheat" demo appends "overclock:liar" to postJob's calldata); never active on mainnet
 //   OVERCLOCK_CACHE_DIR    where streamed traces are checkpointed (default ~/.cache/overclock/stream, kept 0700)
 //
 //   overclock operator [--lie-at LEAF]     claim open jobs and defend the claims
@@ -77,7 +79,12 @@ switch (cmd) {
   case 'operator': {
     const lieAt = flag('lie-at');
     const s = signer();
-    await loop(new Operator({ oc: await connect(s), signer: s, name: 'operator', ...agentOpts(s), lie: lieAt ? () => Number(lieAt) : undefined }));
+    // the Run page's "Catch a cheat" demo: on a testnet or local chain, lie once on a job whose poster asks for it
+    // (src/agents.js, demoLiar). Never on mainnet; OVERCLOCK_DEMO_LIAR=0 turns it off.
+    const chainId = Number((await s.provider.getNetwork()).chainId);
+    const demoLiar = [1952, 31337, 1337].includes(chainId) && process.env.OVERCLOCK_DEMO_LIAR !== '0';
+    if (demoLiar) console.log('demo liar on: a job posted with the "overclock:liar" marker gets one deliberately wrong claim (testnet only)');
+    await loop(new Operator({ oc: await connect(s), signer: s, name: 'operator', ...agentOpts(s), demoLiar, lie: lieAt ? () => Number(lieAt) : undefined }));
     break;
   }
   case 'watch': {
