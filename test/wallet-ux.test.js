@@ -136,7 +136,7 @@ test('e2e wallet: every page has the top-bar Connect wallet button, and one conn
     // the Run page uses the same connection: no second request to the wallet
     await page.evaluate(() => { location.hash = '#run'; });
     await page.waitForSelector('#runBal');
-    assert.match(await page.textContent('#runWallet'), /MetaMask connected/);
+    assert.match(await page.textContent('#runWallet'), /MetaMask · 0x1111…1111/);
     assert.equal((await page.evaluate(() => window.walletCalls)).filter((m) => m === 'eth_requestAccounts').length, 1, hash);
     assert.deepEqual(page.errors, [], hash);
     await page.close();
@@ -244,7 +244,7 @@ test('e2e wallet: Safari on a phone, no wallet: MetaMask connects through the Me
   assert.deepEqual(made.n, [{ chainIds: ['0x7a0'] }]);
   assert.ok(await page.evaluate(() => document.getElementById('walletBtn').classList.contains('on')));
   await page.waitForSelector('#runBal');
-  assert.match(await page.textContent('#runWallet'), /MetaMask connected/);
+  assert.match(await page.textContent('#runWallet'), /MetaMask · 0x1111…1111/);
   assert.equal(await page.isDisabled('#runPost'), false, 'ready to post through the same provider');
   // debug.js logs the remote provider's requests like any injected wallet's
   const logged = await page.evaluate(() => window.OverclockDebug.events.filter((e) => e.type === 'wallet' && e.wallet === 'MetaMask Connect').map((e) => e.method || e.phase));
@@ -305,4 +305,97 @@ test('e2e wallet: a computer without the MetaMask extension gets a QR code for t
   assert.match(await page.textContent('#walletTitle'), /用 MetaMask 扫码/);
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
+});
+
+// Once connected, the page stops asking: no connect prompt on home or Run, only the top-bar pill. It follows disconnect too.
+test('e2e wallet: connected, home and Run show no connect prompts; the Run card is one compact line and the Post button', e2e, async () => {
+  const page = await walletPage({ hash: '', balanceWei: 10n ** 16n });
+  assert.equal((await page.textContent('#heroRun')).trim(), 'Connect wallet & run a job');
+  assert.ok(await page.isVisible('#heroHint'));
+  await connect(page);
+  await page.waitForFunction(() => document.getElementById('walletBtn').classList.contains('on'));
+  await page.keyboard.press('Escape');
+  const prompts = () => page.evaluate(() => [...document.querySelectorAll('main:not([hidden]) :is(button, a)')].filter((e) => e.offsetParent && /connect/i.test(e.textContent)).map((e) => e.textContent.trim()));
+  assert.equal((await page.textContent('#heroRun')).trim(), 'Run a job');
+  assert.ok(!(await page.isVisible('#heroHint')), 'no "Watching needs no wallet." once connected');
+  assert.deepEqual(await prompts(), [], 'home');
+  await page.evaluate(() => { location.hash = '#run'; });
+  await page.waitForSelector('#runBal');
+  assert.deepEqual(await prompts(), [], 'run');
+  assert.equal((await page.textContent('#runPostH')).trim(), '2 · Post it');
+  assert.match((await page.textContent('#runWallet .wline')).replace(/\s+/g, ' '), /MetaMask · 0x1111…1111 · X Layer testnet · 0\.0100 OKB/);
+  assert.equal(await page.locator('#runWallet button').count(), 0);
+  assert.ok(await page.isVisible('#runPost') && !(await page.isDisabled('#runPost')));
+  assert.match(await page.textContent('#runFacts'), /Fee0\.0001 OKB[\s\S]*Challenge window/);
+  // the owner lookup drops its "connecting only reads" note
+  await page.evaluate(() => { location.hash = '#owner'; });
+  assert.deepEqual(await prompts(), [], 'owner');
+  // disconnecting brings the prompts back, live
+  await page.click('#walletBtn');
+  await page.click('#walletOff');
+  await page.evaluate(() => { location.hash = '#run'; });
+  await page.waitForSelector('#runConnect');
+  assert.equal((await page.textContent('#runPostH')).trim(), '2 · Connect a wallet and post it');
+  assert.ok(await page.isHidden('#runPost'));
+  assert.equal((await page.textContent('#heroRun')).trim(), 'Connect wallet & run a job');
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('e2e wallet: the job tracker draws every stage: ring, machine, copy and timeline', e2e, async () => {
+  const page = await walletPage({ balanceWei: 10n ** 16n });
+  await connect(page);
+  await page.waitForSelector('#runBal');
+  await page.keyboard.press('Escape');
+  const want = {
+    wallet: [/Approve in your wallet/, ['now', '', '', '', '']],
+    mining: [/Posting to X Layer/, ['now', '', '', '', '']],
+    running: [/An operator is running it/, ['done', 'now', '', '', '']],
+    window: [/^1:4\d$/, ['done', 'done', 'now', '', '']],
+    dispute: [/Narrowing it down to one gate/, ['done', 'done', 'now', '', '']],
+    closed: [/Window closed/, ['done', 'done', 'now', '', '']],
+    final: [/Final on X Layer/, ['done', 'done', 'done', 'now', '']],
+    checked: [/Matches bit for bit/, ['done', 'done', 'done', 'done', 'done']],
+    cancelled: [/Your fee is back/, ['done', 'done', 'now', '', '']],
+  };
+  for (const [stage, [title, steps]] of Object.entries(want)) {
+    assert.equal(await page.evaluate((s) => window.OCRunTrack(s), stage), stage === 'checked' ? 'checked' : stage);
+    assert.equal(await page.getAttribute('#runStage', 'data-stage'), stage);
+    assert.match((await page.textContent('#stageTitle')).trim(), title, stage);
+    assert.deepEqual(await page.evaluate(() => ['posted', 'claimed', 'window', 'finalized', 'checked'].map((s) => document.getElementById('st-' + s).className)), steps, stage);
+    assert.equal(await page.locator('#runMachine i').count(), 64);
+    assert.ok(await page.isVisible('#runTrack') && await page.isHidden('#runPostCard'), `${stage}: the tracker takes the Post card's place`);
+  }
+  // the glider is in the ring, and the dispute frame went away with the dispute
+  assert.equal(await page.locator('#runMachine i.on').count(), 5);
+  assert.equal(await page.locator('.bisect').count(), 0);
+  // running replays the board: it changes over time
+  await page.evaluate(() => window.OCRunTrack('running'));
+  const a = await page.evaluate(() => [...document.querySelectorAll('#runMachine i')].map((i) => +i.classList.contains('on')).join(''));
+  await page.waitForTimeout(700);
+  const b = await page.evaluate(() => [...document.querySelectorAll('#runMachine i')].map((i) => +i.classList.contains('on')).join(''));
+  assert.notEqual(a, b, 'the board moves while the operator runs it');
+  assert.match(await page.textContent('#stageMeta'), /Generation \d+ of 40, replayed in this page/);
+  // the words follow the language, and Post another brings the Post card back
+  await page.evaluate(() => document.querySelector('.lang [data-lang=zh]').click());
+  await page.evaluate(() => window.OCRunTrack('checked'));
+  assert.match(await page.textContent('#stageTitle'), /逐位一致/);
+  await page.evaluate(() => document.querySelector('.lang [data-lang=en]').click());
+  await page.click('#runAgain');
+  assert.ok(await page.isVisible('#runPost') && await page.isHidden('#runTrack'));
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('e2e wallet: with reduced motion the tracker draws still frames', e2e, async () => {
+  const page = await walletPage({ balanceWei: 10n ** 16n });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await connect(page);
+  await page.waitForSelector('#runBal');
+  await page.evaluate(() => window.OCRunTrack('running'));
+  const a = await page.evaluate(() => document.getElementById('runMachine').innerHTML);
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => document.getElementById('runMachine').innerHTML), a);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.ring .rspin')).animationName), 'none');
+  await page.close();
 });

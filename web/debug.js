@@ -125,13 +125,13 @@
   function ui() {
     btn = document.createElement('button');
     btn.id = 'dbgBtn';
-    btn.setAttribute('style', 'position:fixed;left:8px;bottom:8px;z-index:99999;font:12px ui-monospace,monospace;padding:6px 10px;border-radius:14px;border:1px solid #555;background:#111;color:#cf0;opacity:.85');
+    btn.setAttribute('style', 'position:fixed;right:max(6px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:99999;font:10px/1 ui-monospace,monospace;padding:4px 7px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(10,10,10,.55);color:rgba(204,255,0,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)');
     btn.addEventListener('click', function (ev) {
       ev.stopPropagation();
       if (panel) { panel.remove(); panel = null; return; }
       panel = document.createElement('div');
       panel.id = 'dbgPanel';
-      panel.setAttribute('style', 'position:fixed;left:8px;right:8px;bottom:44px;max-height:55vh;z-index:99999;background:#0b0b0b;color:#ddd;border:1px solid #444;border-radius:10px;font:11px/1.4 ui-monospace,monospace;display:flex;flex-direction:column');
+      panel.setAttribute('style', 'position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 100px);max-height:55vh;z-index:99999;background:#0b0b0b;color:#ddd;border:1px solid #444;border-radius:10px;font:11px/1.4 ui-monospace,monospace;display:flex;flex-direction:column');
       var bar = document.createElement('div');
       bar.setAttribute('style', 'display:flex;gap:8px;padding:8px;border-bottom:1px solid #333');
       var info = document.createElement('span');

@@ -742,8 +742,8 @@ test('e2e: Run a job posts to a local v2, an operator claims it with bondFor, an
     await page.click('#runConnect');
     await page.click('#walletSheet button:has-text("Test Wallet")');
     await page.waitForSelector('#walletSheet', { state: 'hidden' });
-    await page.waitForSelector('#runWallet .tag.ok');
-    assert.match(await page.textContent('#runWallet'), /Test Wallet connected/);
+    await page.waitForSelector('#runWallet .wline.ok');
+    assert.match(await page.textContent('#runWallet'), /Test Wallet/);
     assert.match(await page.textContent('#runBal'), /OKB/);
 
     // ---- the 4-bit CPU: one pass of the Fibonacci program, 16 beats
@@ -788,6 +788,9 @@ test('e2e: Run a job posts to a local v2, an operator claims it with bondFor, an
     assert.deepEqual(unpack(hexToBytes(st), 205), toState(m));
 
     // ---- Game of Life: a glider for two generations, the board drawn from the on-chain result
+    // while a job is followed the tracker stands in for the Post card; Post another brings it back
+    assert.ok(await page.isHidden('#runPostCard'));
+    await page.click('#runAgain');
     await page.click('#pick-life');
     await page.selectOption('#runPattern', 'glider');
     await page.fill('#runGens', '2');
@@ -803,7 +806,7 @@ test('e2e: Run a job posts to a local v2, an operator claims it with bondFor, an
     await page.click('#runFinalize');
     await page.waitForFunction(() => /matches this page's own run, bit for bit/.test(document.getElementById('sd-checked').textContent), null, { timeout: 60000 });
     const want = lifeStep(lifeStep(board(8, 8, [['.O./..O/OOO', 1, 1]]), 8, 8), 8, 8);
-    const shown = await page.evaluate(() => [...document.querySelectorAll('#runResult .lifegrid i')].map((i) => (i.classList.contains('on') ? 1 : 0)));
+    const shown = await page.evaluate(() => [...document.querySelectorAll('#runMachine i')].map((i) => (i.classList.contains('on') ? 1 : 0)));
     assert.deepEqual(shown, want);
     assert.equal(shown.reduce((x, y) => x + y, 0), 5, 'a glider keeps its five cells');
     const [, st1] = await stack.oc.result(1);
@@ -828,7 +831,7 @@ test('e2e: Run a job keeps tracking through 502 pages, and says so when a watche
     await page.click('#walletBtn');
     await page.click('#walletSheet button:has-text("Test Wallet")');
     await page.waitForSelector('#walletSheet', { state: 'hidden' });
-    await page.waitForSelector('#runWallet .tag.ok');
+    await page.waitForSelector('#runWallet .wline.ok');
     await page.click('#pick-life');
     await page.fill('#runGens', '1');
     await page.click('#runPost');
@@ -864,7 +867,7 @@ test('e2e: Run a job offers "Take your fee back" once nobody has claimed it for 
     await page.click('#walletBtn');
     await page.click('#walletSheet button:has-text("Test Wallet")');
     await page.waitForSelector('#walletSheet', { state: 'hidden' });
-    await page.waitForSelector('#runWallet .tag.ok');
+    await page.waitForSelector('#runWallet .wline.ok');
     await page.click('#pick-life');
     await page.fill('#runGens', '1');
     await page.click('#runPost');
@@ -899,8 +902,8 @@ test('e2e: Run a job finds MetaMask without EIP-6963, and says so when the v2 ad
   try {
     await page.click('#walletBtn');
     await page.click('#walletSheet button:has-text("MetaMask")');
-    await page.waitForSelector('#runWallet .tag.ok');
-    assert.match(await page.textContent('#runWallet'), /MetaMask connected/);
+    await page.waitForSelector('#runWallet .wline.ok');
+    assert.match(await page.textContent('#runWallet'), /MetaMask · 0x\w{4}…\w{4} · Local v2/);
     assert.equal(await page.isDisabled('#runPost'), false);
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); set.server.close(); }

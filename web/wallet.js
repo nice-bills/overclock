@@ -381,7 +381,13 @@
     if ($('walletCancel')) $('walletCancel').onclick = cancelRemote;
     if ($('walletBack')) $('walletBack').onclick = () => { R.phase = ''; draw(); };
   }
-  function draw() { drawButton(); if (sheet && !sheet.hidden) drawSheet(); }
+  // Once a wallet is connected the page stops asking: "Connect wallet & run a job" becomes "Run a job", and hints about
+  // not needing a wallet (data-no-wallet) go away. The top-bar address pill is then the only wallet control.
+  function drawPage() {
+    for (const el of document.querySelectorAll('[data-connect]')) el.textContent = S.account ? T('Run a job') : T('Connect wallet & run a job');
+    for (const el of document.querySelectorAll('[data-no-wallet]')) el.hidden = !!S.account;
+  }
+  function draw() { drawButton(); drawPage(); if (sheet && !sheet.hidden) drawSheet(); }
   let opener = null;
   function open() {
     if (!sheet) return;

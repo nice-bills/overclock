@@ -494,17 +494,129 @@ footer a:hover { color: var(--ink); }
 .fib b { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
 #runWallet .btn img { width: 18px; height: 18px; margin-right: 8px; }
 #runStatus.bad { color: var(--lie); }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.steps li { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 14px; }
-.steps li::before { content: ""; width: 10px; height: 10px; margin: 6px; border-radius: 50%; border: 1.5px solid currentColor; grid-row: span 2; }
-.steps li b { font-weight: 500; }
-.steps li button { grid-column: 2; justify-self: start; margin-top: 6px; }
+[data-no-wallet][hidden], .runapp [hidden] { display: none !important; }
+.trackstatus { text-align: center; font-size: 13px; }
+.trackstatus:empty { display: none; }
+.trackstatus #runStatus:empty { display: none; }
+/* fee, bond, window: three facts, details behind a tap */
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.facts > div { padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.facts > div + div { border-left: 1px solid var(--line); }
+.facts dt { font: 500 10.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.facts dd { margin: 0; font: 500 14px/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere; }
+.facts dd small { color: var(--muted); font-size: 11px; font-weight: 400; }
+details.more { margin-top: -8px; }
+details.more summary { cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; }
+details.more summary::-webkit-details-marker { display: none; }
+
+details.more p { margin-top: 6px; }
+
+/* post: one compact wallet line, then the button front and centre */
+.wline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 400 13px/1.4 var(--mono); color: var(--muted); padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.wline b { font: 600 13px/1.4 var(--sans); color: var(--ink); }
+.wline code { color: var(--ink); font-size: 13px; }
+.wline .sep { color: var(--faint); white-space: pre; margin: 0 -4px; }
+.wline .wdot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.wline.warn .wdot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.wline.warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.wline .btn { height: 30px; padding: 0 12px; font-size: 12px; margin-left: auto; }
+.wline + .label { margin-top: 8px; }
+.postrow { display: grid; gap: 10px; }
+.postrow .btn.primary { justify-content: center; height: 52px; font-size: 16px; width: 100%; }
+.postrow .btn.primary[hidden] { display: none; }
+.postcard.flight .postrow .btn.primary { display: none; }
+.btn.ghost { height: 34px; padding: 0 14px; font-size: 13px; color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: default; box-shadow: none; transform: none; }
+
+/* the tracker: the machine in a ring. The ring spins while the operator runs it, counts the challenge window down
+   from chain time, turns amber in a dispute and closes with a check when the result is final. */
+.track { gap: 16px; overflow: hidden; }
+.trackhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stage { --ring: var(--accent); display: grid; justify-items: center; gap: 18px; padding: 8px 0 4px; }
+.stage[data-stage="wallet"], .stage[data-stage="mining"], .stage[data-stage="cancelled"] { --ring: var(--muted); }
+.stage[data-stage="dispute"] { --ring: var(--warn); }
+.stage[data-stage="differs"] { --ring: var(--lie); }
+.orbit { position: relative; width: 216px; aspect-ratio: 1; display: grid; place-items: center; }
+.orbit::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ring) 14%, transparent), transparent); opacity: .0; transition: opacity .8s; }
+.stage[data-stage="running"] .orbit::before, .stage[data-stage="final"] .orbit::before, .stage[data-stage="checked"] .orbit::before, .stage[data-stage="dispute"] .orbit::before { opacity: 1; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ring circle { fill: none; stroke-linecap: round; }
+.ring .rtrack { stroke: var(--line); stroke-width: 2; }
+.ring .ticks line { stroke: var(--faint); stroke-width: 1; opacity: .55; }
+.ring .ticks line.major { stroke: var(--muted); opacity: .7; }
+.ring .rarc { stroke: var(--ring); stroke-width: 3; transform: rotate(-90deg); transform-origin: 100px 100px; stroke-dasharray: 578.05; stroke-dashoffset: 578.05; transition: stroke-dashoffset 1s linear, stroke .6s; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ring) 55%, transparent)); }
+.stage[data-stage="final"] .rarc, .stage[data-stage="checked"] .rarc, .stage[data-stage="differs"] .rarc { transition: stroke-dashoffset 1.1s cubic-bezier(.2,.7,.2,1), stroke .6s; }
+.ring .rspin { stroke: var(--ring); stroke-width: 3; stroke-dasharray: 90 488.05; transform-origin: 100px 100px; opacity: 0; transition: opacity .5s, stroke .6s; }
+.stage[data-stage="wallet"] .rspin, .stage[data-stage="mining"] .rspin, .stage[data-stage="running"] .rspin { opacity: 1; animation: orbit 2.4s linear infinite; }
+.stage[data-stage="wallet"] .rspin, .stage[data-stage="mining"] .rspin { stroke-dasharray: 40 538.05; animation-duration: 3.2s; }
+.stage[data-stage="running"] .rspin { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ring) 60%, transparent)); }
+@keyframes orbit { to { transform: rotate(360deg); } }
+.mgrid { position: relative; display: grid; grid-template-columns: repeat(8, 13px); gap: 3px; }
+.mgrid i { width: 13px; height: 13px; border-radius: 3px; background: var(--cell-off); transition: background-color .45s ease, box-shadow .45s ease, opacity .45s; }
+.mgrid i.on { background: var(--cell); }
+.mgrid i.b { background: var(--accent); box-shadow: 0 0 10px var(--glow); transition: none; }
+.mgrid i.hot { box-shadow: inset 0 0 0 1px var(--accent); }
+.stage[data-stage="wallet"] .mgrid, .stage[data-stage="mining"] .mgrid { opacity: .45; }
+.mgrid { transition: opacity .6s; }
+.mgrid.cpu { grid-template-columns: repeat(4, auto); gap: 7px; }
+.mgrid.cpu b { display: grid; grid-template-columns: repeat(2, 13px); gap: 3px; border-radius: 5px; padding: 0; transition: box-shadow .3s; }
+.mgrid.cpu b.hot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+/* the claimed result sits in the ring, in signal lime */
+.stage[data-stage="window"] .mgrid i.on, .stage[data-stage="closed"] .mgrid i.on, .stage[data-stage="final"] .mgrid i.on, .stage[data-stage="checked"] .mgrid i.on { background: var(--accent); box-shadow: 0 0 8px var(--glow); }
+.stage[data-stage="dispute"] .mgrid i.on { background: var(--warn); }
+.stage[data-stage="differs"] .mgrid i.on { background: var(--lie); }
+/* a dispute narrows it down: a frame halves over the board until one cell is left, then starts again */
+.bisect { position: absolute; border: 1.5px solid var(--warn); border-radius: 4px; box-shadow: 0 0 12px color-mix(in srgb, var(--warn) 40%, transparent); pointer-events: none; transition: all .55s cubic-bezier(.2,.7,.2,1); }
+/* the check: when the result is final the cells light up in a sweep, and a seal lands on the ring */
+.mgrid.sweep i { animation: sweep .9s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 9ms); }
+@keyframes sweep { 0% { transform: scale(.6); opacity: .2; } 60% { transform: scale(1.12); } 100% { transform: none; opacity: 1; } }
+.seal { position: absolute; top: -2px; left: 50%; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; background: var(--ring); color: var(--accent-ink); display: grid; place-items: center; transform: scale(0); transition: transform .5s cubic-bezier(.3,1.5,.5,1) .5s, background .6s; box-shadow: 0 0 0 5px var(--sheet), 0 0 20px var(--glow); }
+.seal svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .45s ease-out 1s; }
+.stage[data-stage="checked"] .seal { transform: scale(1); }
+.stage[data-stage="checked"] .seal svg { stroke-dashoffset: 0; }
+.stagecopy { display: grid; justify-items: center; text-align: center; gap: 4px; min-height: 76px; max-width: 34ch; }
+.kicker { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ring); }
+.stitle { font: 600 20px/1.25 var(--sans); letter-spacing: -0.02em; color: var(--ink); }
+.stitle.clock { font: 500 40px/1 var(--mono); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.smeta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#runResult:empty { display: none; }
+#runResult { margin-top: 10px; display: grid; justify-items: center; gap: 6px; }
+#runResult .fib { justify-items: center; }
+#runResult .fib b { font: 500 30px/1.1 var(--mono); letter-spacing: -0.03em; color: var(--accent); text-shadow: 0 0 28px var(--glow); }
+.reveal-in { animation: revealIn .8s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes revealIn { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.stagecopy > .stitle, .stagecopy > .kicker { transition: color .6s; }
+.stagecopy.swap > * { animation: revealIn .5s cubic-bezier(.2,.7,.2,1) both; }
+.stagecopy.swap > :nth-child(2) { animation-delay: .05s; }
+.stagecopy.swap > :nth-child(3) { animation-delay: .1s; }
+
+/* the timeline under the ring: a rail that fills as each stage lands */
+.steps { list-style: none; margin: 0; padding: 4px 0 0; display: grid; gap: 0; position: relative; border-top: 1px solid var(--line); }
+.steps li { position: relative; display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; padding: 12px 0 12px; color: var(--faint); font-size: 14px; }
+.steps li::before { content: ""; position: relative; z-index: 1; width: 14px; height: 14px; margin: 3px 4px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--sheet); grid-row: span 3; box-sizing: border-box; transition: background .4s, border-color .4s, box-shadow .4s; }
+.steps li::after { content: ""; position: absolute; left: 10.25px; top: 32px; bottom: -14px; width: 1.5px; background: var(--line); }
+.steps li:last-child::after { display: none; }
+.steps li b { font-weight: 500; transition: color .4s; }
+.steps li button { grid-column: 2; justify-self: start; margin-top: 10px; }
 .steps li span { grid-column: 2; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.steps li span:empty { display: none; }
+.steps li span a { color: var(--ink); }
+.steps li span.land { animation: revealIn .6s cubic-bezier(.2,.7,.2,1) both; }
 .steps li.done { color: var(--ink); }
-.steps li.done::before { background: var(--accent); border-color: var(--accent); }
+.steps li.done::before { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.6 7.2l2.2 2.2 4.6-4.8' fill='none' stroke='%230a0c05' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; border-color: var(--accent); }
+.steps li.done::after { background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 50%, var(--line))); }
 .steps li.now { color: var(--ink); }
-.steps li.now::before { border-color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }
+.steps li.now::before { border-color: var(--accent); box-shadow: 0 0 0 0 var(--accent-soft); animation: pulse 1.6s ease-in-out infinite; background: radial-gradient(circle, var(--accent) 0 3px, var(--sheet) 3.5px); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }
+@media (prefers-reduced-motion: reduce) {
+  .ring .rspin, .stage[data-stage] .rspin { animation: none !important; }
+  .ring .rarc, .mgrid i, .seal, .seal svg, .bisect { transition: none !important; }
+  .mgrid.sweep i, .reveal-in, .stagecopy.swap > *, .steps li span.land, .steps li.now::before { animation: none !important; }
+}
+@media (max-width: 640px) {
+  .facts dd { font-size: 13px; }
+  .facts > div { padding: 9px 10px; }
+}
 
 /* in plain words */
 .plain { display: grid; gap: 20px; padding-top: 96px; }
@@ -593,7 +705,7 @@ details.card.examples:not([open]) { gap: 0; }
           <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work <span class="arr">→</span></a>
           <a class="btn" href="#run" id="heroRun" data-connect>Connect wallet &amp; run a job</a>
         </div>
-        <p class="label hint rise" style="--d:.3s">Watching needs no wallet.</p>
+        <p class="label hint rise" style="--d:.3s" id="heroHint" data-no-wallet>Watching needs no wallet.</p>
       </div>
       <figure class="chipwrap rise" style="margin:0;--d:.3s">
         <canvas class="chip" id="chip" role="img" aria-label="Circuit #5, the 8 by 8 Life board taped out on TapeOut, drawn as a chip. A dispute halves the gates until one wrong NAND is left."></canvas>
@@ -840,25 +952,43 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         </div>
         <label class="runfee">Fee to the operator, in OKB<input id="runFee" value="0.0001" inputmode="decimal"></label>
         <div id="runStart" class="runstart"></div>
-        <p class="label" id="runSummary"></p>
+        <dl class="facts" id="runFacts">
+          <div><dt>Fee</dt><dd id="factFee">—</dd></div>
+          <div><dt>Operator bond</dt><dd id="factBond">—</dd></div>
+          <div><dt>Challenge window</dt><dd id="factWin">—</dd></div>
+        </dl>
+        <details class="more"><summary>How the money moves</summary><p class="label" id="runSummary"></p></details>
       </section>
 
-      <section class="card">
-        <h3>2 · Connect a wallet and post it</h3>
+      <section class="card postcard" id="runPostCard">
+        <h3 id="runPostH">2 · Connect a wallet and post it</h3>
         <div id="runWallet"></div>
-        <div class="row"><button type="button" class="btn primary" id="runPost" disabled>Post the job</button><span class="label" id="runStatus" role="status"></span></div>
+        <div class="postrow"><button type="button" class="btn primary" id="runPost" disabled>Post the job</button><span class="label" id="runStatus" role="status"></span></div>
       </section>
 
-      <section class="card" id="runTrack" hidden>
-        <h3>3 · Watch it settle</h3>
+      <section class="card track" id="runTrack" hidden>
+        <div class="trackhead"><h3>3 · Watch it settle</h3><button type="button" class="btn ghost" id="runAgain" hidden>Post another</button></div>
+        <div class="stage" id="runStage" data-stage="wallet">
+          <div class="orbit">
+            <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><g id="ringTicks" class="ticks"></g><circle class="rtrack" cx="100" cy="100" r="92"/><circle class="rarc" id="ringArc" cx="100" cy="100" r="92"/><circle class="rspin" cx="100" cy="100" r="92"/></svg>
+            <div class="mgrid" id="runMachine" role="img" aria-label="The machine"></div>
+            <span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>
+          </div>
+          <div class="stagecopy" aria-live="polite">
+            <span class="kicker" id="stageKicker"></span>
+            <b class="stitle" id="stageTitle"></b>
+            <span class="smeta" id="stageMeta"></span>
+            <div id="runResult"></div>
+          </div>
+        </div>
+        <div class="trackstatus" id="runTrackStatus"></div>
         <ol class="steps">
           <li id="st-posted"><b>Posted</b><span id="sd-posted"></span></li>
           <li id="st-claimed"><b>Run off-chain and claimed</b><span id="sd-claimed"></span></li>
-          <li id="st-window"><b>Challenge window</b><span id="sd-window"></span><button type="button" id="runFinalize" hidden>Finalize now</button><button type="button" id="runCancel" hidden>Take your fee back</button></li>
+          <li id="st-window"><b>Challenge window</b><span id="sd-window"></span><button type="button" class="btn primary" id="runFinalize" hidden>Finalize now</button><button type="button" class="btn" id="runCancel" hidden>Take your fee back</button></li>
           <li id="st-finalized"><b>Final on-chain</b><span id="sd-finalized"></span></li>
           <li id="st-checked"><b>Checked in your browser</b><span id="sd-checked"></span></li>
         </ol>
-        <div id="runResult" class="runstart"></div>
       </section>
     </div>
   </main>
@@ -897,7 +1027,7 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <label class="wide">Address<input id="ownerInput" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
         <div class="wide row"><button type="submit" class="btn primary">Look up</button><span class="label" id="ownerNote" role="status"></span></div>
       </form>
-      <div class="card"><h3>Or use your wallet</h3><div id="ownerWallet"></div><p class="label">Connecting only reads your address. It sends nothing.</p></div>
+      <div class="card"><h3>Or use your wallet</h3><div id="ownerWallet"></div><p class="label" data-no-wallet>Connecting only reads your address. It sends nothing.</p></div>
       <details class="card examples"><summary>Try an example owner</summary><div class="row" id="ownerExamples"></div><p class="label">Real owners from the certificates and the census. Nothing is sent.</p></details>
     </section>
     <div id="ownerOut"></div>
