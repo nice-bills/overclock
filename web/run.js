@@ -122,8 +122,13 @@
   function drawWallet() {
     const el = $('runWallet');
     if (account) {
-      el.innerHTML = `<span class="tag ok">${T('{name} connected', { name: esc(walletName) })}</span> <code>${short(account)}</code> <span class="label" id="runBal"></span>`;
-      balance();
+      const right = walletChain === NET.chainId;
+      el.innerHTML = `<span class="tag ok">${T('{name} connected', { name: esc(walletName) })}</span> <code>${short(account)}</code> ` +
+        (right ? `<span class="label" id="runBal"></span>`
+          : `<span class="tag bad" id="runWrongNet">${T('Wrong network')}</span><div class="row"><button type="button" class="btn primary" id="runSwitch">${T('Switch to {net}', { net: esc(NET.chain.chainName) })}</button></div><p class="label">${T('Your wallet is on another network. Overclock here runs on {net}; switching is one tap and changes nothing else.', { net: esc(NET.chain.chainName) })}</p>`);
+      if (right) balance();
+      else $('runSwitch').onclick = switchNow;
+      $('runPost').disabled = !right;
       return;
     }
     if (!found.size) {
@@ -150,23 +155,56 @@
       else throw e;
     }
   }
+  // The network the wallet is on now (a number), kept current by the wallet's chainChanged event.
+  let walletChain = null;
+  async function readChain() { try { walletChain = Number(await wallet.request({ method: 'eth_chainId' })); } catch (e) { walletChain = null; } }
+  async function switchNow() {
+    try { setStatus(() => T('Approve the network switch in your wallet…')); await ensureChain(); await readChain(); setStatus(''); }
+    catch (e) { setStatus(e.code === 4001 ? () => T('You declined the switch. Overclock here needs {net}.', { net: NET.chain.chainName }) : (e.message || String(e)), true); }
+    drawWallet();
+  }
   async function connect(d) {
     try {
       wallet = d.provider; walletName = d.info.name;
       const [a] = await wallet.request({ method: 'eth_requestAccounts' });
-      await ensureChain();
       account = a;
+      if (wallet.on && !wallet.__ocListen) {
+        wallet.on('chainChanged', (c) => { walletChain = Number(c); drawWallet(); });
+        wallet.on('accountsChanged', (accs) => { account = accs && accs[0] ? accs[0] : null; if (account) dispatchEvent(new CustomEvent('oc:account', { detail: account })); drawWallet(); if (!account) $('runPost').disabled = true; });
+        wallet.__ocListen = true;
+      }
       dispatchEvent(new CustomEvent('oc:account', { detail: a }));
+      await readChain();
+      // ask to switch straight away; if they decline, the page shows a Switch button instead of failing
+      if (walletChain !== NET.chainId) { try { await ensureChain(); await readChain(); } catch (e) { /* the button stays */ } }
       drawWallet();
-      $('runPost').disabled = false;
-    } catch (e) { setStatus(e.message || String(e), true); }
+    } catch (e) { setStatus(e.code === 4001 ? () => T('You declined it in your wallet.') : (e.message || String(e)), true); }
   }
   async function balance() {
     try {
       const wei = BigInt(await rpc('eth_getBalance', [account, 'latest']));
       const bal = Number(wei) / 1e18;
-      $('runBal').innerHTML = T('{n} OKB', { n: bal.toFixed(4) }) + (bal < 0.001 && NET.faucet ? ` · <a href="${NET.faucet}" target="_blank" rel="noopener">${T('get free test OKB')}</a>` : '');
+      const low = NET.chainId !== 196 && bal < 0.002;
+      $('runBal').innerHTML = T('{n} OKB', { n: bal.toFixed(4) }) + (low ? ` <button type="button" class="btn" id="runFaucet">${T('Get test OKB')}</button>` + (NET.faucet ? ` <a class="label" href="${NET.faucet}" target="_blank" rel="noopener">${T('or the OKX faucet')}</a>` : '') : '');
+      if (low) $('runFaucet').onclick = faucet;
     } catch (e) { /* balance is a nicety */ }
+  }
+  // One tap for free test OKB: the faucet next to this page (scripts/debug-server.js) or NET.faucetApi sends 0.005 to
+  // the connected wallet. Where there is none (a static host), say so and point at the OKX faucet.
+  async function faucet() {
+    const btn = $('runFaucet');
+    btn.disabled = true;
+    setStatus(() => T('Sending you free test OKB…'));
+    try {
+      const r = await fetch(NET.faucetApi || '/__faucet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: account }) });
+      const j = await r.json().catch(() => null);
+      if (!j) throw new Error(T('There is no faucet next to this page. Use the OKX faucet link.'));
+      if (!j.ok) throw new Error(j.error);
+      setStatus(() => T('{n} test OKB is on its way: {tx}', { n: j.amount, tx: txLink(j.hash) }));
+      for (let i = 0; i < 20; i++) { await sleep(1500); const rc = await rpc('eth_getTransactionReceipt', [j.hash]).catch(() => null); if (rc) break; }
+      setStatus(() => T('{n} test OKB arrived. You can post a job now.', { n: j.amount }));
+      balance();
+    } catch (e) { setStatus(e.message || String(e), true); btn.disabled = false; }
   }
 
   // ------------------------------------------------------------ post and follow
@@ -219,7 +257,7 @@
     } catch (e) {
       setStatus(e.code === 4001 ? () => T('You declined it in your wallet. Nothing was sent.') : (e.message || String(e)), true);
     } finally {
-      $('runPost').disabled = !account;
+      $('runPost').disabled = !account || walletChain !== NET.chainId;
       balance();
     }
   }

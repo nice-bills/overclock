@@ -143,7 +143,7 @@ const runConfig = JSON.stringify({
     testnet: {
       name: 'X Layer testnet', chainId: 1952, rpc: ['https://testrpc.xlayer.tech'],
       chain: { chainId: '0x7a0', chainName: 'X Layer Testnet', nativeCurrency: OKB, rpcUrls: ['https://testrpc.xlayer.tech'], blockExplorerUrls: ['https://www.oklink.com/x-layer-testnet'] },
-      explorer: 'https://www.oklink.com/x-layer-testnet', faucet: 'https://www.okx.com/xlayer/faucet',
+      explorer: 'https://www.oklink.com/x-layer-testnet', faucet: 'https://web3.okx.com/xlayer/faucet',
       operatorUrl: 'https://overclock-mcp-testnet.onrender.com/',
       overclock: v2Of(t), processor: t.machines.life.processor,
       machines: { life: t.machines.life.circuitId, cpu: t.machines.cpu.circuitId },
