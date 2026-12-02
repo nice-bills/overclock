@@ -28,7 +28,7 @@ before(async () => {
   const deploy = async (name, ...args) => { const c = await new ContractFactory(art(name).abi, art(name).bytecode, signers[0]).deploy(...args); await c.waitForDeployment(); return c; };
   cpu = await deploy('MockProcessor');
   // the forced-error runner is signers[1]
-  oc = await deploy('Overclock', parseEther('1'), WINDOW, ZERO, signers[3].address, 200, 10000, 0, signers[1].address);
+  oc = await deploy('Overclock', parseEther('1'), WINDOW, WINDOW, ZERO, signers[3].address, 200, 10000, 0, signers[1].address);
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151');
   pop = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   popId = Number(await cpu.nextId());

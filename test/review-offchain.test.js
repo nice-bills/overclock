@@ -69,7 +69,7 @@ before(async () => {
   poster = new Wallet(keys[0], provider);
   liar = new Wallet(keys[1], provider);
   cpu = await deploy('MockProcessor', poster);
-  oc = await deploy('Overclock', poster, BOND, WINDOW, ZERO, poster.address, 0, 0, 0, ZERO);
+  oc = await deploy('Overclock', poster, BOND, WINDOW, WINDOW, ZERO, poster.address, 0, 0, 0, ZERO);
   await register('popcount8_3151');
   await register('toggle');
 });

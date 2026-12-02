@@ -45,8 +45,8 @@
     if (id.startsWith('cd-')) el.parentElement.classList.toggle('on', !!v); // a line of the cheat demo's story
   }
   function unput(id) { said.delete(id); $(id).innerHTML = ''; if (id.startsWith('cd-')) $(id).parentElement.classList.remove('on'); }
-  // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
-  const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', cancel: '0x40e58ee5', openedAt: '0x07f9f760', cancelled: '0xe050be57', netlist: '0x3fc4be56', info: '0x084d60f1' };
+  // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() moveTime() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
+  const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', moveTime: '0x092c2496', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', cancel: '0x40e58ee5', openedAt: '0x07f9f760', cancelled: '0xe050be57', netlist: '0x3fc4be56', info: '0x084d60f1' };
   const CANCEL_WINDOWS = 4; // Overclock.CANCEL_WINDOWS: the poster may take an unclaimed job's fee back after this many windows
   const JOB_POSTED = '0xd521bb07d01dfe38c9ddc989b6cbe19f6b408f2a298e263da79cd3bbc5278f4d';
   const PATTERNS = { glider: '.O./..O/OOO', lwss: '.O..O/O..../O...O/OOOO.', rpentomino: '.OO/OO./.O.', toad: '.OOO/OOO.', blinker: 'OOO' };
@@ -82,8 +82,9 @@
   async function loadTerms() {
     try {
       const g = async (sel) => BigInt(await call(NET.overclock, sel));
-      const [bond, bondBps, feeBps, win] = await Promise.all([g(SEL.bond), g(SEL.bondBps), g(SEL.feeBps), g(SEL.window)]);
-      TERMS = { bond, bondBps, feeBps, window: Number(win) };
+      // moveTime: how long each side has per move in a dispute; a contract from before the split has none, and there a move had a whole window
+      const [bond, bondBps, feeBps, win, move] = await Promise.all([g(SEL.bond), g(SEL.bondBps), g(SEL.feeBps), g(SEL.window), g(SEL.moveTime).catch(() => 0n)]);
+      TERMS = { bond, bondBps, feeBps, window: Number(win), moveTime: move > 0n ? Number(move) : Number(win) };
       preview();
     } catch (e) { /* the summary just omits the bond */ }
   }
@@ -577,7 +578,7 @@
       else track.window(machine0, j.newState, j.claimedAt + win, win, now - Date.now() / 1000, okb(bondNow));
       put('sd-window', () => challenged ? T('a watcher challenged the claim: the dispute is running') : left > 0 ? T('anyone can challenge for another {m}m {s}s', { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : T('window closed, waiting for the finalize transaction'));
       $('runFinalize').hidden = !ready;
-      setStatus(() => challenged ? T('A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.') : T('The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.'));
+      setStatus(() => challenged ? T('A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.') + (TERMS ? ' ' + T('Each side has {m}m {s}s per move.', { m: Math.floor(TERMS.moveTime / 60), s: String(TERMS.moveTime % 60).padStart(2, '0') }) : '') : T('The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.'));
       await sleep(3000);
     }
     $('runFinalize').hidden = true;

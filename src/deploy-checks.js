@@ -3,6 +3,7 @@
 // time; without a forced-error runner nobody plants forced errors, so watchers earn only from real
 // cheats; a tiny minimum bond makes stalling a claim and lying on a fee-0 job almost free; and a check
 // allowed more gas than one transaction may carry could not be proven at all. All of them are immutable.
+// The challenge window and the per-move deadline (moveTime) are separate: long windows, short moves.
 // Review-3 F-3: on mainnet the factory must be TapeOut's (factory 0 turns the processor check off), the
 // treasury must not be 0 (fees and slashes would burn), and the deploy waits for a confirmation.
 
@@ -12,6 +13,10 @@ import { XLAYER } from './tapeout.js';
 
 export const MAINNET_CHAIN_ID = 196;
 export const MIN_MAINNET_WINDOW = 3600; // seconds; security-audit.md L-2 says hours
+// The per-move deadline inside a dispute (Overclock.moveTime). Short on purpose, so a stalling liar can't
+// drag a game out, but long enough for an honest party to land a transaction: mainnet wants at least this.
+export const MIN_MAINNET_MOVE_TIME = 120; // seconds
+export const MAX_MOVE_TIME = 30 * 24 * 3600; // the contract's cap (a uint64 deadline must not wrap)
 // N-6: the smallest minimum bond on mainnet, in OKB. A watcher who catches a lie on a fee-0 job wins half
 // of it, which must pay for a full game (about 31.5M gas, 0.00063 OKB at 0.02 gwei) many times over;
 // a staller pays all of it per stall (half to the claimant).
@@ -24,11 +29,13 @@ const ZERO = '0x0000000000000000000000000000000000000000';
 
 /**
  * Problems with a deploy's arguments, as sentences; empty when it may go ahead. `bond` is the --bond
- * value as typed (OKB), or undefined when it was not passed.
+ * value as typed (OKB), or undefined when it was not passed. `moveTime` likewise: undefined when --move-time
+ * was not passed (the deploy then uses the whole window, which mainnet refuses).
  */
-export function deployProblems({ chainId, window, runner = ZERO, noRunner = false, bond, maxLeafGas = DEFAULT_MAX_LEAF_GAS, factory = XLAYER.factory, treasury, otherFactory = false }) {
+export function deployProblems({ chainId, window, moveTime, runner = ZERO, noRunner = false, bond, maxLeafGas = DEFAULT_MAX_LEAF_GAS, factory = XLAYER.factory, treasury, otherFactory = false }) {
   const out = [];
   if (!Number.isInteger(window) || window <= 0) out.push(`the window must be a positive number of seconds (got ${window})`);
+  if (moveTime !== undefined && (!Number.isInteger(moveTime) || moveTime <= 0 || moveTime > MAX_MOVE_TIME)) out.push(`--move-time must be a positive number of seconds, at most ${MAX_MOVE_TIME} (got ${moveTime})`);
   if (!Number.isInteger(maxLeafGas) || maxLeafGas <= 0) out.push(`--max-leaf-gas must be a positive number of gas (got ${maxLeafGas})`);
   let wei = null;
   if (bond !== undefined) {
@@ -36,6 +43,8 @@ export function deployProblems({ chainId, window, runner = ZERO, noRunner = fals
   }
   if (Number(chainId) !== MAINNET_CHAIN_ID) return out;
   if (window < MIN_MAINNET_WINDOW) out.push(`a ${window} s challenge window is too short for mainnet: use --window ${MIN_MAINNET_WINDOW} or more`);
+  if (moveTime === undefined) out.push('no --move-time: mainnet needs the per-move deadline chosen on purpose (short, e.g. 300), not the default of one whole window');
+  else if (moveTime < MIN_MAINNET_MOVE_TIME) out.push(`a ${moveTime} s move time is too short for mainnet: use --move-time ${MIN_MAINNET_MOVE_TIME} or more`);
   const hasRunner = runner && runner.toLowerCase() !== ZERO;
   if (!hasRunner && !noRunner) out.push('no forced-error runner: pass --runner 0x... (a dedicated key), or --no-runner to deploy without forced errors on purpose');
   if (hasRunner && noRunner) out.push('--runner and --no-runner contradict each other');

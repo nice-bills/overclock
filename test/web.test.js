@@ -475,7 +475,7 @@ test('e2e: the job board decodes a local v2 dispute: 16-way moves, forced error,
   const deploy = async (name, signer, ...args) => { const a = art(name); const ct = await new ContractFactory(a.abi, a.bytecode, signer).deploy(...args); await ct.waitForDeployment(); return ct; };
   const ZERO = '0x0000000000000000000000000000000000000000';
   const cpu = await deploy('MockProcessor', poster);
-  const oc = await deploy('Overclock', poster, parseEther('1'), 3600, ZERO, await poster.getAddress(), 0, 5000, 0, await runnerS.getAddress());
+  const oc = await deploy('Overclock', poster, parseEther('1'), 3600, 3600, ZERO, await poster.getAddress(), 0, 5000, 0, await runnerS.getAddress());
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151'), c = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   const id = Number(await cpu.nextId());
   await (await cpu.store(v.netlist, v.nIn, v.nOut, c.nState, c.nGates)).wait();
@@ -557,7 +557,7 @@ contract Stubborn {
 }` } }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'shanghai', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } } };
   const r = JSON.parse((await import('solc')).default.compile(JSON.stringify(src))).contracts['P.sol'].Stubborn;
   const cpu = await deploy(art('MockProcessor'), poster);
-  const oc = await deploy(art('Overclock'), poster, parseEther('1'), 3600, ZERO, await poster.getAddress(), 0, 5000, 0, ZERO);
+  const oc = await deploy(art('Overclock'), poster, parseEther('1'), 3600, 3600, ZERO, await poster.getAddress(), 0, 5000, 0, ZERO);
   const stub = await deploy({ abi: r.abi, bytecode: '0x' + r.evm.bytecode.object }, poster);
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151'), c = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   const id = Number(await cpu.nextId());
@@ -661,7 +661,7 @@ async function localStack({ circuits = true } = {}) {
     const cellId = await put(cellCircuit());
     machines = { life: await put(boardCircuit(8, 8, processor, cellId)), cpu: await put(cpuCircuit()) };
   }
-  const oc = await deploy('Overclock', parseEther('0.001'), 120, factory ? await factory.getAddress() : ZERO, await treasury.getAddress(), 200, 10000, 0, ZERO);
+  const oc = await deploy('Overclock', parseEther('0.001'), 120, 120, factory ? await factory.getAddress() : ZERO, await treasury.getAddress(), 200, 10000, 0, ZERO);
   return { gp, provider, user, operator, treasury, oc, processor, machines };
 }
 

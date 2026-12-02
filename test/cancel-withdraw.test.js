@@ -56,7 +56,7 @@ before(async () => {
   const c = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   popId = Number(await cpu.nextId());
   await (await cpu.store(v.netlist, v.nIn, v.nOut, c.nState, c.nGates)).wait();
-  oc = await deploy('Overclock', parseEther('1'), WINDOW, ZERO, owner.address, 200, 10000, 0, ZERO);
+  oc = await deploy('Overclock', parseEther('1'), WINDOW, WINDOW, ZERO, owner.address, 200, 10000, 0, ZERO);
   client = new Client({ name: 'overclock-test', version: '1.0.0' });
   await client.connect(new StdioClientTransport({
     command: process.execPath,

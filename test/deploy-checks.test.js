@@ -1,11 +1,11 @@
 // Review R-12 and review-2 N-5 / N-6: the deploy script refuses demo parameters on X Layer mainnet.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deployProblems, MIN_MAINNET_WINDOW, MIN_MAINNET_BOND, DEFAULT_MAX_LEAF_GAS } from '../src/deploy-checks.js';
+import { deployProblems, MIN_MAINNET_WINDOW, MIN_MAINNET_BOND, MIN_MAINNET_MOVE_TIME, DEFAULT_MAX_LEAF_GAS } from '../src/deploy-checks.js';
 
 const RUNNER = '0x1111111111111111111111111111111111111111';
 const TREASURY = '0x2222222222222222222222222222222222222222';
-const OK = { chainId: 196, window: MIN_MAINNET_WINDOW, runner: RUNNER, bond: '0.05', treasury: TREASURY };
+const OK = { chainId: 196, window: MIN_MAINNET_WINDOW, runner: RUNNER, bond: '0.05', treasury: TREASURY, moveTime: 300 };
 
 test('R-12: a mainnet deploy needs a window of an hour or more and a runner, or an explicit --no-runner', () => {
   assert.equal(deployProblems({ ...OK, window: 600 }).length, 1, 'the old 600 s default is refused');
@@ -40,4 +40,15 @@ test('review-4 P1-4: on mainnet --treasury is mandatory (the default would be th
   assert.match(deployProblems({ ...OK, treasury: undefined }).join(), /no --treasury/);
   assert.deepEqual(deployProblems(OK), []);
   assert.deepEqual(deployProblems({ chainId: 1952, window: 120 }), [], 'testnets and local chains keep the default');
+});
+
+test('moveTime: mainnet wants an explicit short per-move deadline of at least MIN_MAINNET_MOVE_TIME; any chain wants a positive one', () => {
+  const ok = { ...OK, moveTime: 300 };
+  assert.deepEqual(deployProblems(ok), [], 'a 30-minute-class window with 5-minute moves is allowed (moves may be shorter than the window)');
+  assert.deepEqual(deployProblems({ ...ok, moveTime: 2 * MIN_MAINNET_WINDOW, MIN_MAINNET_MOVE_TIME }), [], 'and longer than it, it only slows a stalled game');
+  assert.match(deployProblems({ ...ok, moveTime: undefined }).join(), /no --move-time/, 'the default of one whole window is refused on mainnet');
+  assert.match(deployProblems({ ...ok, moveTime: MIN_MAINNET_MOVE_TIME - 1 }).join(), /too short for mainnet/);
+  assert.deepEqual(deployProblems({ ...ok, moveTime: MIN_MAINNET_MOVE_TIME }), []);
+  assert.deepEqual(deployProblems({ chainId: 1952, window: 120, moveTime: 20 }), [], 'testnets may use quick moves');
+  for (const bad of [0, -5, 1.5, NaN, 31 * 86400]) assert.equal(deployProblems({ chainId: 1952, window: 120, moveTime: bad }).length, 1, `${bad} is refused`);
 });

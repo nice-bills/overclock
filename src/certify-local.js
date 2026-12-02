@@ -30,7 +30,7 @@ export async function localDestination() {
   });
   const ocArt = artifact('Overclock');
   const overclock = await new ContractFactory(ocArt.abi, ocArt.bytecode, owner).deploy(
-    BOND, WINDOW, await factory.getAddress(), await owner.getAddress(), 0, 0, MAX_LEAF_GAS, '0x0000000000000000000000000000000000000000',
+    BOND, WINDOW, WINDOW, await factory.getAddress(), await owner.getAddress(), 0, 0, MAX_LEAF_GAS, '0x0000000000000000000000000000000000000000',
   );
   await overclock.waitForDeployment();
   const chainId = Number((await provider.getNetwork()).chainId);

@@ -594,6 +594,8 @@ window.OC_ZH = {
   "Bond {amt} + {p} of the fee": "保证金 {amt} + 费用的 {p}",
   "Bond {amt}": "保证金 {amt}",
   "{t} challenge window": "挑战窗口 {t}",
+  "{t} per dispute move": "争议中每一步 {t}",
+  "Each side has {m}m {s}s per move.": "每一步双方各有 {m} 分 {s} 秒。",
   "{p} protocol fee": "协议费 {p}",
   "{amt} slashed": "已罚没 {amt}",
   "forced errors by {who}": "强制错误由 {who} 提交",

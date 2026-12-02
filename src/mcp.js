@@ -12,7 +12,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Contract, formatEther, parseEther } from 'ethers';
-import { artifact, loadCircuit, readJob, readGame, CLOSED, cancelStatus } from './chain.js';
+import { artifact, loadCircuit, readJob, readGame, CLOSED, cancelStatus, moveTimeOf } from './chain.js';
 import { traceJob, Tree, layout } from './trace.js';
 import { pack, unpack, bytesToHex, hexToBytes, NAND, LATCH, REF } from './tap02.js';
 import { Operator, Challenger } from './agents.js';
@@ -279,7 +279,7 @@ export function createServer(ctx) {
   // v2-only getters revert on the old mainnet contract (0xe29F...E710, which still reads fine here), so they are optional
   const opt = async (f) => { try { return await f(); } catch { return null; } };
   const params = async () => (ctx.params ??= {
-    bond: await oc.bond(), window: Number(await oc.window()), feeBps: Number(await oc.feeBps()), factory: await oc.factory(),
+    bond: await oc.bond(), window: Number(await oc.window()), moveTime: await moveTimeOf(oc), feeBps: Number(await oc.feeBps()), factory: await oc.factory(),
     bondBps: await opt(async () => Number(await oc.bondBps())), runner: await opt(() => oc.forcedRunner()), maxLeafGas: await opt(async () => (await oc.maxLeafGas()).toString()),
   });
   // What claiming, challenging or disputing this job puts at stake: v2 asks the minimum plus a share of the job's fee, the old contract the minimum.
@@ -317,14 +317,14 @@ export function createServer(ctx) {
 
   ocTool('overclock_info', {
     title: 'Overclock deployment',
-    description: 'Network, contract addresses, the minimum bond (a job\'s bond is that plus bondShareOfFeeBps of its fee; get_job shows it), challenge window, protocol fee, the slashed pool, the forced-error runner, number of jobs, and the configured wallet (if any).',
+    description: 'Network, contract addresses, the minimum bond (a job\'s bond is that plus bondShareOfFeeBps of its fee; get_job shows it), challenge window, the per-move deadline inside a dispute, protocol fee, the slashed pool, the forced-error runner, number of jobs, and the configured wallet (if any).',
     inputSchema: {},
   }, safe(async () => {
     const p = await params();
     const net = await ctx.provider.getNetwork();
     return {
       chainId: Number(net.chainId), block: await ctx.provider.getBlockNumber(), overclock: ctx.overclock,
-      tapeoutFactory: p.factory, bond: formatEther(p.bond), challengeWindowSeconds: p.window, protocolFeeBps: p.feeBps,
+      tapeoutFactory: p.factory, bond: formatEther(p.bond), challengeWindowSeconds: p.window, disputeMoveSeconds: p.moveTime, protocolFeeBps: p.feeBps,
       ...(p.bondBps === null ? { note: 'an earlier contract version: one bond for every job, binary disputes, no forced errors; reads only' } : {
         bondShareOfFeeBps: p.bondBps, maxLeafGas: p.maxLeafGas,
         slashedPool: formatEther(await oc.slashed()), forcedErrorRunner: p.runner === ZERO ? null : p.runner,

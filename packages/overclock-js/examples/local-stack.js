@@ -20,7 +20,7 @@ async function deploy(name, signer, ...args) {
 export async function deployLocalStack(signer, { bond = parseEther('1'), window = 3600, feeBps = 200, bondBps = 10000 } = {}) {
   const me = await signer.getAddress();
   const cpu = await deploy('MockProcessor', signer);
-  const oc = await deploy('Overclock', signer, bond, window, ZERO, me, feeBps, bondBps, 0, ZERO);
+  const oc = await deploy('Overclock', signer, bond, window, window, ZERO, me, feeBps, bondBps, 0, ZERO);
   // resolve(addr, id) -> loaded circuit, for a netlist that REFs another
   const store = async (netlistHex, nIn, nOut, resolve = null) => {
     const c = load(hexToBytes(netlistHex), nIn, nOut, resolve);

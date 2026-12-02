@@ -51353,6 +51353,7 @@ __export(chain_exports, {
   cancelStatus: () => cancelStatus,
   isStale: () => isStale,
   loadCircuit: () => loadCircuit,
+  moveTimeOf: () => moveTimeOf,
   queryLogs: () => queryLogs,
   readGame: () => readGame,
   readJob: () => readJob,
@@ -51420,6 +51421,21 @@ async function isStale(oc, gameId, jobId) {
     return false;
   }
 }
+async function moveTimeOf(oc) {
+  if (!moveTimes.has(oc)) moveTimes.set(oc, (async () => {
+    if (typeof oc.moveTime !== "function") return Number(await oc.window());
+    try {
+      return Number(await oc.moveTime());
+    } catch (e) {
+      if (e?.code !== "CALL_EXCEPTION" && e?.code !== "BAD_DATA") throw e;
+      return Number(await oc.window());
+    }
+  })().catch((e) => {
+    moveTimes.delete(oc);
+    throw e;
+  }));
+  return moveTimes.get(oc);
+}
 async function cancelStatus(oc, jobId, who) {
   const [j, cancelled, opened, windows, window2, block] = await Promise.all([
     oc.jobs(jobId),
@@ -51460,7 +51476,7 @@ async function blockAt(provider2, ts) {
   }
   return lo;
 }
-var CIRCUITS_ABI, artifact, Turn, CLOSED, waitForBlock, LOG_CHUNK;
+var CIRCUITS_ABI, artifact, Turn, CLOSED, waitForBlock, moveTimes, LOG_CHUNK;
 var init_chain = __esm({
   "src/chain.js"() {
     init_lib2();
@@ -51475,6 +51491,7 @@ var init_chain = __esm({
     waitForBlock = (provider2, every = 1e3) => async (rc) => {
       while (await provider2.getBlockNumber() < rc.blockNumber) await new Promise((r) => setTimeout(r, every));
     };
+    moveTimes = /* @__PURE__ */ new WeakMap();
     LOG_CHUNK = 100;
   }
 });
@@ -52844,9 +52861,9 @@ var init_agents = __esm({
               const { tree } = await this.trace(await readJob(this.oc, game.jobId), -1);
               const bis = new Bisector(tree);
               bis.jobId = j;
-              const window2 = this._window ??= Number(await this.oc.window());
+              const moveTime = await moveTimeOf(this.oc);
               const provider2 = this.oc.runner?.provider ?? this.oc.runner;
-              const from = await blockAt(provider2, game.deadline - 34 * window2);
+              const from = await blockAt(provider2, game.deadline - 34 * moveTime);
               for (const e of await queryLogs(this.oc, this.oc.filters.Revealed16(g), from)) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
               this.games.set(g, bis);
               this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });
@@ -55300,6 +55317,7 @@ function createServer2(ctx2) {
   const params = async () => ctx2.params ??= {
     bond: await oc.bond(),
     window: Number(await oc.window()),
+    moveTime: await moveTimeOf(oc),
     feeBps: Number(await oc.feeBps()),
     factory: await oc.factory(),
     bondBps: await opt(async () => Number(await oc.bondBps())),
@@ -55342,7 +55360,7 @@ function createServer2(ctx2) {
   }
   ocTool("overclock_info", {
     title: "Overclock deployment",
-    description: "Network, contract addresses, the minimum bond (a job's bond is that plus bondShareOfFeeBps of its fee; get_job shows it), challenge window, protocol fee, the slashed pool, the forced-error runner, number of jobs, and the configured wallet (if any).",
+    description: "Network, contract addresses, the minimum bond (a job's bond is that plus bondShareOfFeeBps of its fee; get_job shows it), challenge window, the per-move deadline inside a dispute, protocol fee, the slashed pool, the forced-error runner, number of jobs, and the configured wallet (if any).",
     inputSchema: {}
   }, safe(async () => {
     const p = await params();
@@ -55354,6 +55372,7 @@ function createServer2(ctx2) {
       tapeoutFactory: p.factory,
       bond: formatEther(p.bond),
       challengeWindowSeconds: p.window,
+      disputeMoveSeconds: p.moveTime,
       protocolFeeBps: p.feeBps,
       ...p.bondBps === null ? { note: "an earlier contract version: one bond for every job, binary disputes, no forced errors; reads only" } : {
         bondShareOfFeeBps: p.bondBps,

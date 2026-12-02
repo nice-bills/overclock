@@ -89,6 +89,23 @@ export const waitForBlock = (provider, every = 1000) => async (rc) => {
   while ((await provider.getBlockNumber()) < rc.blockNumber) await new Promise((r) => setTimeout(r, every));
 };
 
+// The deadline each move of a dispute game has (Overclock.moveTime), in seconds. A contract deployed
+// before the split has no moveTime(): there a move had a whole `window`, so that is the fallback. Only an
+// absent getter falls back (not a network error, which would hide a short deadline behind a long one).
+const moveTimes = new WeakMap();
+export async function moveTimeOf(oc) {
+  if (!moveTimes.has(oc)) moveTimes.set(oc, (async () => {
+    if (typeof oc.moveTime !== 'function') return Number(await oc.window());
+    try {
+      return Number(await oc.moveTime());
+    } catch (e) {
+      if (e?.code !== 'CALL_EXCEPTION' && e?.code !== 'BAD_DATA') throw e;
+      return Number(await oc.window());
+    }
+  })().catch((e) => { moveTimes.delete(oc); throw e; }));
+  return moveTimes.get(oc);
+}
+
 // Can `who` cancel job `jobId` now (Overclock.cancel, R-7)? { ok, reason, from }: `from` is the unix time
 // from which the poster may take the fee back (CANCEL_WINDOWS windows after the job last became open).
 export async function cancelStatus(oc, jobId, who) {

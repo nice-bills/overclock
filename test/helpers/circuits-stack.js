@@ -60,7 +60,7 @@ export async function startStack() {
   ids.zeroDesign = await put(zero);
   ids.zeroRef = await put(zero);
   ids.stranger = await put(zero);
-  const overclock = await deploy('Overclock', BOND, WINDOW, await factory.getAddress(), owner.address, 200, 5000, 0, ZERO);
+  const overclock = await deploy('Overclock', BOND, WINDOW, WINDOW, await factory.getAddress(), owner.address, 200, 5000, 0, ZERO);
   const zeroVectors = Array.from({ length: 4 }, (_, index) => ({ index, input: '0x0000', expectedOut: '0x0000' }));
   const fixture = {
     miners: { [`${processor}#${ids.design}`]: 94, [`${processor}#${ids.good}`]: 94, [`${processor}#${ids.zeroDesign}`]: 98 },

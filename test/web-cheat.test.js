@@ -47,7 +47,7 @@ test('e2e cheat demo: post with a lying operator, see the wrong cell, Challenge,
   const cell = cellCircuit(), cc = load(cell.netlist, 9, 1);
   await (await cpu.store(cell.netlist, 9, 1, 0, cc.nGates)).wait(); // circuit 1
   await (await cpu.store(boardCircuit(8, 8, proc, 1).netlist, 0, 64, 64, 64 * cc.nGates)).wait(); // circuit 2: the page's "life"
-  const oc = await deploy('Overclock', parseEther('0.001'), WINDOW, ZERO, new Wallet(keys[2]).address, 200, 10000, 0, ZERO);
+  const oc = await deploy('Overclock', parseEther('0.001'), WINDOW, WINDOW, ZERO, new Wallet(keys[2]).address, 200, 10000, 0, ZERO);
   const OC = await oc.getAddress();
 
   // the laptop's operator, with the demo liar on

@@ -5,7 +5,7 @@
 //   node scripts/rehearse-deploy.js --rpc http://127.0.0.1:8545     # use the fork `npm run fork` already runs
 //
 // It makes a throwaway key and a throwaway treasury, funds the key on the fork (hardhat_setBalance, which a real
-// RPC refuses), and runs the same `deploy.js` command the mainnet deploy would use (--bond 0.01 --window 3600
+// RPC refuses), and runs the same `deploy.js` command the mainnet deploy would use (--bond 0.01 --window 3600 --move-time 300
 // --no-runner, TapeOut's real factory, so `factoryProblems` runs against the real contract) in a scratch copy of
 // the repo: deployments/196.json is never touched. It prints the gas the deploy used and what that costs at the
 // chain's gas price. It refuses any RPC that is not on this machine, and any chain that is not 196.
@@ -54,7 +54,7 @@ const gwei = Number(arg('gwei', '0.02')), gasPrice = BigInt(Math.round(gwei * 1e
 const dir = mkdtempSync(join(tmpdir(), 'oc-rehearse-'));
 mkdirSync(join(dir, 'deployments'));
 copyFileSync(join(ROOT, 'deployments/196.json'), join(dir, 'deployments/196.json'));
-const args = [join(ROOT, 'scripts/deploy.js'), '--bond', '0.01', '--window', '3600', '--bond-bps', '10000', '--fee-bps', '200', '--no-runner', '--treasury', treasury.address, '--yes'];
+const args = [join(ROOT, 'scripts/deploy.js'), '--bond', '0.01', '--window', '3600', '--move-time', '300', '--bond-bps', '10000', '--fee-bps', '200', '--no-runner', '--treasury', treasury.address, '--yes'];
 console.log(`rehearsing: node scripts/deploy.js ${args.slice(1).join(' ')}\n  on the fork at ${url}, throwaway deployer ${key.address}\n`);
 const code = await new Promise((ok) => {
   const c = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, RPC_URL: url, PRIVATE_KEY: key.privateKey }, stdio: 'inherit' });

@@ -10,7 +10,7 @@
 // The only calls that leave this machine are reads: the fork's own reads of rpc.xlayer.tech, eth_gasPrice and one
 // eth_getBalance, to price the gas the fork measured. No transaction is ever sent to a real network.
 //
-//   1. deploy   scripts/deploy.js with the planned mainnet command (--no-runner --bond 0.01 --window 3600
+//   1. deploy   scripts/deploy.js with the planned mainnet command (--no-runner --bond 0.01 --window 3600 --move-time 300
 //               --bond-bps 10000 --fee-bps 200, a separate --treasury, TapeOut's real factory); refusals first
 //   2. life     the real 8x8 Life board (circuit #5 of the real processor) as a job: honest claim, a watcher
 //               re-runs it, the window passes, finalize; the result equals the off-chain evaluator, a plain Life
@@ -50,6 +50,7 @@ import { board, PATTERNS, lifeStep } from '../src/life.js';
 import { CIRCUITS_FULL_ABI, FACTORY_ABI, XLAYER } from '../src/tapeout.js';
 import { officialCheck, vectorFrames, MINER_PROCESSOR, KNOWN_FAILING, MAINNET_RPC } from '../src/certify.js';
 import { deployProblems, factoryProblems, MIN_MAINNET_BOND, MIN_MAINNET_WINDOW } from '../src/deploy-checks.js';
+const PLANNED_MOVE_TIME = 300; // seconds per move inside a dispute (Overclock.moveTime)
 import { CERTIFICATES_ABI, attestationOf, describeRecord, NONE, FLAG_EVERY_INPUT, FLAG_NETLIST_CHECKED } from '../src/certificates-onchain.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -146,17 +147,17 @@ cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
 mkdirSync(join(dir, 'deployments'));
 copyFileSync(join(ROOT, 'deployments/196.json'), join(dir, 'deployments/196.json')); // deploy.js writes its file here, never into the repo
 const deployArgs = (extra) => [join(ROOT, 'scripts/deploy.js'), ...extra];
-const planned = ['--bond', MIN_MAINNET_BOND, '--window', String(MIN_MAINNET_WINDOW), '--bond-bps', '10000', '--fee-bps', '200', '--no-runner', '--treasury', who.treasury.address, '--yes'];
+const planned = ['--bond', MIN_MAINNET_BOND, '--window', String(MIN_MAINNET_WINDOW), '--move-time', String(PLANNED_MOVE_TIME), '--bond-bps', '10000', '--fee-bps', '200', '--no-runner', '--treasury', who.treasury.address, '--yes'];
 const runDeploy = (args, key = who.deployer.privateKey) => exec(process.execPath, deployArgs(args), { cwd: dir, env: { ...process.env, RPC_URL: url, PRIVATE_KEY: key } }).then((r) => ({ code: 0, out: r.stdout + r.stderr }), (e) => ({ code: e.code, out: (e.stdout ?? '') + (e.stderr ?? '') }));
 
 // the parameters of the planned command pass src/deploy-checks.js, and each classic mistake is refused by it
-check('deployProblems accepts the planned mainnet parameters', deployProblems({ chainId: 196, window: 3600, noRunner: true, bond: '0.01', treasury: who.treasury.address }).length === 0);
+check('deployProblems accepts the planned mainnet parameters', deployProblems({ chainId: 196, window: 3600, moveTime: PLANNED_MOVE_TIME, noRunner: true, bond: '0.01', treasury: who.treasury.address }).length === 0);
 check('factoryProblems accepts the real TapeOut factory on the fork', (await factoryProblems(provider, XLAYER.factory)).length === 0, XLAYER.factory);
 for (const [label, args, want] of [
-  ['a 600 s window', ['--bond', '0.01', '--window', '600', '--no-runner', '--treasury', who.treasury.address, '--yes'], /too short for mainnet/],
-  ['no --treasury', ['--bond', '0.01', '--window', '3600', '--no-runner', '--yes'], /no --treasury/],
-  ['the demo bond', ['--bond', '0.001', '--window', '3600', '--no-runner', '--treasury', who.treasury.address, '--yes'], /too small for mainnet/],
-  ['a factory with no code', ['--bond', '0.01', '--window', '3600', '--no-runner', '--treasury', who.treasury.address, '--factory', who.sink.address, '--other-factory', '--yes'], /has no code on this chain/],
+  ['a 600 s window', ['--bond', '0.01', '--window', '600', '--move-time', '300', '--no-runner', '--treasury', who.treasury.address, '--yes'], /too short for mainnet/],
+  ['no --treasury', ['--bond', '0.01', '--window', '3600', '--move-time', '300', '--no-runner', '--yes'], /no --treasury/],
+  ['the demo bond', ['--bond', '0.001', '--window', '3600', '--move-time', '300', '--no-runner', '--treasury', who.treasury.address, '--yes'], /too small for mainnet/],
+  ['a factory with no code', ['--bond', '0.01', '--window', '3600', '--move-time', '300', '--no-runner', '--treasury', who.treasury.address, '--factory', who.sink.address, '--other-factory', '--yes'], /has no code on this chain/],
 ]) {
   const r = await runDeploy(args);
   check(`deploy.js refuses ${label} on chain 196`, r.code === 1 && want.test(r.out), r.out.trim().split('\n').pop());
@@ -171,10 +172,10 @@ step('deployer', 'deploys Overclock v2', { gasUsed: deployment.gas, hash: deploy
 const abi = artifact('Overclock').abi;
 oc = new Contract(deployment.overclock, abi, provider);
 const ocAddr = deployment.overclock;
-const p = { bond: await oc.bond(), window: Number(await oc.window()), bondBps: await oc.bondBps(), feeBps: await oc.feeBps(), maxLeafGas: await oc.maxLeafGas(), factory: await oc.factory(), treasury: await oc.treasury(), runner: await oc.forcedRunner() };
+const p = { bond: await oc.bond(), window: Number(await oc.window()), moveTime: Number(await oc.moveTime()), bondBps: await oc.bondBps(), feeBps: await oc.feeBps(), maxLeafGas: await oc.maxLeafGas(), factory: await oc.factory(), treasury: await oc.treasury(), runner: await oc.forcedRunner() };
 check('the contract has exactly the planned parameters',
-  p.bond === parseEther('0.01') && p.window === 3600 && p.bondBps === 10000n && p.feeBps === 200n && p.maxLeafGas === 16_000_000n && p.factory.toLowerCase() === XLAYER.factory.toLowerCase() && p.treasury === who.treasury.address && p.runner === ZERO,
-  `bond ${formatEther(p.bond)}, window ${p.window}, bondBps ${p.bondBps}, feeBps ${p.feeBps}, maxLeafGas ${p.maxLeafGas}, runner none`);
+  p.bond === parseEther('0.01') && p.window === 3600 && p.moveTime === PLANNED_MOVE_TIME && p.bondBps === 10000n && p.feeBps === 200n && p.maxLeafGas === 16_000_000n && p.factory.toLowerCase() === XLAYER.factory.toLowerCase() && p.treasury === who.treasury.address && p.runner === ZERO,
+  `bond ${formatEther(p.bond)}, window ${p.window}, moveTime ${p.moveTime}, bondBps ${p.bondBps}, feeBps ${p.feeBps}, maxLeafGas ${p.maxLeafGas}, runner none`);
 check('deployments/196.json (scratch copy) names the ready-made machines on the real processor', deployment.machines?.life?.processor === XLAYER.machines.life.processor && deployment.retired?.overclock === XLAYER.overclock, `v1 kept as retired: ${deployment.retired?.overclock}`);
 const runtime = (await provider.getCode(ocAddr)).length / 2 - 1;
 const initcode = (artifact('Overclock').bytecode.length - 2) / 2 + 8 * 32;
@@ -594,7 +595,7 @@ const summary = {
   gasPriceSource: gasSource,
   budgetWei: budget.toString(),
   budgetSource,
-  params: { bond: p.bond.toString(), window: p.window, bondBps: Number(p.bondBps), feeBps: Number(p.feeBps), fee: FEE.toString(), lock: lock.toString() },
+  params: { bond: p.bond.toString(), window: p.window, moveTime: p.moveTime, bondBps: Number(p.bondBps), feeBps: Number(p.feeBps), fee: FEE.toString(), lock: lock.toString() },
   deploy: { gas: deployment.gas, runtimeBytes: runtime, initcodeBytes: initcode, address: ocAddr },
   life: { beats: BEATS, postGas: lifePost.gas, operatorGas: gasOf(lifeOps), steps: lifeSteps.map(({ who: w, what, gas }) => ({ who: w, what, gas })) },
   miners: results,
@@ -657,7 +658,7 @@ function renderDoc(s) {
   for (const c of s.checks) L.push(`- ${c.ok ? 'pass' : '**FAIL**'} (${c.phase}) ${c.name}${c.detail ? ` — ${c.detail.replace(/\|/g, '/')}` : ''}`);
   L.push('', '</details>', '');
   L.push('### 1. Deploy, exactly as the planned mainnet command', '');
-  L.push('```sh', `node scripts/deploy.js --bond 0.01 --window 3600 --bond-bps 10000 --fee-bps 200 --no-runner --treasury <separate address> --yes`, '```', '');
+  L.push('```sh', `node scripts/deploy.js --bond 0.01 --window 3600 --move-time 300 --bond-bps 10000 --fee-bps 200 --no-runner --treasury <separate address> --yes`, '```', '');
   L.push(`It goes through \`src/deploy-checks.js\`: four classic mistakes (a 600 s window, no \`--treasury\`, the 0.001 demo bond, a factory with no code) are refused with no transaction sent, and the real command succeeds and ends with exactly the planned parameters. The runtime is **${n(s.deploy.runtimeBytes)} bytes** (${n(24576 - s.deploy.runtimeBytes)} under EIP-170's 24,576); the initcode is about ${n(s.deploy.initcodeBytes)} (limit 49,152).`, '');
   L.push(`### 2. The real 8x8 Life board, ${s.life.beats} generations`, '');
   L.push(`Circuit #5 on TapeOut's real processor (64 REFs to the 57-gate cell rule, 3,712 gates a generation). An operator claimed it with a commitment first, a watcher re-ran it and found it correct, the window passed (the fork's clock was moved), and it finalized. The finalized output equals the off-chain TAP-02 evaluator, a plain JavaScript Game of Life, **and TapeOut's own on-chain \`step()\` called ${s.life.beats} times with \`eth_call\`** on the real circuit.`, '');

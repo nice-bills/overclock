@@ -74,7 +74,7 @@ before(async () => {
   admin = new Wallet(keys[0], direct);
   cpu = await deploy('MockProcessor', admin);
   // a treasury, a 2% protocol fee, a bond share of the fee: the money paths the contract really has
-  oc = await deploy('Overclock', admin, BOND, WINDOW, ZERO, admin.address, 200, 5000, 0, ZERO);
+  oc = await deploy('Overclock', admin, BOND, WINDOW, WINDOW, ZERO, admin.address, 200, 5000, 0, ZERO);
   ocAddr = await oc.getAddress();
   await register('popcount8_3151');
 });

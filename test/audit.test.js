@@ -59,7 +59,7 @@ before(async () => {
   signers = await Promise.all([...Array(8).keys()].map((i) => provider.getSigner(i)));
   [attacker, accomplice, poster, operator, watcher] = signers;
   cpu = await deploy(art('MockProcessor'), poster);
-  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, signers[5].address);
+  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, signers[5].address);
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151');
   pop = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   popId = Number(await cpu.nextId());
@@ -450,7 +450,7 @@ test('a lie on a big job costs more than a lie on a small one, and the split fol
 });
 
 test('a bond share above 10x the fee is refused at deploy', async () => {
-  await assert.rejects(deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, 100_001, 0, ZERO));
+  await assert.rejects(deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, 100_001, 0, ZERO));
 });
 
 // ------------------------------------------------------------------ gas bound for the one-step check (A5, audit I-1)
@@ -482,7 +482,7 @@ test('postJob refuses a circuit whose worst-case check would cost too much gas, 
   const bound = await oc.leafGasBound.staticCall(cpuAddr, id);
   assert.ok(bound > 1_500_000n && bound < 5_000_000n, `bound ${bound}`);
   // a contract that tolerates at most 1.5M gas for a check refuses it; the default one accepts
-  const strict = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 1_500_000, ZERO);
+  const strict = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 1_500_000, ZERO);
   await assert.rejects(send(strict.postJob(cpuAddr, id, '0x', '0x', 1, false)));
   const shallow = await chain(20);
   assert.ok((await oc.leafGasBound.staticCall(cpuAddr, shallow.id)) < 1_500_000n);
@@ -705,7 +705,7 @@ contract StubbornRunner {
 }` } }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'shanghai', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } } };
   const r = JSON.parse(solc.compile(JSON.stringify(src))).contracts['R.sol'].StubbornRunner;
   const stub = await deploy({ abi: r.abi, bytecode: '0x' + r.evm.bytecode.object }, poster);
-  const oc2 = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, await stub.getAddress());
+  const oc2 = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, await stub.getAddress());
   const inputs = [1, 0, 1, 0, 1, 1, 0, 0];
   const honest = traceBeat(pop, [], inputs), H = buildTree(honest.leaves);
   await send(oc2.postJob(await cpu.getAddress(), popId, bytesToHex(pack(inputs)), '0x', 1, false, { value: parseEther('1') }));

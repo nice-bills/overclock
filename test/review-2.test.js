@@ -45,7 +45,7 @@ before(async () => {
   signers = await Promise.all([...Array(8).keys()].map((i) => provider.getSigner(i)));
   [, copier, poster, operator, watcher, runner] = signers;
   cpu = await deploy(art('MockProcessor'), poster);
-  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, runner.address);
+  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, runner.address);
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151');
   pop = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   popId = Number(await cpu.nextId());
@@ -154,7 +154,7 @@ test('N-1: adversarial shapes stay well under the gas bound (REF runs, target mi
   // Each shape is a long run of one kind of record, then the leaf whose check walks all of it: a state
   // leaf (_latchD and _sigPosNl) or a NAND of the last signal (_bitAt and two _sigPosNl). The bound must
   // hold with a margin: every shape measured at most 90% of it (about 76% for the worst today).
-  const wide = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 200_000_000, ZERO);
+  const wide = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 200_000_000, ZERO);
   const addr = (await cpu.getAddress()).toLowerCase(), ref = (id) => refTo(addr, id);
   const s1 = await putCircuit(nandOf(0, 1)), s2 = await putCircuit(nandOf(1, 1));
   const sl = await putCircuit(latchOf(2)); // one LATCH of itself: one state bit

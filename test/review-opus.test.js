@@ -50,7 +50,7 @@ before(async () => {
   signers = await Promise.all([...Array(8).keys()].map((i) => provider.getSigner(i)));
   [attacker, accomplice, poster, operator, watcher, runner] = signers;
   cpu = await deploy(art('MockProcessor'), poster);
-  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, runner.address);
+  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, signers[7].address, 0, BOND_BPS, 0, runner.address);
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151');
   pop = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   popId = Number(await cpu.nextId());
@@ -204,7 +204,7 @@ test('R-2: a challenger that refuses payment cannot keep its won game from settl
 
 test('R-6: a treasury that rejects payment blocks neither finalize nor sweep', async () => {
   const h = await deploy(compile('Hostage', HOSTAGE), attacker);
-  const oc2 = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, h.target, 500, BOND_BPS, 0, ZERO);
+  const oc2 = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, h.target, 500, BOND_BPS, 0, ZERO);
   const fee = parseEther('1');
   const jobId = events(await send(oc2.connect(poster).postJob(await cpu.getAddress(), popId, bytesToHex(pack(INPUTS)), '0x', 1, false, { value: fee })), 'JobPosted')[0].jobId;
   const t = traceBeat(pop, [], INPUTS), H = buildTree(t.leaves);

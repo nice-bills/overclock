@@ -55,6 +55,7 @@ test('a short rehearsal on a fork of chain 196 passes every step', { timeout: 1_
   assert.ok(r.deploy.gas > 4_500_000 && r.deploy.gas < 6_000_000, `deploy gas ${r.deploy.gas}`);
   assert.ok(r.deploy.runtimeBytes <= 24_576 - 512, `runtime ${r.deploy.runtimeBytes}`);
   assert.equal(r.params.window, 3600);
+  assert.equal(r.params.moveTime, 300, 'the planned mainnet deploy: a long window, short moves');
   assert.equal(r.params.bond, '10000000000000000');
   // the Life job finalized and matched the evaluator and TapeOut's own step() (those are checks), the miner was caught
   for (const name of [/result == TapeOut's own on-chain step\(\)/, /liar was slashed/, /restarted watcher took the game over/, /after the slash the honest claim puts up twice the bond/, /withdraw\(to\) pays/, /cancel after 4 windows refunds/]) {
@@ -63,7 +64,8 @@ test('a short rehearsal on a fork of chain 196 passes every step', { timeout: 1_
   assert.equal(r.miners.length, 1);
   assert.equal(r.miners[0].id, 4890);
   assert.notEqual(r.miners[0].minerOutput, r.miners[0].expected, 'the miner fails what FabX expects');
-  assert.ok(r.restarts >= 1 && r.getLogs.refused >= 1 && r.getLogs.chunks > 100, `the watcher restarted behind a 100-block log cap: ${JSON.stringify(r.getLogs)}`);
+  // the restarted watcher looks back 34 moves of moveTime (300 s here), not 34 windows, so the walk is shorter than it was
+  assert.ok(r.restarts >= 1 && r.getLogs.refused >= 1 && r.getLogs.chunks > 20, `the watcher restarted behind a 100-block log cap: ${JSON.stringify(r.getLogs)}`);
   assert.ok(BigInt(r.gasPriceWei) > 0n && BigInt(r.budgetWei) > 0n);
   // the Certificates registry, deployed with the guard on and filled against the real TapeOut
   for (const name of [/Certificates deploy succeeds on the fork, with the netlist guard ON/, /refuses a tampered netlistHash/, /refuses a circuit id TapeOut does not have/, /refuses an address that is no processor/, /carries the netlist-checked flag/, /equals its certificate/, /#2346: the on-chain record says failed at vector 17, cycle 4/, /keyed by attester/]) {

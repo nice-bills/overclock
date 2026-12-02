@@ -1958,6 +1958,8 @@ window.OC_ZH = {
   "Bond {amt} + {p} of the fee": "保证金 {amt} + 费用的 {p}",
   "Bond {amt}": "保证金 {amt}",
   "{t} challenge window": "挑战窗口 {t}",
+  "{t} per dispute move": "争议中每一步 {t}",
+  "Each side has {m}m {s}s per move.": "每一步双方各有 {m} 分 {s} 秒。",
   "{p} protocol fee": "协议费 {p}",
   "{amt} slashed": "已罚没 {amt}",
   "forced errors by {who}": "强制错误由 {who} 提交",
@@ -3795,7 +3797,7 @@ window.OC_ZH_RE = [
     '0xd1c19fbcd4551a5edfb66d43d2e337c04837afda3482b42bdf569a8fccdae5fb': 'Withdrawn',
   };
   const MOVES = new Set(['Revealed', 'Revealed16', 'Picked']);
-  const SEL = { jobCount: '0x4c5d8a0f', gameCount: '0x4d1975b4', bond: '0x64c9ec6f', window: '0x461645bf', feeBps: '0x24a9d853', jobs: '0x180aedf3', games: '0x117a5b90', slashed: '0x0a1ca632', bondBps: '0x761d4a39', forcedRunner: '0xbd476cb0', cancelled: '0xe050be57' };
+  const SEL = { jobCount: '0x4c5d8a0f', gameCount: '0x4d1975b4', bond: '0x64c9ec6f', window: '0x461645bf', moveTime: '0x092c2496', feeBps: '0x24a9d853', jobs: '0x180aedf3', games: '0x117a5b90', slashed: '0x0a1ca632', bondBps: '0x761d4a39', forcedRunner: '0xbd476cb0', cancelled: '0xe050be57' };
 
   // ------------------------------------------------------------ JSON-RPC
   let node = 0, nid = 0;
@@ -3997,7 +3999,7 @@ window.OC_ZH_RE = [
   let last = null;
   function render(d) {
     last = d;
-    const { jobs, games, bond, window: win, feeBps, v2 } = d;
+    const { jobs, games, bond, window: win, moveTime, feeBps, v2 } = d;
     // v2 asks a job's bond: the minimum plus a share of its fee; the old contract asks the minimum for every job
     const bondOf = (j) => (v2 ? bond + j.fee * BigInt(v2.bondBps) / 10000n : bond);
     const events = [...store.logs.values()].map(decodeLog).filter(Boolean).sort((a, b) => a.block - b.block || a.i - b.i);
@@ -4151,6 +4153,7 @@ window.OC_ZH_RE = [
     $('feedNote').textContent = [
       v2 ? T('Bond {amt} + {p} of the fee', { amt: okb(bond), p: pct(v2.bondBps) }) : T('Bond {amt}', { amt: okb(bond) }),
       T('{t} challenge window', { t: dur(win) }),
+      moveTime !== win ? T('{t} per dispute move', { t: dur(moveTime) }) : '',
       T('{p} protocol fee', { p: pct(feeBps) }),
       v2 ? T('{amt} slashed', { amt: okb(v2.slashed) }) : '',
       v2 && v2.runner !== ZERO ? T('forced errors by {who}', { who: short(v2.runner) }) : '',
@@ -4175,9 +4178,9 @@ window.OC_ZH_RE = [
     busy = true;
     $('liveRefresh').disabled = true;
     try {
-      const [headBlock, jc, gc, bond, win, feeBps, slashed, bondBps, runner] = await batch([
+      const [headBlock, jc, gc, bond, win, feeBps, slashed, bondBps, runner, moveTimeHex] = await batch([
         ['eth_getBlockByNumber', ['latest', false]], call(SEL.jobCount), call(SEL.gameCount), call(SEL.bond), call(SEL.window), call(SEL.feeBps),
-        callOpt(SEL.slashed), callOpt(SEL.bondBps), callOpt(SEL.forcedRunner),
+        callOpt(SEL.slashed), callOpt(SEL.bondBps), callOpt(SEL.forcedRunner), callOpt(SEL.moveTime),
       ]);
       const head = { n: Number(headBlock.number), t: Number(headBlock.timestamp) };
       headTs = head.t; headAt = Date.now();
@@ -4191,7 +4194,9 @@ window.OC_ZH_RE = [
       const games = res.slice(2 * nJobs).map(decodeGame);
       const isV2 = !!slashed && slashed.length > 2 && !!bondBps && bondBps.length > 2;
       const v2 = isV2 ? { slashed: uint(slashed, 0), bondBps: num(bondBps, 0), runner: runner && runner.length > 2 ? addr(runner, 0) : ZERO } : null;
-      const d = { jobs, games, bond: uint(bond, 0), window: num(win, 0), feeBps: num(feeBps, 0), v2 };
+      // a contract from before the split has no moveTime(): there a move had a whole window
+      const windowSecs = num(win, 0), moveSecs = moveTimeHex && moveTimeHex.length > 2 ? num(moveTimeHex, 0) : windowSecs;
+      const d = { jobs, games, bond: uint(bond, 0), window: windowSecs, moveTime: moveSecs, feeBps: num(feeBps, 0), v2 };
       render(d);
       setLive('dot on', () => T('Live · block {n} · finding transactions…', { n: fmt(head.n) }));
 
@@ -4200,7 +4205,7 @@ window.OC_ZH_RE = [
       const have = (name, key, val) => [...store.logs.values()].some((l) => TOPICS[l.topics[0]] === name && Number(BigInt(l.topics[1])) === val && (!key || store.times[l.block] === key));
       const targets = [];
       for (const j of jobs) if (j.claimant !== ZERO && !have('Claimed', 0, j.jobId) && !have('Resolved', j.claimedAt, j.jobId)) targets.push(j.claimedAt);
-      for (const g of games) if (g.level !== 255 && g.deadline && !(store.logs.size && [...store.logs.values()].some((l) => store.times[l.block] === g.deadline - d.window))) targets.push(g.deadline - d.window);
+      for (const g of games) if (g.level !== 255 && g.deadline && !(store.logs.size && [...store.logs.values()].some((l) => store.times[l.block] === g.deadline - d.moveTime))) targets.push(g.deadline - d.moveTime);
       for (const ts of targets.slice(0, 6)) await locate(ts, head);
       // block times for the activity feed
       const need = [...new Set([...store.logs.values()].map((l) => l.block))].filter((b) => !store.times[b]).sort((a, b) => b - a).slice(0, 40);
@@ -5110,8 +5115,8 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
     if (id.startsWith('cd-')) el.parentElement.classList.toggle('on', !!v); // a line of the cheat demo's story
   }
   function unput(id) { said.delete(id); $(id).innerHTML = ''; if (id.startsWith('cd-')) $(id).parentElement.classList.remove('on'); }
-  // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
-  const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', cancel: '0x40e58ee5', openedAt: '0x07f9f760', cancelled: '0xe050be57', netlist: '0x3fc4be56', info: '0x084d60f1' };
+  // postJob(address,uint256,bytes,bytes,uint32,bool) jobs(uint256) window() moveTime() bond() bondBps() feeBps() bondFor(uint256) finalize(uint256)
+  const SEL = { postJob: '0x89fbb96e', jobs: '0x180aedf3', window: '0x461645bf', moveTime: '0x092c2496', bond: '0x64c9ec6f', bondBps: '0x761d4a39', feeBps: '0x24a9d853', bondFor: '0xe0b91f92', finalize: '0x05261aea', cancel: '0x40e58ee5', openedAt: '0x07f9f760', cancelled: '0xe050be57', netlist: '0x3fc4be56', info: '0x084d60f1' };
   const CANCEL_WINDOWS = 4; // Overclock.CANCEL_WINDOWS: the poster may take an unclaimed job's fee back after this many windows
   const JOB_POSTED = '0xd521bb07d01dfe38c9ddc989b6cbe19f6b408f2a298e263da79cd3bbc5278f4d';
   const PATTERNS = { glider: '.O./..O/OOO', lwss: '.O..O/O..../O...O/OOOO.', rpentomino: '.OO/OO./.O.', toad: '.OOO/OOO.', blinker: 'OOO' };
@@ -5147,8 +5152,9 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
   async function loadTerms() {
     try {
       const g = async (sel) => BigInt(await call(NET.overclock, sel));
-      const [bond, bondBps, feeBps, win] = await Promise.all([g(SEL.bond), g(SEL.bondBps), g(SEL.feeBps), g(SEL.window)]);
-      TERMS = { bond, bondBps, feeBps, window: Number(win) };
+      // moveTime: how long each side has per move in a dispute; a contract from before the split has none, and there a move had a whole window
+      const [bond, bondBps, feeBps, win, move] = await Promise.all([g(SEL.bond), g(SEL.bondBps), g(SEL.feeBps), g(SEL.window), g(SEL.moveTime).catch(() => 0n)]);
+      TERMS = { bond, bondBps, feeBps, window: Number(win), moveTime: move > 0n ? Number(move) : Number(win) };
       preview();
     } catch (e) { /* the summary just omits the bond */ }
   }
@@ -5642,7 +5648,7 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
       else track.window(machine0, j.newState, j.claimedAt + win, win, now - Date.now() / 1000, okb(bondNow));
       put('sd-window', () => challenged ? T('a watcher challenged the claim: the dispute is running') : left > 0 ? T('anyone can challenge for another {m}m {s}s', { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : T('window closed, waiting for the finalize transaction'));
       $('runFinalize').hidden = !ready;
-      setStatus(() => challenged ? T('A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.') : T('The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.'));
+      setStatus(() => challenged ? T('A watcher disagreed. The contract narrows it down 16 ways at a time (reveal16, pick16) to one gate, then checks that gate itself.') + (TERMS ? ' ' + T('Each side has {m}m {s}s per move.', { m: Math.floor(TERMS.moveTime / 60), s: String(TERMS.moveTime % 60).padStart(2, '0') }) : '') : T('The claim is public. If it were wrong, anyone could prove one gate wrong and take the bond.'));
       await sleep(3000);
     }
     $('runFinalize').hidden = true;

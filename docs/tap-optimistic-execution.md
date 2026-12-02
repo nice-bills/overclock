@@ -45,7 +45,13 @@ this a complement to ZK proving rather than a competitor.
   `(v[i >> 3] >> (i & 7)) & 1`; bits past the end read as 0.
 - **Claimant**: the operator that has posted a claim (root, outputs, final state) with a bond.
 - **Challenger**: anyone who has posted a bond against a claim.
-- **Window**: the time each party has to answer a dispute move, and the challenge window of a claim.
+- **Window**: the challenge window of a claim: how long after a claim anyone may challenge it, and how long it
+  waits before `finalize` (twice that for a forced claim, and `CANCEL_WINDOWS` of them before an unclaimed job can
+  be cancelled). Long, so a watcher that is briefly offline still catches a lie.
+- **Move time** (`moveTime`): the time each party has to answer a dispute move. Short, so a stalling liar can't drag
+  a game out. Independent of the window: a game never opens or closes a claim's window, and `finalize` waits for
+  every open game either way. A contract deployed before the split has no `moveTime()`; there a move had a whole
+  window.
 - **Bond** `b = bondFor(jobId) = (bond + fee × bondBps / 10,000) << min(strikes[jobId], 32)`: what a
   claim, a challenge or a `disputeOutput` on that job puts at stake. `bond` is the minimum, `fee` the
   job's fee, `strikes` the number of claims on the job proven wrong (each doubles the bond, R-3).
@@ -155,7 +161,7 @@ changes (`docs/review-3.md`, I-1). `flatSize(cpu, id)` is computed
 on-chain and memoized; it reverts on a malformed netlist and refuses sizes above `uint64`.
 
 ```solidity
-constructor(uint256 bond, uint256 window, ITapeOutFactory factory, address treasury,
+constructor(uint256 bond, uint256 window, uint256 moveTime, ITapeOutFactory factory, address treasury,
             uint256 feeBps, uint256 bondBps, uint256 maxLeafGas, address forcedRunner);
     // feeBps <= 1000 (10%); bondBps <= 100_000 (a bond share of at most 10x the fee);
     // maxLeafGas == 0 means 30,000,000; forcedRunner == 0 turns forced errors off
@@ -222,7 +228,8 @@ function fundJackpot() external payable;
 function bond() external view returns (uint256);           // the minimum bond
 function bondBps() external view returns (uint256);
 function bondFor(uint256 jobId) external view returns (uint256);
-function window() external view returns (uint256);
+function window() external view returns (uint256);          // the challenge window
+function moveTime() external view returns (uint256);        // the deadline of each move in a dispute
 function feeBps() external view returns (uint256);
 function treasury() external view returns (address);
 function maxLeafGas() external view returns (uint256);
@@ -269,7 +276,7 @@ Challenger, Leaf, Done}`. Every amount below is in terms of the job's bond `b = 
 
 **Opening.** `challenge(jobId)` (challenger, `msg.value == b`, inside the claim's window) opens a
 game at `level = depth(traceSize)`, `index = 0`, `node = j.traceRoot`, turn `Claimant`,
-`deadline = now + window`. Multiple games may run in parallel against one claim; each is decided on
+`deadline = now + moveTime`. Multiple games may run in parallel against one claim; each is decided on
 its own. Every game records which claim it opened against (`gameClaim` = the job's `claimCount` at
 that moment); once that claim is overturned, its other games are **stale** and take no moves.
 
@@ -344,7 +351,7 @@ the same transaction — a claim whose result disagrees with its own trace is di
 **Timeouts.** `timeout(gameId)`: a stale game closes at once and returns the challenger's bond `b`
 (no split: nobody lost). Otherwise the party due to move loses — if the claimant missed a `reveal16`
 deadline the claim is overturned as above; if the challenger missed, the claimant wins as above.
-Moves after a deadline are refused outright (`"late"`), so the outcome does not depend on when
+Every move (`reveal16`, `pick16`) sets the next `deadline = now + moveTime`. Moves after a deadline are refused outright (`"late"`), so the outcome does not depend on when
 anyone calls `timeout`.
 
 **Finalization.** `finalize(jobId)` requires a claimant, `openGames == 0`, and the window elapsed

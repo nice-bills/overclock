@@ -37,7 +37,7 @@ before(async () => {
   signers = await Promise.all([...Array(6).keys()].map((i) => provider.getSigner(i)));
   [poster, opA, opB, treasury] = signers;
   cpu = await deploy(art('MockProcessor'), poster);
-  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, ZERO, treasury.address, 0, 10000n, 0, ZERO);
+  oc = await deploy(art('Overclock'), poster, BOND, WINDOW, WINDOW, ZERO, treasury.address, 0, 10000n, 0, ZERO);
   const v = vectors.valid.find((x) => x.name === 'popcount8_3151');
   pop = load(hexToBytes(v.netlist), v.nIn, v.nOut);
   popId = Number(await cpu.nextId());
@@ -221,7 +221,7 @@ test('F-1: after the mainnet deploy, the rebuilt site\'s "Run a job" posts to a 
   const f = await run('scripts/deploy-stack.js', ['--help'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   assert.notEqual(f.code, 0, 'deploy-stack.js refuses chain 196');
   const factory = await standInFactory();
-  const d = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', factory, '--other-factory', '--treasury', '0x2222222222222222222222222222222222222222', '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  const d = await run('scripts/deploy.js', ['--bond', '0.01', '--move-time', '300', '--no-runner', '--factory', factory, '--other-factory', '--treasury', '0x2222222222222222222222222222222222222222', '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   assert.equal(d.code, 0, d.out);
   const dep = JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8'));
   assert.equal(dep.retired.overclock, v1, 'the v1 contract is kept as retired');
@@ -256,7 +256,7 @@ test('F-3: the mainnet deploy waits for a confirmation: without --yes and withou
   const { key, url } = await chain196();
   const dir = scratch();
   const before = readFile(join(dir, 'deployments', '196.json'), 'utf8');
-  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', await standInFactory(), '--other-factory', '--treasury', '0x2222222222222222222222222222222222222222'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--move-time', '300', '--no-runner', '--factory', await standInFactory(), '--other-factory', '--treasury', '0x2222222222222222222222222222222222222222'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   assert.notEqual(r.code, 0);
   assert.match(r.out, /bond .*0\.01/s, 'the parameters are printed first');
   assert.match(r.out, /--yes/);
@@ -264,7 +264,7 @@ test('F-3: the mainnet deploy waits for a confirmation: without --yes and withou
 });
 
 test('F-3: deployProblems on mainnet refuses a zero or unknown factory and a zero treasury', () => {
-  const base = { chainId: 196, window: 3600, noRunner: true, bond: '0.01', treasury: '0x2222222222222222222222222222222222222222' };
+  const base = { chainId: 196, window: 3600, moveTime: 300, noRunner: true, bond: '0.01', treasury: '0x2222222222222222222222222222222222222222' };
   assert.deepEqual(deployProblems(base), []);
   assert.match(deployProblems({ ...base, factory: ZERO }).join(), /factory 0/);
   assert.match(deployProblems({ ...base, factory: '0x1111111111111111111111111111111111111111' }).join(), /other-factory/);
@@ -274,11 +274,11 @@ test('F-3: deployProblems on mainnet refuses a zero or unknown factory and a zer
 });
 
 test('F-3: the mainnet deploy refuses a zero factory (any contract accepted as a processor) and a zero treasury', { timeout: 120000 }, async () => {
-  const base = { chainId: 196, window: 3600, noRunner: true, bond: '0.01', treasury: '0x2222222222222222222222222222222222222222' };
+  const base = { chainId: 196, window: 3600, moveTime: 300, noRunner: true, bond: '0.01', treasury: '0x2222222222222222222222222222222222222222' };
   const ZERO = '0x0000000000000000000000000000000000000000';
   const { key, url } = await chain196();
   const dir = scratch();
-  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--no-runner', '--factory', ZERO, '--treasury', ZERO, '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
+  const r = await run('scripts/deploy.js', ['--bond', '0.01', '--move-time', '300', '--no-runner', '--factory', ZERO, '--treasury', ZERO, '--yes'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   const deployed = existsSync(join(dir, 'deployments', '196.json')) && JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8')).factory === ZERO;
   console.log(`    F-3: deploy.js on chain 196 with --factory 0x0 --treasury 0x0 exited ${r.code}${deployed ? ' and deployed' : ''}`);
   assert.notEqual(r.code, 0, 'deploy.js deployed an immutable mainnet Overclock with factory 0 (no processor check) and treasury 0 (fees and slashes burned)');

@@ -29,7 +29,7 @@ import { traceJob, Tree, layout } from './trace.js';
 import { depsOf, resultPos, revealNodes, Bisector, foldNodes, latchDPos } from './game.js';
 import { pack, bytesToHex, hexToBytes, unpack } from './tap02.js';
 import { keccak256, AbiCoder, randomBytes, hexlify } from 'ethers';
-import { loadCircuit, readJob, readGame, isStale, queryLogs, blockAt, Turn, CLOSED } from './chain.js';
+import { loadCircuit, readJob, readGame, isStale, queryLogs, blockAt, moveTimeOf, Turn, CLOSED } from './chain.js';
 import { writeFileSync, readFileSync, mkdirSync, rmSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -561,10 +561,11 @@ export class Challenger extends Agent {
           const { tree } = await this.trace(await readJob(this.oc, game.jobId), -1);
           const bis = new Bisector(tree);
           bis.jobId = j;
-          // a game lasts at most two windows per level plus one (16-way levels of a 2^64-leaf tree are 16): look no further back
-          const window = (this._window ??= Number(await this.oc.window()));
+          // a game lasts at most two moves per level plus one (16-way levels of a 2^64-leaf tree are 16), each at
+          // most moveTime long: look no further back
+          const moveTime = await moveTimeOf(this.oc);
           const provider = this.oc.runner?.provider ?? this.oc.runner;
-          const from = await blockAt(provider, game.deadline - 34 * window);
+          const from = await blockAt(provider, game.deadline - 34 * moveTime);
           for (const e of await queryLogs(this.oc, this.oc.filters.Revealed16(g), from)) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
           this.games.set(g, bis);
           this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });

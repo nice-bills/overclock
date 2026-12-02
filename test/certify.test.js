@@ -364,7 +364,7 @@ before(async () => {
   const cpu = await createCPU(destOwner, await factory.getAddress(), {
     name: 'Certifier Test', symbol: 'CT', story: 'certify e2e', supply: 1_000_000, mintPrice: 1n,
   });
-  const overclock = await deploy('Overclock', destOwner, BOND, WINDOW, await factory.getAddress(), await destOwner.getAddress(), 0, 0, 0, '0x0000000000000000000000000000000000000000');
+  const overclock = await deploy('Overclock', destOwner, BOND, WINDOW, WINDOW, await factory.getAddress(), await destOwner.getAddress(), 0, 0, 0, '0x0000000000000000000000000000000000000000');
   dest = {
     provider,
     chainId: 31337,

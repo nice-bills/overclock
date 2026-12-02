@@ -19,7 +19,7 @@ publicly or merges to `main`. Nothing on mainnet is spent or deployed until the 
 | A5 | Gas bound for the one-step check | Done | 74% of bound worst case |
 | A6 | Audit update, Slither | Done | security-audit.md |
 | — | Deploy v2 testnet | Done | `0x52bD…5742`, TapeOutLocal stand-in |
-| — | Deploy v2 mainnet | **Not done. Owner** | Rehearsed on a fork of chain 196 (`npm run rehearse`: 5,153,880 gas, about 0.000103 OKB at 0.02 gwei). Deploy when the owner approves. Needs `--treasury`, `--no-runner`, `--bond 0.01`, `--window 3600` |
+| — | Deploy v2 mainnet | **Not done. Owner** | Rehearsed on a fork of chain 196 (`npm run rehearse`: 5,153,880 gas, about 0.000103 OKB at 0.02 gwei). Deploy when the owner approves. Needs `--treasury`, `--no-runner`, `--bond 0.01`, `--window 3600`, `--move-time 300` |
 | B1 | Bots speak 16-way | Done | |
 | B2 | Streaming trace, 1B steps | Done | 136.8 s, 776 MB |
 | B3 | Runner, 48 h unattended on testnet | Partly | Built and tested; never ran 48 h; runs.json has 3 runs |

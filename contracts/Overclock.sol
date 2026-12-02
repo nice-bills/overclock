@@ -37,7 +37,15 @@ contract Overclock {
     /// The smallest bond: a job's bond is bond + bondBps of its fee (see bondFor).
     uint256 public immutable bond;
     uint256 public immutable bondBps; // share of a job's fee added to its bond, in basis points
+    /// How long after a claim anyone may challenge it, and the unit of the other claim-level waits
+    /// (a forced claim waits two, an unclaimed job may be cancelled after CANCEL_WINDOWS). Long, so
+    /// a watcher that is offline for a while still catches a lie.
     uint256 public immutable window;
+    /// How long a party has to make its move inside a dispute game (a reveal, a pick, the leaf
+    /// check) before it loses on timeout. Short, so a liar that stalls a game can't drag it out;
+    /// independent of `window`: a game's deadline never opens or closes a claim's window, and
+    /// finalize stays blocked for as long as any game on the claim is open.
+    uint256 public immutable moveTime;
     ITapeOutFactory public immutable factory; // zero only in tests: then any processor is accepted
     address public immutable treasury;
     uint256 public immutable feeBps; // protocol share of each job fee
@@ -184,10 +192,15 @@ contract Overclock {
     event Cancelled(uint256 indexed jobId);
     event TakenOver(uint256 indexed jobId, address copier, address claimant);
 
-    constructor(uint256 bond_, uint256 window_, ITapeOutFactory factory_, address treasury_, uint256 feeBps_, uint256 bondBps_, uint256 maxLeafGas_, address runner_) {
+    constructor(uint256 bond_, uint256 window_, uint256 moveTime_, ITapeOutFactory factory_, address treasury_, uint256 feeBps_, uint256 bondBps_, uint256 maxLeafGas_, address runner_) {
         require(feeBps_ <= 1000, "fee");
         require(bondBps_ <= 100_000, "bond bps"); // at most 10x the fee on top of the minimum
-        (bond, window, factory, treasury, feeBps, bondBps) = (bond_, window_, factory_, treasury_, feeBps_, bondBps_);
+        // a zero moveTime would make every game's first deadline the block it opened in; the cap
+        // keeps the uint64 deadline from wrapping. No bound against `window`: a move time longer
+        // than the window only slows a stalled game down, it can't lengthen or shorten a claim's
+        // window (see `moveTime`), and finalize waits for every open game either way.
+        require(moveTime_ > 0 && moveTime_ <= 30 days, "move time");
+        (bond, window, moveTime, factory, treasury, feeBps, bondBps) = (bond_, window_, moveTime_, factory_, treasury_, feeBps_, bondBps_);
         maxLeafGas = maxLeafGas_ == 0 ? DEFAULT_MAX_LEAF_GAS : maxLeafGas_;
         forcedRunner = runner_;
     }
@@ -356,7 +369,7 @@ contract Overclock {
         require(j.claimant != address(0) && !j.finalized, "state");
         require(block.timestamp < j.claimedAt + window, "window");
         require(msg.value == bondFor(jobId), "bond");
-        gameId = _open(jobId, Game(jobId, msg.sender, _depth(traceSize(jobId)), 0, j.traceRoot, Turn.Claimant, uint64(block.timestamp + window)));
+        gameId = _open(jobId, Game(jobId, msg.sender, _depth(traceSize(jobId)), 0, j.traceRoot, Turn.Claimant, uint64(block.timestamp + moveTime)));
         emit Challenged(jobId, gameId, msg.sender);
     }
 
@@ -398,7 +411,7 @@ contract Overclock {
         require(h[0] == g.node, "hash");
         emit Revealed16(gameId, g.level, g.index, nodes);
         g.turn = Turn.Challenger;
-        g.deadline = uint64(block.timestamp + window);
+        g.deadline = uint64(block.timestamp + moveTime);
     }
 
     mapping(uint256 => bytes32[16]) internal _pending;
@@ -429,7 +442,7 @@ contract Overclock {
         g.index = (g.index << s) + which;
         g.level -= s;
         g.turn = g.level == 0 ? Turn.Leaf : Turn.Claimant;
-        g.deadline = uint64(block.timestamp + window);
+        g.deadline = uint64(block.timestamp + moveTime);
         emit Picked(gameId, g.level, g.index);
     }
 
@@ -475,7 +488,7 @@ contract Overclock {
         _settle(gameId, wrong, wrong ? "output does not match trace" : "output matches trace");
     }
 
-    /// Whoever is due to move and misses the deadline loses. A stale game (its claim was
+    /// Whoever is due to move and misses the deadline (moveTime after the game's last move) loses. A stale game (its claim was
     /// overturned by another game) closes at once and returns the challenger's bond.
     function timeout(uint256 gameId) external {
         Game storage g = games[gameId];

@@ -47,7 +47,7 @@
     '0xd1c19fbcd4551a5edfb66d43d2e337c04837afda3482b42bdf569a8fccdae5fb': 'Withdrawn',
   };
   const MOVES = new Set(['Revealed', 'Revealed16', 'Picked']);
-  const SEL = { jobCount: '0x4c5d8a0f', gameCount: '0x4d1975b4', bond: '0x64c9ec6f', window: '0x461645bf', feeBps: '0x24a9d853', jobs: '0x180aedf3', games: '0x117a5b90', slashed: '0x0a1ca632', bondBps: '0x761d4a39', forcedRunner: '0xbd476cb0', cancelled: '0xe050be57' };
+  const SEL = { jobCount: '0x4c5d8a0f', gameCount: '0x4d1975b4', bond: '0x64c9ec6f', window: '0x461645bf', moveTime: '0x092c2496', feeBps: '0x24a9d853', jobs: '0x180aedf3', games: '0x117a5b90', slashed: '0x0a1ca632', bondBps: '0x761d4a39', forcedRunner: '0xbd476cb0', cancelled: '0xe050be57' };
 
   // ------------------------------------------------------------ JSON-RPC
   let node = 0, nid = 0;
@@ -249,7 +249,7 @@
   let last = null;
   function render(d) {
     last = d;
-    const { jobs, games, bond, window: win, feeBps, v2 } = d;
+    const { jobs, games, bond, window: win, moveTime, feeBps, v2 } = d;
     // v2 asks a job's bond: the minimum plus a share of its fee; the old contract asks the minimum for every job
     const bondOf = (j) => (v2 ? bond + j.fee * BigInt(v2.bondBps) / 10000n : bond);
     const events = [...store.logs.values()].map(decodeLog).filter(Boolean).sort((a, b) => a.block - b.block || a.i - b.i);
@@ -403,6 +403,7 @@
     $('feedNote').textContent = [
       v2 ? T('Bond {amt} + {p} of the fee', { amt: okb(bond), p: pct(v2.bondBps) }) : T('Bond {amt}', { amt: okb(bond) }),
       T('{t} challenge window', { t: dur(win) }),
+      moveTime !== win ? T('{t} per dispute move', { t: dur(moveTime) }) : '',
       T('{p} protocol fee', { p: pct(feeBps) }),
       v2 ? T('{amt} slashed', { amt: okb(v2.slashed) }) : '',
       v2 && v2.runner !== ZERO ? T('forced errors by {who}', { who: short(v2.runner) }) : '',
@@ -427,9 +428,9 @@
     busy = true;
     $('liveRefresh').disabled = true;
     try {
-      const [headBlock, jc, gc, bond, win, feeBps, slashed, bondBps, runner] = await batch([
+      const [headBlock, jc, gc, bond, win, feeBps, slashed, bondBps, runner, moveTimeHex] = await batch([
         ['eth_getBlockByNumber', ['latest', false]], call(SEL.jobCount), call(SEL.gameCount), call(SEL.bond), call(SEL.window), call(SEL.feeBps),
-        callOpt(SEL.slashed), callOpt(SEL.bondBps), callOpt(SEL.forcedRunner),
+        callOpt(SEL.slashed), callOpt(SEL.bondBps), callOpt(SEL.forcedRunner), callOpt(SEL.moveTime),
       ]);
       const head = { n: Number(headBlock.number), t: Number(headBlock.timestamp) };
       headTs = head.t; headAt = Date.now();
@@ -443,7 +444,9 @@
       const games = res.slice(2 * nJobs).map(decodeGame);
       const isV2 = !!slashed && slashed.length > 2 && !!bondBps && bondBps.length > 2;
       const v2 = isV2 ? { slashed: uint(slashed, 0), bondBps: num(bondBps, 0), runner: runner && runner.length > 2 ? addr(runner, 0) : ZERO } : null;
-      const d = { jobs, games, bond: uint(bond, 0), window: num(win, 0), feeBps: num(feeBps, 0), v2 };
+      // a contract from before the split has no moveTime(): there a move had a whole window
+      const windowSecs = num(win, 0), moveSecs = moveTimeHex && moveTimeHex.length > 2 ? num(moveTimeHex, 0) : windowSecs;
+      const d = { jobs, games, bond: uint(bond, 0), window: windowSecs, moveTime: moveSecs, feeBps: num(feeBps, 0), v2 };
       render(d);
       setLive('dot on', () => T('Live · block {n} · finding transactions…', { n: fmt(head.n) }));
 
@@ -452,7 +455,7 @@
       const have = (name, key, val) => [...store.logs.values()].some((l) => TOPICS[l.topics[0]] === name && Number(BigInt(l.topics[1])) === val && (!key || store.times[l.block] === key));
       const targets = [];
       for (const j of jobs) if (j.claimant !== ZERO && !have('Claimed', 0, j.jobId) && !have('Resolved', j.claimedAt, j.jobId)) targets.push(j.claimedAt);
-      for (const g of games) if (g.level !== 255 && g.deadline && !(store.logs.size && [...store.logs.values()].some((l) => store.times[l.block] === g.deadline - d.window))) targets.push(g.deadline - d.window);
+      for (const g of games) if (g.level !== 255 && g.deadline && !(store.logs.size && [...store.logs.values()].some((l) => store.times[l.block] === g.deadline - d.moveTime))) targets.push(g.deadline - d.moveTime);
       for (const ts of targets.slice(0, 6)) await locate(ts, head);
       // block times for the activity feed
       const need = [...new Set([...store.logs.values()].map((l) => l.block))].filter((b) => !store.times[b]).sort((a, b) => b - a).slice(0, 40);

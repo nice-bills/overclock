@@ -34,7 +34,7 @@ await (await cpu.store(cell.netlist, 9, 1, 0, cc.nGates)).wait();
 const bd = boardCircuit(8, 8, proc, 1);
 await (await cpu.store(bd.netlist, 0, 64, 64, 64 * cc.nGates)).wait();
 // the testnet's terms: 0.001 bond + 100% of the fee, 2% protocol fee, 2-minute window, no forced-error runner
-const oc = await deploy('Overclock', BOND, WINDOW, ZERO, treasury, 200, 10000, 0, ZERO);
+const oc = await deploy('Overclock', BOND, WINDOW, WINDOW, ZERO, treasury, 200, 10000, 0, ZERO);
 const OC = (await oc.getAddress()).toLowerCase();
 
 const rpc = makeRpc(url);
