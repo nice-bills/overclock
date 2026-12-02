@@ -374,7 +374,8 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.match(await page.title(), /车间/);
   assert.deepEqual(await page.locator('#floorFilters button').allTextContents(), ['全部', '机器', '矿机']);
   assert.match(await page.textContent('#floorLegend'), new RegExp(`排队中 ${n(FLOOR.total - 3 - FLOOR.covered)}[\\s\\S]*已最终确认 3`));
-  assert.match(await page.textContent('#floorSpecs'), new RegExp(`台机器已运行，共 ${n(FLOOR.total)} 台[\\s\\S]*已签发的证书[\\s\\S]*排队中：还没有运行过它们`));
+  assert.match(await page.textContent('#floorSpecs'), new RegExp(`台机器已运行，共 ${n(FLOOR.total)} 台[\\s\\S]*已签发的证书`));
+  assert.match(await page.textContent('#floorMore'), /排队中：还没有运行过它们/, 'the secondary counts wait behind Details');
   assert.match(await page.getAttribute('.cell.s-final >> nth=0', 'title'), /个逻辑门 · 已最终确认$/);
   assert.match(await page.textContent('#floorGrid'), /矿机，按形状分组/);
   assert.deepEqual(await englishLeft(page, '#floor'), []);
@@ -963,8 +964,8 @@ test('web: the certificate bundle is every file in docs/certificates, owners mat
 
 test('e2e: the Certificates page lists every certificate, failing miners first with the input they fail on', e2e, async () => {
   const page = await open('#certs');
-  assert.equal(await page.locator('#certsBody tbody tr').count(), Math.min(100, CERTS.length), 'the first 100, then "show all"');
-  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`^${n(FAIL_MINERS)} miners that FabX marks “verified” fail FabX's own test vectors`));
+  assert.equal(await page.locator('#certsBody tbody tr').count(), Math.min(25, CERTS.length), 'the first 25, then "show all"');
+  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`^${n(FAIL_MINERS)} “verified” miners fail FabX's own tests`));
   assert.equal(await page.locator('#certsBody .finding .fails .card').count(), Math.min(6, FAILING.length));
   assert.match(await page.textContent('#certsBody .specs'), new RegExp(`${n(CERTS.length)}[\\s\\S]*certificates[\\s\\S]*${n(MINERS)}[\\s\\S]*miners covered`));
   await page.click('#certAll');
@@ -983,7 +984,7 @@ test('e2e: the Certificates page lists every certificate, failing miners first w
   // a sweep-only failure says what it is, and the filter narrows the table
   assert.match(await page.textContent('#certsBody tbody'), /Passes every official vector but differs from the reference on input 0x/);
   await page.click('#certFilters [data-cf=failed]');
-  assert.equal(await page.locator('#certsBody tbody tr').count(), Math.min(100, FAILING.length));
+  assert.equal(await page.locator('#certsBody tbody tr').count(), Math.min(25, FAILING.length));
   assert.match(await page.textContent('#certsBody'), /Issued on a local test chain/);
   assert.equal(await page.getAttribute('#tab-certs', 'aria-current'), 'page');
   assert.deepEqual(page.errors, []);
@@ -1048,7 +1049,7 @@ test('e2e: the owner lookup has real example owners, and a click fills and runs 
 test('e2e: 中文 translates the Certificates page, a verdict page and the owner examples', e2e, async () => {
   const page = await open('#certs');
   await page.click('.lang [data-lang=zh]');
-  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`${n(FAIL_MINERS)} 个被 FabX 标记为“已验证”的矿机没通过 FabX 自己的测试向量`));
+  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`${n(FAIL_MINERS)} 台“已验证”的矿机没通过 FabX 自己的测试`));
   assert.match(await page.textContent('#certsBody .finding .fails'), /在输入 0x0302000200、第 4 个时钟周期出错/);
   assert.match(await page.textContent('#certsBody'), /官方测试向量[\s\S]*未通过测试[\s\S]*参考电路不可靠/);
   assert.deepEqual(await englishLeft(page, '#certs'), []);
@@ -1064,7 +1065,7 @@ test('e2e: 中文 translates the Certificates page, a verdict page and the owner
   assert.deepEqual(await englishLeft(page, '#home'), []);
   await page.click('.lang [data-lang=en]');
   await page.goto(circuitUrl('#certs'));
-  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`^${n(FAIL_MINERS)} miners`));
+  assert.match(await page.textContent('#certsBody .finding h2'), new RegExp(`^${n(FAIL_MINERS)} “verified” miners`));
   assert.deepEqual(page.errors, []);
   await page.close();
 });

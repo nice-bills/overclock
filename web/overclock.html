@@ -440,8 +440,6 @@ footer a:hover { color: var(--ink); }
   .rung { grid-template-columns: 2.6em minmax(120px, 1fr); }
   .rung .where { grid-column: 2; }
   .gas-row { grid-template-columns: 1fr; gap: 4px; }
-  .disputes th:nth-child(3), .disputes td:nth-child(3), .feed th:nth-child(4), .feed td:nth-child(4) { display: none; }
-  .disputes td:nth-child(6) { min-width: 220px; }
 }
 /* your circuit */
 #try .dim { color: var(--faint); }
@@ -719,7 +717,82 @@ details.card.examples:not([open]) { gap: 0; }
 #ownerWallet .btn img { width: 18px; height: 18px; margin-right: 8px; }
 #ownerNote.bad { color: var(--lie); }
 .trylist a.ev b { font-weight: 500; }
-@media (max-width: 640px) { .cell { width: 18px; height: 18px; } .shapehead .label { margin-left: 0; } #ownerOut .trylist th:nth-child(3), #ownerOut .trylist td:nth-child(3) { display: table-cell; } }
+@media (max-width: 640px) { .cell { width: 12px; height: 12px; } .cells { gap: 3px; } .shapehead .label { margin-left: 0; } #ownerOut .trylist th:nth-child(3), #ownerOut .trylist td:nth-child(3) { display: table-cell; } }
+
+/* calmer secondary pages: a headline, one line, the main thing; everything else behind a Details fold */
+.intro p { max-width: 40em; }
+.lead { font-size: 16px; color: var(--ink); }
+.folds { display: grid; min-width: 0; border-bottom: 1px solid var(--line); }
+details.fold { border-top: 1px solid var(--line); display: grid; gap: 20px; min-width: 0; }
+details.fold[open] { padding-bottom: 24px; }
+details.fold > summary { display: flex; align-items: center; gap: 12px; padding: 16px 0; margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+details.fold > summary::before { content: none; }
+details.fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px auto; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .2s; }
+details.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
+details.fold > summary .label { font-weight: 400; margin-left: auto; }
+details.fold > summary:has(.label)::after { margin-left: 0; }
+section[hidden] { display: none; }
+#circuitBody, #owner > section, #ownerOut { max-width: 960px; }
+#certsBody { display: grid; gap: 56px; min-width: 0; }
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.share .links button { font: inherit; color: var(--muted); border: 0; padding: 0; border-radius: 0; text-decoration: underline; text-underline-offset: 3px; }
+.share .links button:hover { color: var(--ink); }
+details.fold > summary h2 { font: inherit; letter-spacing: -0.01em; display: inline; }
+details.fold > summary:hover { color: var(--ink); }
+details.fold > summary:hover::after { border-color: var(--ink); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 13px; }
+.links a { color: var(--muted); text-underline-offset: 3px; }
+.links a:hover { color: var(--ink); }
+.links a.go { color: var(--ink); font-weight: 500; text-decoration: none; }
+.specs.mini { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.specs.mini .spec { padding: 14px 12px 16px 0; }
+.specs.mini .spec .v { font-size: 22px; }
+.txfold > summary { font-size: 13px; }
+.txfold[open] > summary { margin-bottom: 10px; }
+.ticket .txfold { padding-top: 14px; border-top: 1px solid var(--line); }
+.fails .card { gap: 10px; padding: 18px; }
+.fails .card h3 { font-size: 16px; }
+.fails .card p { font-size: 14px; }
+.trylist:not(.all) tr.extra { display: none; }
+@media (max-width: 640px) {
+  .view:not(#home), #certsBody { gap: 32px; }
+  .fails .card:nth-child(n+4) { display: none; } /* every failing miner is also first in the list below */
+  .certtable td:nth-child(2) small { display: inline; margin-left: 6px; }
+  #ownerOut .stack td:nth-child(4) { order: 1; }
+  #ownerOut .specs.mini { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #ownerOut .stack td:nth-child(2), #ownerOut .stack td:nth-child(3) { order: 2; }
+  .intro p, .lead { font-size: 15px; }
+  .specs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .specs.mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .specs.three .spec, .specs.mini .spec { padding: 14px 10px 16px 0; }
+  .specs.three .spec .v, .specs.mini .spec .v { font-size: 22px; }
+  .specs .spec .label { font-size: 12px; }
+  .boards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .board .head h3 { font-size: 14px; }
+  /* tables become stacked rows */
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody { display: block; }
+  table.stack tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  table.stack tr:last-child { border-bottom: 0; }
+  table.stack td, .trylist.stack td:nth-child(n) { display: block; border: 0; padding: 0; min-width: 0; text-align: left; }
+  table.stack td.full { flex-basis: 100%; }
+  table.stack td[data-k]::before { content: attr(data-k) " "; color: var(--muted); }
+  table.stack td.empty { flex-basis: 100%; }
+  .certtable td:nth-child(-n+4) { flex-basis: 100%; }
+  .certtable td:nth-child(4), .certtable td:nth-child(n+5) { font-size: 12px; color: var(--muted); }
+  .certtable td:nth-child(3) small { display: inline; margin-left: 6px; }
+  .certtable td:nth-child(3) .tag { margin-bottom: 0; }
+  #tryList td:nth-child(1) { flex: 1 1 calc(100% - 100px); }
+  #tryList td:nth-child(3) { display: none; }
+  #tryList td:nth-child(4) { order: 2; }
+  #tryList td:nth-child(2) { order: 3; color: var(--muted); font-size: 12px; }
+  #ownerOut .stack td:nth-child(1) { flex: 1 1 calc(100% - 140px); }
+  #ownerOut .stack td.num { font-size: 12px; color: var(--muted); }
+  .disputes .stack td:nth-child(5) { order: -1; flex-basis: 100%; }
+  .disputes .stack td:nth-child(6) { flex-basis: 100%; }
+  .feed .stack td:nth-child(3) { flex-basis: 100%; }
+  .feed .stack td:nth-child(4) { display: none; }
+}
 </style>
 
 <div class="wrap">
@@ -815,7 +888,7 @@ details.card.examples:not([open]) { gap: 0; }
   <main class="view" id="board" aria-live="polite" hidden>
     <div class="intro">
       <h1>Job board</h1>
-      <p>Every job on the Overclock contract, read live from X Layer mainnet by this page.</p>
+      <p>Every job on the Overclock contract, read live from X Layer mainnet.</p>
     </div>
 
     <section>
@@ -825,7 +898,7 @@ details.card.examples:not([open]) { gap: 0; }
         <a id="contractLink" href="https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710">Contract on OKLink</a>
         <button type="button" id="liveRefresh">Refresh</button>
       </div>
-      <div class="specs" id="liveSpecs"></div>
+      <div class="specs mini" id="liveSpecs"></div>
     </section>
 
     <section>
@@ -835,15 +908,17 @@ details.card.examples:not([open]) { gap: 0; }
 
     <section>
       <div class="sec-head"><h2>Disputes</h2></div>
-      <div class="log disputes"><table><thead><tr><th>Game</th><th>Job</th><th>Challenger</th><th>Where</th><th>Outcome</th><th>Transactions</th></tr></thead><tbody id="games"></tbody></table></div>
+      <div class="log disputes"><table class="stack"><thead><tr><th>Game</th><th>Job</th><th>Challenger</th><th>Where</th><th>Outcome</th><th>Transactions</th></tr></thead><tbody id="games"></tbody></table></div>
     </section>
 
-    <section>
-      <div class="sec-head"><h2>Activity</h2><span class="label" id="feedNote"></span></div>
-      <div class="log feed"><table><thead><tr><th>When</th><th>Event</th><th>Detail</th><th>Tx</th></tr></thead><tbody id="feed"></tbody></table></div>
-    </section>
+    <div class="folds">
+    <details class="fold">
+      <summary><h2>Activity</h2></summary>
+      <p class="label" id="feedNote"></p>
+      <div class="log feed"><table class="stack"><thead><tr><th>When</th><th>Event</th><th>Detail</th><th>Tx</th></tr></thead><tbody id="feed"></tbody></table></div>
+    </details>
 
-    <details class="more howto">
+    <details class="fold howto">
       <summary>Post or work a job yourself</summary>
       <p>Anyone can post a job, run an operator that claims jobs for fees, or run a watcher that challenges wrong claims for bonds. From a checkout of the repository:</p>
       <pre>export RPC_URL=https://rpc.xlayer.tech PRIVATE_KEY=0x…
@@ -852,23 +927,24 @@ node bin/overclock.js operator   # claim open jobs, defend the claims
 node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre>
       <p>AI agents get the same actions as MCP tools through the Claude Code plugin in the repository.</p>
     </details>
+    </div>
   </main>
 
   <main class="view" id="replay" hidden>
     <div class="intro">
       <h1>How a cheat gets caught</h1>
-      <p id="replayIntro">A recorded run of Conway's Game of Life built from TapeOut circuits. A cheating operator flips one NAND in one cell and computes everything after it faithfully. One transaction proves it.</p>
+      <p id="replayIntro">A recorded Game of Life run built from TapeOut circuits. A cheat flips one gate. One transaction proves it.</p>
     </div>
 
     <section class="card story" id="story">
-      <div class="sec-head"><h2>Watch it work: the real run, step by step</h2></div>
+      <div class="sec-head"><h2>Watch the real run</h2></div>
       <p class="label" id="storyNote">A replay of a recorded run. No wallet needed. Every step links to its real transaction on the explorer.</p>
       <div class="row"><button type="button" class="btn primary" id="storyPlay">Play the run</button><span class="label" id="storyState" role="status"></span></div>
       <ol id="storySteps"></ol>
       <p class="label" id="storyMore"></p>
     </section>
 
-    <div class="specs" id="specs"></div>
+    <div class="specs mini" id="specs"></div>
 
     <section>
       <div class="sec-head">
@@ -893,31 +969,27 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
       </div>
     </section>
 
-    <section>
-      <div class="sec-head">
-        <h2 id="leafHead">Narrowing 1,817,800 steps down to one</h2>
-        <p>Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.</p>
-      </div>
+    <div class="folds">
+    <details class="fold">
+      <summary><h2 id="leafHead">Narrowing 1,817,800 steps down to one</h2></summary>
+        <p class="label">Each row zooms into the part where the two runs disagree: a half per move on the first contract (this mainnet run), a sixteenth per move on v2.</p>
       <div class="card">
         <div class="legend"><span style="--k: var(--ink)">part that disagrees</span><span style="--k: var(--lie)">the wrong step</span></div>
         <div class="ladder" id="ladder"></div>
         <div class="verdict" id="verdict"></div>
       </div>
-    </section>
+    </details>
 
-    <section>
-      <div class="sec-head">
-        <h2>What the chain actually runs</h2>
-        <p id="gasNote">Gas on a local EVM, log scale.</p>
-      </div>
+    <details class="fold">
+      <summary><h2>What the chain actually runs</h2></summary>
+        <p class="label" id="gasNote">Gas on a local EVM, log scale.</p>
       <div class="card">
         <div class="gas" id="gas"></div>
         <div class="gas-row"><span></span><div class="axis" id="axis"></div></div>
       </div>
-    </section>
+    </details>
 
-    <div class="more">
-      <details>
+      <details class="fold">
         <summary>TapeOut setup</summary>
         <div class="howto">
           <p>Both circuits go through TapeOut's normal flow: a processor from the factory, transistors minted and burned at tapeout, and REFs from the board into the cell rule. When the first job finalized, the board circuit's own ERC-6551 account paid for the next one.</p>
@@ -925,29 +997,29 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
           <div class="log"><table><thead><tr><th>Step</th><th style="text-align:right">Gas</th></tr></thead><tbody id="setupBody"></tbody></table></div>
         </div>
       </details>
-      <details class="log">
+      <details class="fold">
         <summary id="logSummary">Every transaction in the run</summary>
-        <table><thead><tr><th>Who</th><th>Action</th><th style="text-align:right">Gas</th></tr></thead><tbody id="logBody"></tbody></table>
+        <div class="log"><table><thead><tr><th>Who</th><th>Action</th><th style="text-align:right">Gas</th></tr></thead><tbody id="logBody"></tbody></table></div>
       </details>
-      <p class="label" id="foot"></p>
     </div>
+    <p class="label" id="foot"></p>
   </main>
 
   <main class="view" id="try" hidden>
     <div class="intro">
       <h1>Overclock your circuit</h1>
-      <p>Pick any circuit taped out on X Layer mainnet. This page reads its netlist from the chain, runs it right here with the same TAP-02 evaluator our operators use, and shows what running it on-chain costs directly and through Overclock. No wallet needed.</p>
+      <p>Pick a circuit on X Layer mainnet. This page runs it here and shows what it costs on-chain. No wallet needed.</p>
     </div>
 
-    <div class="specs" id="censusSpecs"></div>
-
     <section>
-      <div class="sec-head"><h2>Circuits the chain can't run today</h2><p class="label" id="censusNote"></p></div>
-      <div class="log"><table class="trylist"><thead><tr><th>Circuit</th><th class="num">Gates</th><th class="num">State bits</th><th>Directly on-chain</th><th></th></tr></thead><tbody id="tryList"></tbody></table></div>
+      <div class="sec-head"><h2>Circuits the chain can't run today</h2></div>
+      <div class="log"><table class="trylist stack"><thead><tr><th>Circuit</th><th class="num">Gates</th><th class="num">State bits</th><th>Directly on-chain</th><th></th></tr></thead><tbody id="tryList"></tbody></table></div>
+      <div class="row" id="tryListMore"></div>
     </section>
 
-    <section>
-      <div class="sec-head"><h2>Or bring your own</h2></div>
+    <div class="folds">
+    <details class="fold" id="tryOwn">
+      <summary><h2>Bring your own circuit</h2></summary>
       <form class="card tryform" id="tryForm">
         <label class="wide">Processor<input id="tryCpu" placeholder="0x… the circuits contract from the TapeOut factory" spellcheck="false" autocomplete="off" required></label>
         <label>Circuit ID<input id="tryId" type="number" min="1" value="1" required></label>
@@ -956,7 +1028,13 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
         <label class="wide">Starting state <span class="muted">empty for all zeros</span><input id="tryState" placeholder="0x" spellcheck="false" autocomplete="off"></label>
         <div class="wide row"><button type="submit" class="btn primary">Run it here</button><button type="button" id="tryRandom">Random inputs</button><span class="label" id="tryNote" role="status"></span></div>
       </form>
-    </section>
+    </details>
+    <details class="fold">
+      <summary>About the census</summary>
+      <div class="specs mini" id="censusSpecs"></div>
+      <p class="label" id="censusNote"></p>
+    </details>
+    </div>
 
     <section id="tryOut" hidden>
       <div class="sec-head"><h2 id="tryTitle"></h2><p class="label" id="tryMeta"></p></div>
@@ -1064,23 +1142,25 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="floor" hidden>
     <div class="intro">
       <h1>The Floor</h1>
-      <p>Every TapeOut machine a block can't run, and every FabX miner. One cell per circuit, coloured by status. Tap a cell for its page.</p>
+      <p>Every TapeOut machine too big for one block, and every FabX miner. One square each, coloured by status. Tap one for its page.</p>
     </div>
-    <div class="specs" id="floorSpecs"></div>
+    <div class="specs three" id="floorSpecs"></div>
     <section>
       <div class="floorbar">
         <div class="legend" id="floorLegend"></div>
         <div class="filters" id="floorFilters"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="machine" aria-pressed="false">Machines</button><button type="button" data-f="miner" aria-pressed="false">Miners</button></div>
       </div>
-      <p class="label" id="floorNote"></p>
+      <div id="floorGrid"></div>
     </section>
-    <div id="floorGrid"></div>
+    <div class="folds">
+      <details class="fold" id="floorMore"><summary>Details</summary><div class="specs mini" id="floorStats"></div><p class="label" id="floorNote"></p></details>
+    </div>
   </main>
 
   <main class="view" id="certs" hidden>
     <div class="intro">
       <h1>Certificates</h1>
-      <p>Each FabX miner checked against FabX's own reference. A certificate says which inputs it covered and what it found, in a file anyone can re-check.</p>
+      <p>Each FabX miner, checked against FabX's own reference. Every verdict is a file anyone can re-check.</p>
     </div>
     <div id="certsBody"></div>
   </main>
@@ -1088,14 +1168,14 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   <main class="view" id="owner" hidden>
     <div class="intro">
       <h1>Find your circuits</h1>
-      <p>Paste an address, or use your wallet, to see its circuits on the Floor with their runs and certificates.</p>
+      <p>Paste an address to see its circuits, runs and certificates.</p>
     </div>
     <section>
       <form class="card tryform" id="ownerForm">
         <label class="wide">Address<input id="ownerInput" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
-        <div class="wide row"><button type="submit" class="btn primary">Look up</button><span class="label" id="ownerNote" role="status"></span></div>
+        <div class="wide row"><button type="submit" class="btn primary">Look up</button><div id="ownerWallet"></div><span class="label" id="ownerNote" role="status"></span></div>
+        <p class="label wide" data-no-wallet>Connecting only reads your address. It sends nothing.</p>
       </form>
-      <div class="card"><h3>Or use your wallet</h3><div id="ownerWallet"></div><p class="label" data-no-wallet>Connecting only reads your address. It sends nothing.</p></div>
       <details class="card examples"><summary>Try an example owner</summary><div class="row" id="ownerExamples"></div><p class="label">Real owners from the certificates and the census. Nothing is sent.</p></details>
     </section>
     <div id="ownerOut"></div>
@@ -1472,6 +1552,25 @@ window.OC_ZH = {
   "Owner of miner #{id}, which fails FabX's tests": "矿机 #{id} 的持有者（它没通过 FabX 的测试）",
   "Owner of miner #{id}, certified": "矿机 #{id} 的持有者（已认证）",
   "{name}'s owner": "{name} 的持有者",
+  // calmer secondary pages: Floor, Certificates, a circuit, owner lookup, Job board, replay, your circuit
+  "Every job on the Overclock contract, read live from X Layer mainnet.": "Overclock 合约上的每个任务，从 X Layer 主网实时读取。",
+  "A recorded Game of Life run built from TapeOut circuits. A cheat flips one gate. One transaction proves it.": "一次用 TapeOut 电路搭建的生命游戏录制运行。作弊者翻转一个逻辑门，一笔交易就能证明。",
+  "The first Overclock job on X Layer mainnet: {beats} generations of Game of Life on an {w}×{h} TapeOut board. A cheat flipped one gate. One transaction proved it.": "X Layer 主网上的第一个 Overclock 任务：在 {w}×{h} 的 TapeOut 棋盘上运行 {beats} 代生命游戏。作弊者翻转了一个逻辑门，一笔交易就证明了它。",
+  "Watch the real run": "观看真实的运行",
+  "Pick a circuit on X Layer mainnet. This page runs it here and shows what it costs on-chain. No wallet needed.": "选一个 X Layer 主网上的电路。本页在这里运行它，并告诉你上链要花多少。无需钱包。",
+  "Bring your own circuit": "带上你自己的电路",
+  "About the census": "关于这次普查",
+  "Every TapeOut machine too big for one block, and every FabX miner. One square each, coloured by status. Tap one for its page.": "每台一个区块装不下的 TapeOut 机器，以及每台 FabX 矿机。每个一格，按状态着色。点一格查看它的页面。",
+  "Details": "详情",
+  "Each FabX miner, checked against FabX's own reference. Every verdict is a file anyone can re-check.": "每台 FabX 矿机都用 FabX 自己的参考电路核查。每个结论都是任何人都能复核的文件。",
+  "Paste an address to see its circuits, runs and certificates.": "粘贴一个地址，查看它的电路、运行记录和证书。",
+  "circuits on the Floor": "车间里的电路",
+  "{n} more shapes": "另外 {n} 种形状",
+  "{n} “verified” miners fail FabX's own tests": "{n} 台“已验证”的矿机没通过 FabX 自己的测试",
+  "FabX lets a miner into its verified pool after a few tests. On FabX's own reference, these give wrong answers.": "FabX 只做少量测试就让矿机进入已验证池。用 FabX 自己的参考电路检查，这些矿机给出错误答案。",
+  "How we checked": "我们如何检查",
+  "Numbers and method": "数字与方法",
+  "Link": "链接",
   // v2 job flow (E5)
   "Fee to the operator, in OKB": "付给运营者的费用（OKB）",
   "Finalize now": "立即结算",
@@ -3985,7 +4084,7 @@ window.OC_ZH_RE = [
           ${until}
         </dl>
         ${states}
-        <div class="txs">${links.join('') || `<span class="empty">${T('transactions not found yet')}</span>`}</div>
+        ${links.length ? `<details class="txfold"><summary>${T('{n} transactions', { n: links.length })}</summary><div class="txs">${links.join('')}</div></details>` : `<div class="txs"><span class="empty">${T('transactions not found yet')}</span></div>`}
       </article>`;
     });
     $('jobs').innerHTML = jobHtml.join('') || `<p class="empty">${T('No jobs posted yet.')}</p>`;
@@ -4011,7 +4110,7 @@ window.OC_ZH_RE = [
       else if (!open) outcome = T('settled');
       const moveLinks = moves.map((e) => txLink(e.tx, T(e.name === 'Picked' ? 'pick L{l}' : 'reveal L{l}', { l: e.level }))).join('');
       const txs = [start ? txLink(start.tx, T('challenge'), 'lie') : '', moves.length ? `<details><summary>${T('{n} moves', { n: moves.length })}</summary><div class="txs">${moveLinks}</div></details>` : '', res ? txLink(res.tx, T('resolve'), 'ok') : ''].join('');
-      return `<tr><td>${g.gameId}</td><td>${g.jobId}</td><td>${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
+      return `<tr><td data-k="${T('Game')}">${g.gameId}</td><td data-k="${T('Job')}">${g.jobId}</td><td data-k="${T('Challenger')}">${aLink(g.challenger)}</td><td>${where}</td><td>${outcome}</td><td><div class="txs">${txs}</div></td></tr>`;
     }).join('') || `<tr><td colspan="6" class="empty">${T('No disputes yet. Every claim so far has gone unchallenged or been upheld.')}</td></tr>`;
 
     const LABEL = Object.fromEntries(Object.entries({ JobPosted: 'job posted', Claimed: 'claimed', Challenged: 'challenged', Revealed: 'revealed', Revealed16: 'revealed', Picked: 'picked', Resolved: 'resolved', Finalized: 'finalized', Continued: 'continued', Cancelled: 'cancelled', TakenOver: 'taken over', Owed: 'payout owed', Withdrawn: 'withdrawn', ForcedCommitted: 'runner committed', ForcedCaught: 'forced error caught', ForcedRevealed: 'forced error revealed' }).map(([k, v]) => [k, T(v)]));
@@ -4357,7 +4456,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   let shown = null; // what show() last drew: drawn again if the language changes
 
   function renderCensus() {
-    if (!census) { $('censusSpecs').hidden = true; $('tryList').closest('section').hidden = true; return; }
+    if (!census) { $('censusSpecs').hidden = true; $('tryList').closest('section').hidden = true; $('tryOwn').open = true; return; }
     const s = census.summary;
     $('censusSpecs').innerHTML = [
       [fmt(s.circuits), T('circuits on X Layer mainnet')],
@@ -4366,11 +4465,16 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
       [fmt(s.ownersToReach), T('holders of those circuits')],
     ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
     $('censusNote').textContent = T('Census of all {n} processors at block {block} (scripts/census.js).', { n: fmt(s.processors), block: fmt(s.block) });
-    $('tryList').innerHTML = census.featured.map((c) => {
+    const SHOW = 8, all = $('tryList').closest('table');
+    $('tryList').innerHTML = census.featured.map((c, i) => {
       const beat = c.gates * GAS_PER_GATE;
       const reach = beat > BLOCK_GAS ? `<span class="tag bad">${T('{n} blocks per run', { n: (beat / BLOCK_GAS).toFixed(2) })}</span>` : `<span class="tag warn">${T('{n} beats per block', { n: fmt(Math.floor(BLOCK_GAS / beat)) })}</span>`;
-      return `<tr><td><b>${esc(c.processorName || short(c.processor))}</b> <span class="muted">#${c.id}</span></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${reach}</td><td><button type="button" data-cpu="${c.processor}" data-id="${c.id}" data-beats="${c.nState ? 1000 : 1}">${T('Run it')}</button></td></tr>`;
+      return `<tr${i >= SHOW ? ' class="extra"' : ''}><td><b>${esc(c.processorName || short(c.processor))}</b> <span class="muted">#${c.id}</span></td><td class="num" data-k="${T('Gates')}">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${reach}</td><td><button type="button" data-cpu="${c.processor}" data-id="${c.id}" data-beats="${c.nState ? 1000 : 1}">${T('Run it')}</button></td></tr>`;
     }).join('');
+    // the eight biggest in view, the rest one tap away
+    const more = census.featured.length - SHOW;
+    $('tryListMore').innerHTML = more > 0 && !all.classList.contains('all') ? `<button type="button" class="btn" id="tryShowAll">${T('Show all {n}', { n: fmt(census.featured.length) })}</button>` : '';
+    if ($('tryShowAll')) $('tryShowAll').onclick = () => { all.classList.add('all'); $('tryListMore').innerHTML = ''; };
   }
 
   // The note under the form: text from a function (or a string), so it can be said again in another language.
@@ -4492,6 +4596,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     const b = e.target.closest('button[data-cpu]');
     if (!b) return;
     $('tryCpu').value = b.dataset.cpu; $('tryId').value = b.dataset.id; $('tryBeats').value = b.dataset.beats; $('tryInputs').value = ''; $('tryState').value = '';
+    $('tryOwn').open = true;
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
     form.requestSubmit();
   });
@@ -4508,6 +4613,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
     $('tryCpu').value = q.get('cpu'); $('tryId').value = q.get('id') || '1'; $('tryBeats').value = q.get('beats') || '1';
     if (q.get('inputs')) $('tryInputs').value = q.get('inputs');
     if (q.get('state')) $('tryState').value = q.get('state');
+    $('tryOwn').open = true;
     if (!loaded || loaded.cpu !== q.get('cpu').toLowerCase()) form.requestSubmit();
   }
   renderCensus();
@@ -6176,22 +6282,24 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
   const sp = () => (OCI.get() === 'zh' ? '' : ' '); // what joins two sentences
 
   // ------------------------------------------------------------ landing counters and the Floor
-  let filter = 'all';
+  let filter = 'all', shapesOpen = false;
   function counters() {
     const total = onFloor().length;
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('cCerts', fmt(minersOf(bundle)));
     set('cFail', fmt(minersOf(failedFabx())));
     const q = onFloor().reduce((n, c) => n + (statusOf(c) === 'queued'), 0);
+    const spec = ([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`;
     $('floorSpecs').innerHTML = [
       [stats.valid ? fmt(stats.run) : '—', T('of {n} machines run', { n: fmt(total) })],
       [fmt(stats.issued), T('certificates issued')],
       [stats.valid ? big(stats.steps) : '—', T('steps settled on X Layer')],
-      [fmt(q), T('queued: nothing has run them yet')],
-    ].map(([v, l]) => `<div class="spec"><span class="v">${v}</span><span class="label">${l}</span></div>`).join('');
+    ].map(spec).join('');
+    $('floorStats').innerHTML = [[fmt(total), T('circuits on the Floor')], [fmt(q), T('queued: nothing has run them yet')]].map(spec).join('');
   }
 
   function renderFloor() {
+    const was = $('floorShapes'); if (was) shapesOpen = was.open; // keep the long tail open across redraws
     const list = onFloor();
     const count = { queued: 0, running: 0, final: 0, certified: 0, failed: 0, unsound: 0 };
     for (const c of list) count[statusOf(c)]++;
@@ -6209,11 +6317,16 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
       const shapes = new Map();
       for (const c of miners) { if (!shapes.has(c.shape)) shapes.set(c.shape, []); shapes.get(c.shape).push(c); }
       const groups = [...shapes.values()].sort((a, b) => b.length - a.length || b[0].gates - a[0].gates);
+      const shapeHtml = (g) => {
+        const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
+        return `<div class="shape"><div class="shapehead"><b>${c0.gates === 1 ? T('1 gate') : T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
+      };
+      // the biggest shapes in view; the long tail of small ones behind one tap
+      const TOP = 6, rest = groups.slice(TOP);
       html += `<section class="group"><div class="sec-head"><h2>${T('Miners, by shape')}</h2><p class="label">${T('{n} FabX miner circuits in {shapes} shapes. One certificate can cover a whole shape.', { n: fmt(miners.length), shapes: fmt(groups.length) })}</p></div>`
-        + groups.map((g) => {
-          const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
-          return `<div class="shape"><div class="shapehead"><b>${c0.gates === 1 ? T('1 gate') : T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
-        }).join('') + '</section>';
+        + groups.slice(0, TOP).map(shapeHtml).join('')
+        + (rest.length ? `<div class="folds"><details class="fold" id="floorShapes"${shapesOpen ? ' open' : ''}><summary>${T('{n} more shapes', { n: fmt(rest.length) })}<span class="label">${T('{n} miners', { n: fmt(rest.reduce((t, g) => t + g.length, 0)) })}</span></summary>${rest.map(shapeHtml).join('')}</details></div>` : '')
+        + '</section>';
     }
     $('floorGrid').innerHTML = html;
     for (const b of document.querySelectorAll('#floorFilters button')) b.setAttribute('aria-pressed', String(b.dataset.f === filter));
@@ -6238,25 +6351,23 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
   const certKv = (x) => `<dl class="kv"><dt>${T('Challenge')}</dt><dd>${esc(x.task)} ${taskName(x)}</dd><dt>${T('Checked')}</dt><dd>${checkedText(x)}</dd><dt>${T('Issued')}</dt><dd>${dayOf(x)} · ${x.settled === false ? T('replayed off-chain by the TAP-02 evaluator; no job was settled') : T('on a local test chain (chain {n}), not on mainnet', { n: x.chain })}</dd></dl>`;
   // The on-chain proof (scripts/fabx-on-chain.js, docs/fabx-on-chain.json): present only when the miner was proved wrong on X Layer testnet.
   const proofUrl = (x) => `${x.proof.explorer}/tx/${x.proof.leaf}`;
-  const proofBtn = (x) => (x.proof ? `<a class="btn" href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')} <span class="arr">→</span></a>` : '');
+  const proofBtn = (x) => (x.proof ? `<a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')}</a>` : '');
   const proofText = (x) => (x.proof ? `<p class="muted">${T('Proved on X Layer testnet: a liar claimed {e}, which is what FabX expects, a watcher proved the one wrong gate on-chain (leaf {leaf}) and took the bond, and the miner\'s own output {g} finalized. TapeOut has no testnet, so this miner\'s mainnet netlist was copied byte for byte into a stand-in.', { e: esc(x.proof.claimed), leaf: fmt(x.proof.wrongLeaf), g: esc(x.proof.finalized) })} <a href="${x.proof.explorer}/tx/${x.proof.lie}" target="_blank" rel="noopener">${T('the lie')}</a> · <a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('the proof')}</a> · <a href="${x.proof.explorer}/tx/${x.proof.finalize}" target="_blank" rel="noopener">${T('the result')}</a></p>` : '');
   // The record in the Certificates registry on X Layer: the batch transaction that filed it.
   const recUrl = (x) => (onchain && x.rec !== undefined ? `${onchain.explorer}/tx/${onchain.txs[x.rec]}` : '');
   const recLabel = () => (onchain && onchain.chainId === 196 ? T('Recorded on X Layer') : T('Recorded on X Layer (testnet)'));
-  const recBtn = (x) => (recUrl(x) ? `<a class="btn" href="${recUrl(x)}" target="_blank" rel="noopener">${T('On-chain record')} <span class="arr">→</span></a>` : '');
+  const recBtn = (x) => (recUrl(x) ? `<a href="${recUrl(x)}" target="_blank" rel="noopener">${T('On-chain record')}</a>` : '');
   const recText = (x) => (recUrl(x) ? `<p class="muted"><b>${recLabel()}.</b> ${T('This verdict is filed in the Certificates registry, where any app, wallet or contract can read it.')}${onchain.checkNetlist ? '' : ' ' + T('TapeOut has no testnet, so the registry here stores the record without checking the netlist on-chain; the record says so.')} <a href="${recUrl(x)}" target="_blank" rel="noopener">${T('the transaction')}</a></p>` : '');
   // The certificate on a circuit's page: its own, or the one that covers it because the netlist is the same.
   function bundleCard(x, c) {
     const own = isOwn(x, c);
     return `<div class="card"><div class="top"><h3>${T('Certificate')}</h3>${verdictTag(x)}</div>
-      <p>${verdictLine(x)}</p>
+      <p class="lead">${verdictLine(x)}</p>
       ${own ? '' : `<p class="muted">${T('This miner has exactly the same netlist as miner <a href="{href}">#{id}</a>, which this certificate checked, so the verdict holds for it too.', { href: `#c/${x.proc}/${x.id}`, id: x.id })}</p>`}
-      ${proofText(x)}
-      ${recText(x)}
-      ${certKv(x)}
-      <div class="row">${proofBtn(x)}${recBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a class="btn" href="#certs">${T('All certificates')}</a></div></div>`;
+      <div class="links">${proofBtn(x)}${recBtn(x)}<a href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a><a href="#certs">${T('All certificates')}</a></div>
+      <details class="txfold"><summary>${T('Details')}</summary>${proofText(x)}${recText(x)}${certKv(x)}</details></div>`;
   }
-  let certFilter = 'all', certLimit = 100;
+  let certFilter = 'all', certLimit = 25, certOpen = false;
   function renderCerts() {
     const el = $('certsBody');
     if (!bundle.length) { el.innerHTML = `<p class="muted">${T('No certificates are bundled with this page.')}</p>`; return; }
@@ -6267,33 +6378,38 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
     const fails = failedFabx(), same = minersOf(fails);
     const own = (x) => (x.owner ? `<a href="#owner?addr=${x.owner}">${short(x.owner)}</a>` : `<span class="muted">?</span>`);
     const shown = fails.slice().sort((a, b) => (b.fail ? 1 : 0) - (a.fail ? 1 : 0) || b.covers.length - a.covers.length || a.id - b.id).slice(0, 6); // published-vector failures first
+    const vectors = (x) => (x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) }));
     const finding = fails.length ? `<section><div class="card finding"><div class="top"><span class="tag bad">${T('The finding')}</span></div>
-        <h2>${T('{n} miners that FabX marks “verified” fail FabX\'s own test vectors', { n: fmt(same) })}</h2>
-        <p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p>
-        <div class="fails">${shown.map((x) => `<div class="card"><div class="top"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>${verdictTag(x)}</div>
+        <h2>${T('{n} “verified” miners fail FabX\'s own tests', { n: fmt(same) })}</h2>
+        <p class="lead">${T('FabX lets a miner into its verified pool after a few tests. On FabX\'s own reference, these give wrong answers.')}</p>
+        <div class="fails">${shown.map((x) => `<div class="card"><h3>#${x.id} <span class="dim">${esc(x.task)} ${taskName(x)}</span></h3>
           <p class="what"><b>${failAt(x)}.</b> ${expectedGot(x)}</p>
-          <p class="muted">${x.fail ? T('{failed} of {total} official test vectors fail.', { failed: fmt(x.official.failed), total: fmt(x.official.total) }) : T('It differs from the official reference on {n} of {m} swept inputs; FabX publishes only {v} test vectors.', { n: fmt(x.sweepFail ? x.sweepFail.n : 0), m: fmt(x.sweepFail ? x.sweepFail.total : 0), v: fmt(x.official.total) })} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
-          <div class="row"><a class="btn" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}${recBtn(x)}<a class="btn" href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div></div></section>` : '';
+          <p class="muted">${vectors(x)} ${T('Owner')} ${own(x)}${x.covers.length > 1 ? ' · ' + T('{n} miners share this netlist', { n: fmt(x.covers.length) }) : ''}</p>
+          <div class="links"><a class="go" href="#c/${x.proc}/${x.id}">${T('Miner page')} <span class="arr">→</span></a>${proofBtn(x)}${recBtn(x)}<a href="${jsonUrl(x)}" target="_blank" rel="noopener">${T('Certificate (JSON)')}</a></div></div>`).join('')}</div>
+        <details class="txfold"><summary>${T('How we checked')}</summary><p class="muted">${T('FabX lets a miner into its verified pool after a small sample of tests. We checked each against FabX\'s own reference and published vectors, on every input where the design has no memory. {n} miners on X Layer have exactly these netlists for the same challenge, so they fail the same way.', { n: fmt(same) })} ${T('{n} different netlists fail; the largest are shown here and all of them are listed first in the table below.', { n: fmt(fails.length) })}</p></details></div></section>` : '';
     const spec = (v, l) => `<div class="spec"><span class="v">${fmt(v)}</span><span class="label">${l}</span></div>`;
-    const specs = `<div class="specs">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
+    const specs = `<div class="specs mini">${spec(bundle.length, T('certificates'))}${spec(minersOf(bundle), T('miners covered'))}${spec(nm('certified'), T('certified'))}${spec(nm('failed'), T('fail their tests'))}${spec(nm('unsound-reference'), T('unsound reference'))}</div>
       <p class="label">${T('Counts are miners; a certificate covers every miner that has the same netlist for the same challenge ({a} certified, {b} fail, {c} unsound reference).', { a: fmt(n('certified')), b: fmt(n('failed')), c: fmt(n('unsound-reference')) })}</p>`;
     const filed = bundle.filter((x) => x.rec !== undefined).length;
-    const registry = onchain && filed ? `<section><div class="card onchain"><div class="top"><h3>${recLabel()}</h3><span class="tag ok">${T('{n} of {m} certificates', { n: fmt(filed), m: fmt(bundle.length) })}</span></div>
+    const registry = onchain && filed ? `<div class="card onchain"><div class="top"><h3>${recLabel()}</h3><span class="tag ok">${T('{n} of {m} certificates', { n: fmt(filed), m: fmt(bundle.length) })}</span></div>
         <p>${T('Each verdict is filed in the Certificates registry on X Layer, keyed by who attested, the processor and the circuit id, so any app, wallet or contract can read it with one call and choose whom to trust.')}${onchain.checkNetlist ? '' : ' ' + T('TapeOut has no testnet, so this registry stores the records about mainnet circuits without checking the netlist on-chain, and each record says so; the same contract deployed on mainnet, where TapeOut lives, would check every record against TapeOut (not deployed there yet).')}</p>
-        <dl class="kv"><dt>${T('Registry')}</dt><dd><a href="${onchain.explorer}/address/${onchain.registry}" target="_blank" rel="noopener">${short(onchain.registry)}</a></dd>${onchain.attester ? `<dt>${T('Filed by')}</dt><dd><a href="${onchain.explorer}/address/${onchain.attester}" target="_blank" rel="noopener">${short(onchain.attester)}</a></dd>` : ''}<dt>${T('Transactions')}</dt><dd>${fmt(onchain.txs.length)}</dd></dl></div></section>` : '';
+        <dl class="kv"><dt>${T('Registry')}</dt><dd><a href="${onchain.explorer}/address/${onchain.registry}" target="_blank" rel="noopener">${short(onchain.registry)}</a></dd>${onchain.attester ? `<dt>${T('Filed by')}</dt><dd><a href="${onchain.explorer}/address/${onchain.attester}" target="_blank" rel="noopener">${short(onchain.attester)}</a></dd>` : ''}<dt>${T('Transactions')}</dt><dd>${fmt(onchain.txs.length)}</dd></dl></div>` : '';
     const list = certFilter === 'all' ? sorted : sorted.filter((x) => x.verdict === certFilter);
     const rows = list.slice(0, certLimit).map((x) => `<tr><td><a class="ev" href="#c/${x.proc}/${x.id}"><b>${esc(procName(x.proc) || short(x.proc))}</b> <span class="muted">#${x.id}</span></a>${x.covers.length > 1 ? `<small>${T('{n} miners', { n: fmt(x.covers.length) })}</small>` : ''}</td>
       <td>${esc(x.task)}<small class="tname">${taskName(x)}</small></td>
       <td>${verdictTag(x)}<small>${x.verdict === 'failed' ? failAt(x) : x.verdict === 'certified' ? T('Matches on every checked input') : T('The reference is constant: verdict withheld')}</small>${x.proof ? `<small><a href="${proofUrl(x)}" target="_blank" rel="noopener">${T('On-chain proof')}</a></small>` : ''}</td>
       <td>${checkedText(x)}</td><td>${own(x)}</td><td>${dayOf(x)}</td><td><a href="${jsonUrl(x)}" target="_blank" rel="noopener">JSON</a>${recUrl(x) ? ` · <a href="${recUrl(x)}" target="_blank" rel="noopener">${T('on-chain')}</a>` : ''}</td></tr>`).join('');
     const btn = (f, label) => `<button type="button" data-cf="${f}" aria-pressed="${certFilter === f}">${label}</button>`;
-    el.innerHTML = `${finding}${specs}${registry}
-      <section><div class="sec-head"><h2>${T('Every certificate')}</h2><p class="label">${T('Issued on a local test chain: they are computed off-chain and cost nothing.')}</p></div>
-        <div class="filters" id="certFilters">${btn('all', T('All'))}${btn('failed', T('Fail'))}${btn('certified', T('Certified'))}${btn('unsound-reference', T('Unsound reference'))}</div>
-        <div class="log"><table class="certtable"><thead><tr><th>${T('Miner')}</th><th>${T('Challenge')}</th><th>${T('Verdict')}</th><th>${T('Checked')}</th><th>${T('Owner')}</th><th>${T('Issued')}</th><th>${T('File')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-        ${list.length > certLimit ? `<div class="row"><button type="button" class="btn" id="certMore">${T('Show {n} more', { n: fmt(Math.min(100, list.length - certLimit)) })}</button><button type="button" class="btn" id="certAll">${T('Show all {n}', { n: fmt(list.length) })}</button></div>` : ''}
-        <p class="label">${T('Unsound reference: FabX\'s own reference gives the same output on every test, so no verdict can be trusted. Each file holds every number behind its verdict.')}</p></section>`;
-    for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => { certFilter = b.dataset.cf; certLimit = 100; renderCerts(); };
+    el.innerHTML = `${finding}
+      <section><div class="sec-head"><h2>${T('Every certificate')}</h2>
+        <div class="filters" id="certFilters">${btn('all', T('All'))}${btn('failed', T('Fail'))}${btn('certified', T('Certified'))}${btn('unsound-reference', T('Unsound reference'))}</div></div>
+        <div class="log"><table class="certtable stack"><thead><tr><th>${T('Miner')}</th><th>${T('Challenge')}</th><th>${T('Verdict')}</th><th>${T('Checked')}</th><th>${T('Owner')}</th><th>${T('Issued')}</th><th>${T('File')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${list.length > certLimit ? `<div class="row"><button type="button" class="btn" id="certMore">${T('Show {n} more', { n: fmt(Math.min(100, list.length - certLimit)) })}</button><button type="button" class="btn" id="certAll">${T('Show all {n}', { n: fmt(list.length) })}</button></div>` : ''}</section>
+      <div class="folds"><details class="fold"${certOpen ? ' open' : ''} id="certMoreInfo"><summary>${T('Numbers and method')}</summary>${specs}${registry}
+        <p class="label">${T('Issued on a local test chain: they are computed off-chain and cost nothing.')}</p>
+        <p class="label">${T('Unsound reference: FabX\'s own reference gives the same output on every test, so no verdict can be trusted. Each file holds every number behind its verdict.')}</p></details></div>`;
+    $('certMoreInfo').ontoggle = (e) => { certOpen = e.target.open; };
+    for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => { certFilter = b.dataset.cf; certLimit = 25; renderCerts(); };
     const more = $('certMore'), all = $('certAll');
     if (more) more.onclick = () => { certLimit += 100; renderCerts(); };
     if (all) all.onclick = () => { certLimit = Infinity; renderCerts(); };
@@ -6349,25 +6465,28 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
     const runCards = runs.length ? runs.map((r) => `<div class="card">
       <div class="top"><h3>${T('Job {id} <span class="dim">on {net}</span>', { id: r.jobId, net: esc((runsDoc.networks && runsDoc.networks[r.chainId] && runsDoc.networks[r.chainId].name) || T('chain {id}', { id: r.chainId })) })}</h3>${tag(r.status === 'final' ? 'final' : 'running')}</div>
       <p class="muted">${esc(TD(r.what || ''))}</p>
-      <dl class="kv"><dt>${T('Beats')}</dt><dd>${fmt(r.beats)}</dd><dt>${T('Steps committed')}</dt><dd>${fmt(r.steps || 0)}</dd><dt>${T('Fee · bond')}</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>${T('Disputes')}</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${T('{n} transactions', { n: fmt(r.disputeTxs) })})` : ''}</dd>` : ''}<dt>${T('Contract')}</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
-      ${r.outcome ? `<p class="muted">${esc(TD(r.outcome))}</p>` : ''}${txChips(r.txs, r.chainId)}</div>`).join('') : `<div class="card"><div class="top"><h3>${T('Not run yet')}</h3>${tag('queued')}</div><p class="muted">${T('Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.')}</p></div>`;
+      ${r.outcome ? `<p class="muted">${esc(TD(r.outcome))}</p>` : ''}
+      <details class="txfold"><summary>${T('Details')}</summary><dl class="kv"><dt>${T('Beats')}</dt><dd>${fmt(r.beats)}</dd><dt>${T('Steps committed')}</dt><dd>${fmt(r.steps || 0)}</dd><dt>${T('Fee · bond')}</dt><dd>${esc(r.fee || '?')} · ${esc(r.bond || '?')} OKB</dd>${r.disputes ? `<dt>${T('Disputes')}</dt><dd>${fmt(r.disputes)}${r.disputeTxs ? ` (${T('{n} transactions', { n: fmt(r.disputeTxs) })})` : ''}</dd>` : ''}<dt>${T('Contract')}</dt><dd><a href="${explorer(r.chainId)}/address/${esc(r.overclock)}" target="_blank" rel="noopener">${short(r.overclock)}</a></dd></dl>
+      ${txChips(r.txs, r.chainId)}</details></div>`).join('') : `<div class="card"><div class="top"><h3>${T('Not run yet')}</h3>${tag('queued')}</div><p class="muted">${T('Nothing has run this circuit. When the runner reaches it, its job, result and transactions appear here.')}</p></div>`;
     const certCard = bundleOf(c).map((x) => bundleCard(x, c)).join('') + (certs.length ? certs.map((x) => `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag ${x.status === 'certified' ? 'ok' : 'bad'}">${x.status === 'certified' ? T('Certified') : T('Failed')}</span></div>
       <p class="muted">${x.mismatches === 0 ? T('This design matched its reference on all {n} inputs, settled as an Overclock job.', { n: fmt(x.inputs) }) : T('{m} mismatch{es} in {n} inputs', { m: fmt(x.mismatches), es: x.mismatches > 1 ? 'es' : '', n: fmt(x.inputs) }) + (x.firstFailingInput ? T('; first failing input {input}', { input: esc(x.firstFailingInput) }) : '') + T('.')}</p>
       <dl class="kv">${x.reference ? `<dt>${T('Reference')}</dt><dd>${esc(x.reference.name || short(x.reference.processor))} #${x.reference.id}</dd>` : ''}<dt>${T('Inputs checked')}</dt><dd>${fmt(x.inputs)}</dd><dt>${T('Mismatches')}</dt><dd>${fmt(x.mismatches)}</dd>${x.runId ? `<dt>${T('Job')}</dt><dd>${esc(x.runId)}</dd>` : ''}</dl>${txChips(x.txs, x.chainId || chain)}</div>`).join('')
       : bundleOf(c).length ? '' : `<div class="card"><div class="top"><h3>${T('Certificate')}</h3><span class="tag same">${T('None yet')}</span></div><p class="muted">${T('A certificate says a design matches its reference on every input, settled on X Layer as a finalized job anyone can read. None has been issued for this circuit')}${c.kind === 'miner' ? T('; miner certificates are issued per shape, and this shape has {n} circuit{s}', { n: fmt(peers), s: plural(peers) }) : ''}${T('.')}</p></div>`);
-    const verdictFirst = bundleOf(c).length > 0, certSection = `<section><div class="sec-head"><h2>${T('Certificate')}</h2></div>${certCard}</section>`;
+    const verdictFirst = bundleOf(c).length > 0;
+    // one line on what it is, then the verdict or the run; the numbers, the cost and the addresses behind one tap
+    const lead = verdictFirst ? '' : `<p>${esc(what)}</p>`;
+    const share = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
     el.innerHTML = `
-      <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>
-        <p class="label"><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${short(c.cpu)}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</p></div>
-      <div class="specs"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
-      <section><div class="sec-head"><h2>${T('What it is')}</h2></div><div class="card"><p>${esc(what)}</p><dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><code>${c.cpu}</code></dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd></dl>
-        <div class="row"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a></div></div></section>
-      ${verdictFirst ? certSection : ''}
+      <div class="intro"><a class="back" href="#floor">${T('← The Floor')}</a><div class="titlerow"><h1>${esc(c.name || short(c.cpu))} <span class="dim">#${c.id}</span></h1>${tag(st)}</div>${lead}</div>
+      ${verdictFirst ? certCard : ''}
       ${c.viaCert ? '' : `<section><div class="sec-head"><h2>${T('Current state')}</h2></div>${runCards}</section>`}
-      ${verdictFirst ? '' : certSection}
-      ${c.viaCert ? '' : `<section><div class="sec-head"><h2>${T('Direct cost vs Overclock')}</h2></div><div class="card">${costs(c, run)}</div></section>`}
-      <section><div class="sec-head"><h2>${T('Share')}</h2></div><div class="card"><div class="row"><code class="grow" id="shareUrl">${esc(url)}</code></div>
-        <div class="row"><button type="button" class="btn" id="shareCopy">${T('Copy link')}</button><a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}" target="_blank" rel="noopener">${T('Post on X')}</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div></section>`;
+      ${verdictFirst ? '' : certCard}
+      <div class="share"><a class="btn" href="#try?cpu=${c.cpu}&id=${c.id}&beats=${c.nState ? 1000 : 1}">${T('Run it in your browser')} <span class="arr">→</span></a><div class="links"><button type="button" id="shareCopy">${T('Copy link')}</button><a href="${share}" target="_blank" rel="noopener">${T('Post on X')}</a><a href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a></div></div>
+      <div class="folds"><details class="fold"><summary><h2>${T('What it is')}</h2></summary>
+        <div class="specs mini"><div class="spec"><span class="v">${fmt(c.gates)}</span><span class="label">${T('gates per beat')}</span></div><div class="spec"><span class="v">${fmt(c.nState)}</span><span class="label">${T('state bits')}</span></div><div class="spec"><span class="v">${run ? fmt(run.beats) : '0'}</span><span class="label">${T('beats run')}</span></div><div class="spec"><span class="v">${run ? big(runs.filter((r) => r.status === 'final').reduce((s, r) => s + (r.steps || 0), 0)) : '0'}</span><span class="label">${T('steps settled')}</span></div></div>
+        ${verdictFirst ? `<p>${esc(what)}</p>` : ''}
+        <dl class="kv"><dt>${T('Owner')}</dt><dd>${owner}</dd><dt>${T('Processor')}</dt><dd><a href="${EXPLORER}/address/${c.cpu}" target="_blank" rel="noopener">${c.cpu}</a>${c.inCensus ? '' : ' · ' + T('not in the census snapshot')}</dd><dt>${T('Circuit')}</dt><dd>#${c.id}</dd><dt>${T('Link')}</dt><dd><code id="shareUrl">${esc(url)}</code></dd></dl></details>
+      ${c.viaCert ? '' : `<details class="fold"><summary><h2>${T('Direct cost vs Overclock')}</h2></summary>${costs(c, run)}</details>`}</div>`;
   }
 
   // ------------------------------------------------------------ owner lookup
@@ -6395,14 +6514,14 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
     const certs = [...mine.flatMap((c) => certsOf(c).filter((x) => x.status === 'certified').map((x) => [c, 'certified', x.inputs, x.mismatches])),
       ...mine.flatMap((c) => bundleOf(c).filter((x) => isOwn(x, c)).map((x) => [c, VERDICT[x.verdict], x.allInputs || x.official.total, x.mismatches]))];
     const SHOW = 50, more = mine.length - SHOW;
-    const row = (c) => `<tr><td><a class="ev" href="${circuitHref(c)}"><b>${esc(c.name || short(c.cpu))}</b> <span class="muted">#${c.id}</span></a></td><td class="num">${fmt(c.gates)}</td><td class="num">${fmt(c.nState)}</td><td>${tag(statusOf(c))}</td></tr>`;
+    const row = (c) => `<tr><td><a class="ev" href="${circuitHref(c)}"><b>${esc(c.name || short(c.cpu))}</b> <span class="muted">#${c.id}</span></a></td><td class="num" data-k="${T('Gates')}">${fmt(c.gates)}</td><td class="num" data-k="${T('State bits')}">${fmt(c.nState)}</td><td>${tag(statusOf(c))}</td></tr>`;
     out.innerHTML = `
-      <div class="specs"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">${T('circuits found')}</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">${T('runs')}</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">${T('queued')}</span></div></div>
+      <div class="specs mini"><div class="spec"><span class="v">${fmt(mine.length)}</span><span class="label">${T('circuits found')}</span></div><div class="spec"><span class="v">${fmt(runs.length)}</span><span class="label">${T('runs')}</span></div><div class="spec"><span class="v">${fmt(certs.length)}</span><span class="label">${T('certificates')}</span></div><div class="spec"><span class="v">${fmt(by.queued)}</span><span class="label">${T('queued')}</span></div></div>
       <section><div class="sec-head"><h2>${T('Your circuits')}</h2><p class="label"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${short(addr)}</a></p></div>
-        <div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Gates')}</th><th class="num">${T('State bits')}</th><th>${T('Status')}</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
+        <div class="log"><table class="trylist stack"><thead><tr><th>${T('Circuit')}</th><th class="num">${T('Gates')}</th><th class="num">${T('State bits')}</th><th>${T('Status')}</th></tr></thead><tbody id="ownerRows">${mine.slice(0, SHOW).map(row).join('')}</tbody></table></div>
         ${more > 0 ? `<div class="row"><button type="button" id="ownerMore">${T('Show the other {n}', { n: fmt(more) })}</button></div>` : ''}</section>
-      ${runs.length ? `<section><div class="sec-head"><h2>${T('Runs')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Job')}</th><th>${T('Result')}</th><th class="num">${T('Gas, Overclock vs direct')}</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-      ${certs.length ? `<section><div class="sec-head"><h2>${T('Certificates')}</h2></div><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Verdict')}</th><th class="num">${T('Inputs checked')}</th><th class="num">${T('Mismatches')}</th></tr></thead><tbody>${certs.map(([c, v, inputs, mism]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${tag(v)}</td><td class="num">${fmt(inputs)}</td><td class="num">${fmt(mism)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+      ${runs.length || certs.length ? '<div class="folds">' : ''}${runs.length ? `<details class="fold"><summary><h2>${T('Runs')}</h2><span class="label">${fmt(runs.length)}</span></summary><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Job')}</th><th>${T('Result')}</th><th class="num">${T('Gas, Overclock vs direct')}</th></tr></thead><tbody>${runs.map(([c, r]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${r.jobId}</td><td>${tag(r.status === 'final' ? 'final' : 'running')}</td><td class="num">${r.gas && r.gas.honestPath ? fmt(r.gas.honestPath) : '?'} vs ${r.directGas ? fmt(r.directGas) : '?'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      ${certs.length ? `<details class="fold"><summary><h2>${T('Certificates')}</h2><span class="label">${fmt(certs.length)}</span></summary><div class="log"><table class="trylist"><thead><tr><th>${T('Circuit')}</th><th>${T('Verdict')}</th><th class="num">${T('Inputs checked')}</th><th class="num">${T('Mismatches')}</th></tr></thead><tbody>${certs.map(([c, v, inputs, mism]) => `<tr><td><a class="ev" href="${circuitHref(c)}">${esc(label(c))}</a></td><td>${tag(v)}</td><td class="num">${fmt(inputs)}</td><td class="num">${fmt(mism)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}${runs.length || certs.length ? '</div>' : ''}`;
     const btn = $('ownerMore');
     if (btn) btn.addEventListener('click', () => { $('ownerRows').innerHTML = mine.map(row).join(''); btn.remove(); });
   }
@@ -6588,7 +6707,7 @@ var OCCheat=(()=>{var le=Object.defineProperty;var Vn=Object.getOwnPropertyDescr
     $('play').textContent = timer ? T('Pause') : T('Play');
 
     // TapeOut setup
-    if (run.mode === 'live') $('replayIntro').textContent = T('The first Overclock job on X Layer mainnet: {beats} generations of Conway\'s Game of Life on an {w}×{h} board taped out on TapeOut. A cheating operator flipped one NAND in one cell. One transaction proved it.', { beats: run.beats, w: W, h: H });
+    if (run.mode === 'live') $('replayIntro').textContent = T('The first Overclock job on X Layer mainnet: {beats} generations of Game of Life on an {w}×{h} TapeOut board. A cheat flipped one gate. One transaction proved it.', { beats: run.beats, w: W, h: H });
     if (run.mode === 'live') $('gasNote').textContent = T('Gas on X Layer mainnet. Direct is {src}, estimated; the rest are real transactions. Log scale.', { src: TD(run.directSource ?? 'running every gate') });
     if (run.addresses) {
       const where = run.mode === 'live' ? T('X Layer mainnet, chain {chain}, from block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : run.realTapeOut ? T('X Layer mainnet fork, chain {chain}, block {block}, real TapeOut contracts', { chain: run.chainId, block: fmt(run.startBlock) }) : T('local EVM with a TapeOut-shaped stand-in (fork run pending)');
