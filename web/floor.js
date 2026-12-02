@@ -130,7 +130,7 @@
       html += `<section class="group"><div class="sec-head"><h2>${T('Miners, by shape')}</h2><p class="label">${T('{n} FabX miner circuits in {shapes} shapes. One certificate can cover a whole shape.', { n: fmt(miners.length), shapes: fmt(groups.length) })}</p></div>`
         + groups.map((g) => {
           const c0 = g[0], done = g.filter((c) => statusOf(c) === 'certified').length;
-          return `<div class="shape"><div class="shapehead"><b>${T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
+          return `<div class="shape"><div class="shapehead"><b>${c0.gates === 1 ? T('1 gate') : T('{n} gates', { n: fmt(c0.gates) })}</b><span class="muted">${T('{a} in · {b} out · {c} state bits', { a: fmt(c0.nIn), b: fmt(c0.nOut), c: fmt(c0.nState) })}</span><span class="label">${T('{n} circuit{s}', { n: fmt(g.length), s: g.length > 1 ? 's' : '' })}${done ? T(' · {n} certified', { n: fmt(done) }) : ''}</span></div><div class="cells">${g.map(cell).join('')}</div></div>`;
         }).join('') + '</section>';
     }
     $('floorGrid').innerHTML = html;
@@ -255,9 +255,9 @@
     const beatGas = c.gates * GAS_PER_GATE;
     const perBlock = Math.floor(BLOCK_GAS / beatGas);
     const reach = beatGas > BLOCK_GAS ? T('One beat costs {n} blocks of gas: TapeOut can\'t run it even once in a transaction.', { n: (beatGas / BLOCK_GAS).toFixed(2) }) : T('TapeOut can run {n} beat{s} in a block.', { n: fmt(perBlock), s: plural(perBlock) });
-    const shape = { gates: fmt(c.gates), nIn: fmt(c.nIn), s1: c.nIn === 1 ? '' : 's', nOut: fmt(c.nOut), s2: c.nOut === 1 ? '' : 's', nState: fmt(c.nState) };
+    const shape = { gates: fmt(c.gates), s0: c.gates === 1 ? '' : 's', nIn: fmt(c.nIn), s1: c.nIn === 1 ? '' : 's', nOut: fmt(c.nOut), s2: c.nOut === 1 ? '' : 's', nState: fmt(c.nState) };
     const what = [
-      c.nState ? T('{gates} gates, {nIn} input{s1}, {nOut} output{s2}, {nState} bits of state: a machine that takes a step per beat.', shape) : T('{gates} gates, {nIn} input{s1}, {nOut} output{s2}, no state: one evaluation answers it.', shape),
+      c.nState ? T('{gates} gate{s0}, {nIn} input{s1}, {nOut} output{s2}, {nState} bits of state: a machine that takes a step per beat.', shape) : T('{gates} gate{s0}, {nIn} input{s1}, {nOut} output{s2}, no state: one evaluation answers it.', shape),
       reach,
       c.kind === 'miner' ? T('A FabX miner design: {n} circuit{s} on X Layer {have} exactly this shape.', { n: fmt(peers), s: plural(peers), have: peers > 1 ? 'have' : 'has' }) : peers > 1 ? T('{n} circuits on X Layer share this shape.', { n: fmt(peers) }) : '',
     ].filter(Boolean).join(sp());
