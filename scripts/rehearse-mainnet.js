@@ -499,7 +499,8 @@ const stateFile = join(dir, 'attest.state.json'), snapFile = join(dir, 'attest.s
 const attestArgs = ['--registry', registry, '--mainnet', '--yes', '--dir', certsDir, '--batch', '20', '--state', stateFile, '--snapshot', snapFile, ...(onlyIds ? ['--only', onlyIds.join(',')] : [])];
 const tAttest = Date.now();
 const filed = await runScript('attest-certificates.js', attestArgs, certKey);
-check('attest-certificates.js files the certificates', filed.code === 0 && /filed \d+ records/.test(filed.out), filed.out.trim().split('\n').slice(-2, -1)[0] ?? filed.out.slice(-300));
+if (filed.code !== 0) console.error(filed.out.split('\n').filter((l) => /error|Error|reason|data|message|code/.test(l)).slice(0, 30).join('\n'));
+check('attest-certificates.js files the certificates', filed.code === 0 && /filed \d+ records/.test(filed.out), filed.out.trim().split('\n').slice(-4).join(' | ').slice(-600));
 const attState = JSON.parse(readFileSync(stateFile, 'utf8'));
 const attIds = attState.batches.flatMap((b) => b.ids);
 const attGas = attState.batches.reduce((a, b) => a + b.gas, 0);
