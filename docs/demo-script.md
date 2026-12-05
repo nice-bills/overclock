@@ -1,64 +1,73 @@
-# Overclock demo film: script and shot list (v1, superseded)
+# Overclock demo video: script and shot list
 
-> **Superseded by [film-script.md](film-script.md)**, which is shaped around the Floor and certificates and
-> uses the v2 numbers. This file is the v1 film, built on the three mainnet runs; its clips are still valid
-> source material for shots that show the v1 mainnet transactions.
+**Length: 2:45** (15 s spare under the 3-minute limit). About 340 spoken words at a calm pace. The first 20 seconds give the problem and the payoff; the rest proves it, live.
 
-Target length 2:55, just under the recommended 3 minutes. About 420 words of voiceover at a brisk pace.
-Every on-chain clip comes from the mainnet run in [mainnet-run.md](mainnet-run.md), so nothing in the
-film is a simulation except the one shot that says so.
+Replaces the earlier v1 film script. [film-script.md](film-script.md) and [film-plan.md](film-plan.md) are older drafts; use this one.
 
-## Before recording
+## Rules for recording
 
-- Browser at 1920×1080, 125% zoom, dark theme. OKLink tabs open for the transactions below, in order.
-- The site has three views: the landing page at https://overclock-board.onrender.com (an animated chip that loops
-  through a job, a claim, a challenge and the halving), the live job board at `/#board`, and the
-  replay at `/#replay`. Open the board once before recording so the hosted page is awake and has
-  loaded every job.
-- A terminal with a large font (20pt+) in the repo, and Claude Code with the Overclock plugin
-  installed, pointed at `https://rpc.xlayer.tech`.
-- Record each shot separately; the voiceover is recorded last against the cut.
+- **Say only what is true on the day.** Overclock v2 is on X Layer mainnet; jobs posted from the phone and "Catch a cheat" run on X Layer **testnet** (free test OKB, a 2-minute window). Mainnet's window is 1 hour, too long for a video. Say "testnet" out loud whenever it is on screen.
+- Before recording, check the mainnet certificate count on OKLink and replace the number in shot 9 if it differs. <!-- VERIFY count -->
+- Burn a caption onto every number; many judges watch muted. English captions, with a 简体中文 subtitle track.
+- Phone shots: screen recording at 1080×2340, notifications off. Desktop shots: 1920×1080, browser zoom 125%.
 
 ## Script
 
-| # | Time | On screen | Voiceover |
+| # | Time | On screen | Spoken line |
 |---|---|---|---|
-| 1 | 0:00–0:12 | Black, then the 8×8 Life board playing in the replay (`/#replay`). Caption: **441,085,640 gas**. | "This is Game of Life, taped out on TapeOut as 3,712 NAND gates. Running 40 generations on-chain takes four hundred and forty million gas. That's more than two full X Layer blocks. It can't be sent." |
-| 2 | 0:12–0:22 | Terminal: `eth_estimateGas` for one `step()` call, 11.0M per generation, then the 210M block limit. | "Every big TapeOut machine hits this wall: CPUs, games with memory, circuit-AI. ZK proofs help for stateless circuits, but they can't handle LATCH." |
-| 3 | 0:22–0:32 | Landing page (overclock-board.onrender.com): the headline "Run circuits too big for the chain." and the chip animating one loop: beats, claim, challenge, halving to one gate. | "Overclock runs them anyway. Off-chain, with a bond, and a one-gate check if anyone lies." |
-| 4 | 0:32–0:47 | Job board (`/#board`): job 0 in the Jobs list, status final. Then OKLink: [postJob](https://www.oklink.com/x-layer/tx/0x8c75adfb5da685237bc456ccdeba59ae207c365434b73ba1130aaa4a0971bf2c). Highlight circuit #5 and processor `0xb00f…5971`. | "Here's the job on X Layer mainnet: circuit number five, forty generations, a small fee. An operator runs it off-chain with a bit-exact TapeOut evaluator and claims the result with a bond." |
-| 5 | 0:47–1:00 | Mainnet replay (`/#replay`), "The lie, in generation 25": the cheat's board next to the honest one; the one wrong cell at generation 25 flashes red. Then OKLink: [the cheat's claim](https://www.oklink.com/x-layer/tx/0xb959394b47e6523f6877da8b00395410cf6c19ab5ef74ac75967b6b867659677). | "This operator is a cheat. It flipped one NAND gate, in generation twenty-five, cell three-two. One step out of a hundred and eighty-one thousand." |
-| 6 | 1:00–1:20 | Job board (`/#board`): game 0 in the Disputes list with its moves. Then the mainnet replay's "Halving 181,840 steps down to one" ladder, 18 rows down to the wrong step. Cut between it and a fast scroll through the 36 reveal and pick transactions in mainnet-run.md. | "A watcher re-runs the job for free and challenges. The cheat reveals its trace in halves; the watcher picks the half that's wrong. Eighteen rounds take a hundred and eighty-one thousand steps down to one." |
-| 7 | 1:20–1:35 | OKLink: [resolveLeaf](https://www.oklink.com/x-layer/tx/0xa4fbe532791e6220310618304ce7f4f908a80411a887986984e0c7819a2a0bff), gas used 347,509, then its internal transfer of the bond to the watcher. | "The contract reads that gate from TapeOut's on-chain netlist, takes its inputs from Merkle proofs, and computes one NAND. The cheat loses its bond." |
-| 8 | 1:35–1:47 | OKLink: [honest claim](https://www.oklink.com/x-layer/tx/0x75779e7f684c3fbe11cd3b68142e726149da990d283c438fb528e784abcd66c9) and [finalize](https://www.oklink.com/x-layer/tx/0x2c45bc0c13bf1a3c2234c98d1fa1665482c6ece5cb55e8b2bc57e50035a863c6). Caption: **441M → 182K gas**. | "An honest operator claims, nobody challenges, and it finalizes. A hundred and eighty-two thousand gas instead of four hundred and forty million." |
-| 9 | 1:47–2:05 | Job board (`/#board`): job 2. The Fibonacci program listing, then OKLink: [CPU finalize](https://www.oklink.com/x-layer/tx/0xf9e3738e5cc9ce905197526b755579d2da0d416b6ba07d5cdbe0a717bfd2ea6d). Caption: **34.3B gas, 163 blocks → 816K gas**. Then `result(2)`: a = 161, b = 225. | "Now a real computer. A 4-bit CPU, taped out on mainnet, running a Fibonacci program for ten thousand beats. Directly, that's a hundred and sixty-three blocks. With Overclock, eight hundred thousand gas, forty-two thousand times less. And a cheat was caught here too." |
-| 10 | 2:05–2:20 | The 8×8 drawing of a 7, then the ten scores with 7 highlighted. OKLink: [digit-net finalize](https://www.oklink.com/x-layer/tx/0xcf992d6a5af2c575b2efa5c205bcae232413121a6e1ecc02230025a2d4021848). Caption: **161,080 gates, circuit #11 by AlephTape**. | "And someone else's circuit: AlephTape's hundred-and-sixty-one-thousand-gate digit net, run exactly as they taped it out. It reads a seven. The cheat said nine, and lost its bond." |
-| 11 | 2:20–2:30 | Claude Code: "Is job 2 on Overclock correct?" The agent calls `get_job` and `verify_claim` and answers. | "Agents can use it too: verify a result before trusting it, buy computation, or run as a watcher and earn." |
-| 12 | 2:30–2:45 | Card: who pays and why. *Machine builders · apps that read results · operators and watchers.* Then: *2% protocol fee on every job that finalizes.* | "Machine builders pay to run what they can't run any other way, every turn their machine takes. Operators and watchers earn fees and bonds. The protocol takes two percent of every job that finalizes." |
-| 13 | 2:45–2:55 | End card: Overclock, the contract address, github.com/nice-bills/overclock, overclock-board.onrender.com. | "Every circuit ever taped out can now run at any size. Overclock, live on X Layer." |
+| 1 | 0:00–0:07 | The Floor (`/#floor`): a grid of hundreds of cells. Caption: **1,071 machines on X Layer a block can't run** | "These machines on X Layer are too big for the chain to run. A thousand and seventy-one of them." |
+| 2 | 0:07–0:14 | Caption over the 8×8 Life board: **441,000,000 gas. A block holds 210,000,000.** | "Running one directly takes two blocks of gas, so nobody can trust a big result on-chain." |
+| 3 | 0:14–0:20 | Caption: **Overclock: 182,000 gas. One wrong gate is enough to prove a lie.** | "Overclock runs it off-chain in two transactions. If anyone lies, one gate on-chain proves it." |
+| 4 | 0:20–0:45 | **Phone.** `overclock-board.onrender.com/#run`. Tap Connect, choose MetaMask, pick the Game of Life with a glider, tap Post. MetaMask opens with the fee; approve. Back in the browser. | "Here it is on a phone. I pick a machine, a Game of Life board, and post it as a job. MetaMask shows the fee, a ten-thousandth of an OKB. One tap. This is X Layer testnet, so the window is short." |
+| 5 | 0:45–1:05 | **Phone.** The job tracker: *posted → claimed → challenge window counting down → final*. The page re-runs the result itself and shows a green check. Speed the wait up 8×, with a clock in the corner. | "An operator picks it up and claims the result with a bond. For the challenge window, anyone can re-run it and object. Nobody does, so it's final. My phone re-ran it too, and the board matches." |
+| 6 | 1:05–1:35 | **Desktop.** `/#run`, "Catch a cheat" (testnet). Tap "Post it with a lying operator". The page shows the claimed board next to the correct one, one cell red. Tap Challenge. The dispute ladder narrows, 16 options a round, down to one NAND gate. The card turns to **Caught** ("Liar's bond slashed: half to you, half to treasury"). | "Now the case that matters. This operator lies about a single cell. My browser spots it and challenges. Each round, the liar reveals sixteen pieces of its work and I pick the one that's wrong. A few rounds take the whole run down to one gate. The contract checks that gate. The liar loses its bond; half of it is mine." |
+| 7 | 1:35–1:50 | OKLink: the Overclock v2 contract on **X Layer mainnet**, `0xDC23…22b5`. Hover on the contract creation tx and its block. Then `deployments/196.json` in the repo: 1 h window, 5 min moves, 0.01 OKB bond. | "The same contract is live on X Layer mainnet. On mainnet the challenge window is an hour and every dispute move has a five-minute deadline. Its source is in the repository." |
+| 8 | 1:50–2:00 | OKLink: v1 mainnet job 0's `resolveLeaf` transaction, gas 347,509, and the bond transfer. Caption: **v1, mainnet: 3 jobs, 3 cheats caught** | "And it has worked on mainnet before: the first version ran three jobs there and caught a cheat in every one." |
+| 9 | 2:00–2:20 | `/#certs`, then miner **#4890**'s certificate: GC-013, *verified by FabX*, verdict **failed**, failing input `0x00`, expected 1, got 0. Tap "On-chain record": OKLink shows the record in the mainnet registry `0x4286…e276`. Caption: **7,027 miners checked · 80 marked verified don't match FabX's reference · 1,317 verdicts on mainnet** | "The same engine checks FabX miners. FabX calls a miner verified after a few test vectors. We checked all seven thousand: eighty verified miners don't match FabX's own reference. This one always outputs zero. Every verdict is filed on X Layer mainnet." |
+| 10 | 2:20–2:35 | Claude (claude.ai, Overclock connector `overclock-mcp-mainnet.onrender.com/mcp`). Type: *"Is FabX miner 2346 correct?"* The agent calls `certify` and answers: fails official vector 17 at cycle 4. | "Agents can use it too. I ask Claude if a miner is correct. It calls Overclock and gets the exact vector that fails. No keys: to spend, it sends me a wallet link." |
+| 11 | 2:35–2:45 | End card: **Overclock**. *Run what the chain can't. Prove any wrong gate.* `overclock-board.onrender.com` · `github.com/nice-bills/overclock` · v2 on X Layer mainnet `0xDC23…22b5`. Logos: X Layer, TapeOut, FabX. | "Overclock. Run what the chain can't, and trust the result. Live on X Layer." |
 
-## Shot list
+## Shot checklist
 
-| Shot | Source | How to capture | Notes |
-|---|---|---|---|
-| A. Board animation | `/#replay` (mainnet run) | Screen capture, 8 s | Crop to the board; no browser chrome |
-| B. Gas wall | Terminal | `cast estimate` or the line from `scripts/demo.js --live` that printed 11.0M per generation | Keep the 210M block limit on screen |
-| C. Landing | Hosted landing page | Screen capture of one full chip loop | Wait for the gas figures to finish counting up |
-| D. Job board, then postJob | `/#board`, then OKLink | Screen capture of job 0 in the Jobs list, then a slow scroll to the tx input data | Zoom on circuit ID and processor |
-| E. Cheat vs honest board | `/#replay` | Screen capture | The single red cell is the money shot; hold it 2 s |
-| F. Cheat's claim | OKLink | Screen capture | |
-| G. Bisection | `/#board` Disputes, `/#replay` ladder, mainnet-run.md | Screen capture, then a 3 s scroll of the tx table | Speed the scroll up 4×, no audio |
-| H. resolveLeaf | OKLink | Screen capture of gas used and internal transactions | Circle 347,509 and the bond transfer |
-| I. Honest claim and finalize | OKLink | Screen capture | |
-| J. CPU | `/#board`, OKLink, terminal | Job 2 on the board; the program listing from docs/headline-demos.md; decode `result(2)` | Hold the 34.3B → 816K caption 2 s |
-| J2. Digit net | Editor, OKLink | The drawing and score row from docs/headline-demos.md; the finalize tx | Credit AlephTape on screen |
-| K. Agent | Claude Code | Screen capture of one real prompt and answer | Read-only tools, no wallet configured |
-| L. Who pays card | Editor | Static, three short lines | Same font as the site |
-| M. End card | Editor, or the landing page | Static | Contract address in monospace |
+| Shot | Where | Notes |
+|---|---|---|
+| 1 | `/#floor`, desktop | Let the grid settle before recording; slow zoom in |
+| 2–3 | `/#replay`, desktop | Board animation behind the captions |
+| 4–5 | `/#run`, phone with MetaMask and a little test OKB | Faucet: https://www.okx.com/xlayer/faucet. Check the page says X Layer Testnet before tapping Post |
+| 6 | `/#run` "Catch a cheat", desktop | Needs the lying-demo operator running (today only on the laptop: [whats-left.md](whats-left.md) item 8). Hold the red cell for 2 s; no music under the one-gate moment |
+| 7 | https://www.oklink.com/x-layer/address/0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5 | Show "Contract creation" and the block number 77,725,119 |
+| 8 | https://www.oklink.com/x-layer/tx/0xa4fbe532791e6220310618304ce7f4f908a80411a887986984e0c7819a2a0bff | Circle 347,509 and the internal transfer |
+| 9 | `/#certs` then the #4890 card | Needs the site built with the mainnet registry; otherwise the record link opens testnet, so say "testnet" |
+| 10 | claude.ai with the Overclock connector | Read-only, no wallet. Record one real prompt and answer, no edits |
+| 11 | Static card | Sponsor logos from each sponsor's official brand files |
 
-## Edit notes
+## YouTube
 
-- Captions on every number; many judges will watch muted.
-- No music under shots 7 and 8, so the one-gate moment lands.
-- Export 1080p, H.264, under 100 MB. Upload unlisted to YouTube and link it in the README and the form.
-- A 简体中文 subtitle track is worth the hour: the TapeOut community is largely Chinese-speaking.
+**Title (61 characters):** Overclock: run TapeOut circuits too big for X Layer, and trust them
+
+**Description:**
+
+```
+Some TapeOut circuits are too big to run in one X Layer block, so nobody can trust a big result on-chain. Overclock runs them off-chain with a bond, and if anyone lies, one gate checked on-chain proves it and the liar loses its bond.
+
+Live on X Layer mainnet:
+Overclock v2: https://www.oklink.com/x-layer/address/0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5
+Certificates registry: https://www.oklink.com/x-layer/address/0x42861bC46Fa0FD28C551f13027B29038267be276
+
+0:00 The problem: machines the chain can't run
+0:20 Running a job from a phone (X Layer testnet)
+0:45 The job tracker
+1:05 Catch a cheat: the liar slashed (testnet)
+1:35 The contract on X Layer mainnet
+2:00 FabX miners marked verified that fail
+2:20 An AI agent asks Overclock
+2:35 Links
+
+Try it: https://overclock-board.onrender.com
+Code (MIT): https://github.com/nice-bills/overclock
+Built for X Layer × TapeOut "TapeOut Accelerate".
+```
+
+**Tags:** X Layer, TapeOut, FabX, optimistic execution, fraud proof, OKX, MCP, onchain circuits
+
+**Thumbnail idea (1280×720):** left half, the 8×8 Life board with one cell glowing red; right half, in large white type on near-black, **"1 wrong gate. Caught."**, with a small line underneath, *Live on X Layer mainnet*. Overclock wordmark top left. Readable at phone size: no more than 6 words of large type.
