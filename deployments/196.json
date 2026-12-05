@@ -1,12 +1,45 @@
 {
  "chainId": 196,
- "overclock": "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
- "tx": "0x9233c8513265da20893b49a276dc744fde098ea8525175c3f5c6b2442037ea3a",
- "block": 73578388,
- "gas": 3654075,
- "bond": "1000000000000000",
- "window": 600,
+ "overclock": "0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5",
+ "tx": "0x91ba84fef3c9f1365d18f4383688addfd77aab404f91cd3b6db18191608fb8fc",
+ "block": 77725119,
+ "gas": 5176900,
+ "bond": "10000000000000000",
+ "window": 3600,
+ "moveTime": 300,
  "factory": "0x1f09daefa827f02cbb40967cc91b259763760761",
  "treasury": "0xA9B480C2694aa3F16cd109FCD2C91aCbf3BC689F",
- "feeBps": 200
+ "feeBps": 200,
+ "bondBps": 10000,
+ "maxLeafGas": 16000000,
+ "runner": "0x0000000000000000000000000000000000000000",
+ "machines": {
+  "life": {
+   "processor": "0xb00f10bb4b2f32c561bf90e205e543d0a2395971",
+   "circuitId": 5
+  },
+  "cpu": {
+   "processor": "0xb00f10bb4b2f32c561bf90e205e543d0a2395971",
+   "circuitId": 6
+  }
+ },
+ "retired": {
+  "chainId": 196,
+  "overclock": "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
+  "tx": "0x9233c8513265da20893b49a276dc744fde098ea8525175c3f5c6b2442037ea3a",
+  "block": 73578388,
+  "gas": 3654075,
+  "bond": "1000000000000000",
+  "window": 600,
+  "factory": "0x1f09daefa827f02cbb40967cc91b259763760761",
+  "treasury": "0xA9B480C2694aa3F16cd109FCD2C91aCbf3BC689F",
+  "feeBps": 200
+ },
+ "certificates": {
+  "address": "0x42861bC46Fa0FD28C551f13027B29038267be276",
+  "tx": "0x8572f94e4b4e79c007fbc334b9b8f37cbcd7cd39afb892dee0a493df9d4a7a3b",
+  "block": 77725131,
+  "gas": 712189,
+  "checkNetlist": true
+ }
 }
