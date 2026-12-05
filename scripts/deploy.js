@@ -5,7 +5,7 @@
 //     [--bond-bps 10000] [--runner 0x... | --no-runner] [--factory 0x...] [--treasury 0x...] [--fee-bps 200]
 //     [--max-leaf-gas 16000000] [--other-factory] [--yes]
 // --window is how long after a claim anyone may challenge it; --move-time is the deadline for each move
-// inside a dispute (default: the whole window; mainnet wants it chosen, at least 120 s). Both immutable.
+// inside a dispute (default: the whole window; mainnet wants it chosen, at least 300 s). Both immutable.
 // --runner is the one address that may post forced errors (Overclock.commitForced); default none.
 // On X Layer mainnet (chain 196) the deploy refuses a window under an hour, and wants --runner or an
 // explicit --no-runner (review R-12), an explicit --treasury, an explicit --bond of at least 0.01 OKB (review-2 N-6) and a
