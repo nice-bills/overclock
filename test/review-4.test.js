@@ -115,7 +115,9 @@ test('the default Overclock address comes from deployments/196.json (tapeout.js,
   execFileSync('node', [join(root, 'scripts/build-web.js')], { cwd: dir });
   const html = readFileSync(join(dir, 'web/overclock.html'), 'utf8');
   assert.ok(html.includes(`const DEFAULT = '${NEW}';`) && html.includes('const DEFAULT_BLOCK = 99999999;'));
-  assert.ok(html.includes(`x-layer/address/${NEW}`) && html.includes('0x1234…7890'));
+  assert.ok(html.includes(`x-layer/address/${NEW}`), 'the explorer link follows the deployment');
+  const old = `${dep.overclock.slice(0, 6)}…${dep.overclock.slice(-4)}`;
+  assert.ok(!html.includes(old), 'no short label of the old address is left (the landing chip, when it has one, shows the new one)');
 });
 
 // P2-2. The runner writes runs.json after its transactions: on a real chain it waits for 2 confirmations.
