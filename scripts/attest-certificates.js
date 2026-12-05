@@ -189,7 +189,8 @@ async function writeSnapshot() {
   const target = opts.snapshot ?? (chainId === TESTNET ? join(ROOT, 'docs/certificates-on-chain.json') : null);
   if (!target) return; // only the testnet run writes the site's snapshot by default
   const file = resolve(target);
-  const from = Math.min(...[...state.batches.map((b) => b.block), dep.certificates?.block ?? Infinity].filter(Number.isFinite));
+  // another registry's deploy block says nothing about this one
+  const from = Math.min(...[...state.batches.map((b) => b.block), (dep.certificates?.address?.toLowerCase() === registry?.toLowerCase() ? dep.certificates.block : Infinity)].filter(Number.isFinite));
   const events = await queryLogs(c, c.filters.Attested(attester), Number.isFinite(from) ? from : 0);
   const batches = [], index = new Map(), records = {};
   for (const e of events.sort((x, y) => x.blockNumber - y.blockNumber || x.index - y.index)) {
