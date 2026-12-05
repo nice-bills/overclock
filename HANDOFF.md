@@ -157,8 +157,8 @@ In rough priority order. Steps 1, 2 and 4 spend real OKB from Will's wallet.
    the same operator wallet. Redeploy only if the mainnet contract changes (for example after the R-1 fix).
 4. **Publish the site to DeWEB** with `scripts/publish-deweb.js --open` (0.08 OKB container fee plus gas).
    Then add the `tape://` link to the README and submission.
-5. **Record the demo film** from `docs/film-script.md` (2:50; read its "Before recording" table first), upload it,
-   and fill in "Demo video: to be added" in `docs/submission.md` and `docs/submission.zh.md`.
+5. **Record the demo film** from `docs/demo-script.md` (2:45; read its "Rules for recording" first), upload it,
+   and fill in the "Demo video" row in `docs/submission.md` and `docs/submission.zh.md`.
 6. **Outside users**: post the launch thread (`docs/launch-thread.md`), tag @XLayerOfficial, Chinese
    community channels. The X Layer pop-up at DevConnect Buenos Aires is 18 Nov.
 7. **Submit the form** before 7 Dec, using `docs/submission.md` field by field.
