@@ -123,12 +123,9 @@ test('the default Overclock address comes from deployments/196.json (tapeout.js,
 // P2-2. The runner writes runs.json after its transactions: on a real chain it waits for 2 confirmations.
 test('the runner waits for the confirmations it was given before it counts a transaction', async () => {
   const { Runner } = await import('../src/runner.js');
-  const seen = [];
-  const oc = { postJob: async () => ({ wait: async (n) => { seen.push(n); return { gasUsed: 1n, hash: '0x01' }; } }) };
-  const mk = (confirmations) => new Runner({ oc, signer: null, provider: null, queue: [], statePath: '/dev/null', runsPath: '/dev/null', confirmations });
-  await mk(2).send({ key: 'k' }, 'posts', 'postJob');
-  await mk(undefined).send({ key: 'k' }, 'posts', 'postJob');
-  assert.deepEqual(seen, [2, 1], 'two on a real chain, one by default (a local chain with automine would never see a second block)');
+  const mk = (confirmations) => new Runner({ oc: {}, signer: null, provider: null, queue: [], statePath: '/dev/null', runsPath: '/dev/null', confirmations });
+  // its sends go through the TxSender (replacement of stuck transactions, test/move-deadline.test.js), which waits for them
+  assert.deepEqual([mk(2).txSender().confirmations, mk(undefined).txSender().confirmations], [2, 1], 'two on a real chain, one by default (a local chain with automine would never see a second block)');
 });
 
 // P1-7. The deploy rehearsal talks to a local fork only: it refuses a real RPC before it does anything.
