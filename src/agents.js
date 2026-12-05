@@ -160,7 +160,7 @@ export class TxSender {
     const call = await this.oc[fn].populateTransaction(...args, ...(over ? [over] : [])); // encoded only: no node is asked yet
     if (lane.rec) {
       const done = await this.recover(lane, lane.rec, left, log);
-      if (done && sameCall(done.tx, call)) return done.rc;
+      if (done && sameCall(done.tx, call) && done.rc?.status === 1) return done.rc; // a failed or unknown copy: send the call afresh
     }
     this.addr ??= await this.signer.getAddress();
     // never below a nonce this lane saw mined: a node (or a provider's cache) can answer a count one transaction behind

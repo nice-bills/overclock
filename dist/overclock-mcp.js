@@ -52296,15 +52296,23 @@ var init_stream_trace = __esm({
 var agents_exports = {};
 __export(agents_exports, {
   Challenger: () => Challenger,
+  DEFAULT_SEND_BUDGET_S: () => DEFAULT_SEND_BUDGET_S,
   DEMO_LIAR_MARKER: () => DEMO_LIAR_MARKER,
   DEMO_WAIT_MS: () => DEMO_WAIT_MS,
+  FEE_BUMP_PCT: () => FEE_BUMP_PCT,
   MAX_LEAVES: () => MAX_LEAVES,
+  MAX_UNDERPRICED_TRIES: () => MAX_UNDERPRICED_TRIES,
+  MIN_SEND_WAIT_MS: () => MIN_SEND_WAIT_MS,
   Operator: () => Operator,
+  SEND_WAIT_DIVISOR: () => SEND_WAIT_DIVISOR,
   TRACE_TIMEOUT_MS: () => TRACE_TIMEOUT_MS,
   TraceTooBig: () => TraceTooBig,
+  TxSender: () => TxSender,
+  UNDERPRICED_BUMP_PCT: () => UNDERPRICED_BUMP_PCT,
   WorldKeeper: () => WorldKeeper,
   demoFault: () => demoFault,
-  isDemoLiarData: () => isDemoLiarData
+  isDemoLiarData: () => isDemoLiarData,
+  replaceWaitMs: () => replaceWaitMs
 });
 import { writeFileSync as writeFileSync2, readFileSync as readFileSync3, mkdirSync as mkdirSync2, rmSync as rmSync2, chmodSync as chmodSync2 } from "node:fs";
 import { join as join2 } from "node:path";
@@ -52323,7 +52331,21 @@ function demoFault(c, job) {
   }
   return q;
 }
-var MAX_LEAVES, TRACE_TIMEOUT_MS, DEMO_WAIT_MS, TraceTooBig, DEMO_LIAR_MARKER, isDemoLiarData, short, Agent, commitmentOf, sameClaim, plain, Operator, Challenger, WorldKeeper;
+function kindOf(e) {
+  const text = `${e?.code ?? ""} ${e?.shortMessage ?? ""} ${e?.message ?? ""} ${e?.info?.error?.message ?? ""} ${e?.error?.message ?? ""}`.toLowerCase();
+  if (e?.code === "REPLACEMENT_UNDERPRICED" || /underpriced|fee too low|gas price too low|replacement transaction/.test(text)) return "underpriced";
+  if (/already known|known transaction|already imported|already in (the )?(mem)?pool/.test(text)) return "known";
+  if (e?.code === "NONCE_EXPIRED" || /nonce too low|already been used|correct nonce|nonce is too low/.test(text)) return "nonce";
+  if (["INSUFFICIENT_FUNDS", "CALL_EXCEPTION", "UNPREDICTABLE_GAS_LIMIT", "INVALID_ARGUMENT", "ACTION_REJECTED"].includes(e?.code) || /insufficient funds|exceeds block gas limit|intrinsic gas|execution reverted/.test(text)) return "fatal";
+  if (["NETWORK_ERROR", "TIMEOUT", "SERVER_ERROR", "UNKNOWN_ERROR"].includes(e?.code) || /network|timeout|timed out|socket|fetch|econn|etimedout|\b(429|502|503|504)\b/.test(text)) return "network";
+  return "fatal";
+}
+function bumpFees(tx, pct = FEE_BUMP_PCT) {
+  const up = (v) => (v * (100n + pct) + 99n) / 100n + 1n;
+  if (tx.maxFeePerGas != null) return { maxFeePerGas: up(tx.maxFeePerGas), maxPriorityFeePerGas: up(tx.maxPriorityFeePerGas ?? 0n) };
+  return tx.gasPrice != null ? { gasPrice: up(tx.gasPrice) } : {};
+}
+var MAX_LEAVES, TRACE_TIMEOUT_MS, SEND_WAIT_DIVISOR, MIN_SEND_WAIT_MS, FEE_BUMP_PCT, UNDERPRICED_BUMP_PCT, MAX_UNDERPRICED_TRIES, DEFAULT_SEND_BUDGET_S, DEMO_WAIT_MS, TraceTooBig, DEMO_LIAR_MARKER, isDemoLiarData, sleep, short, replaceWaitMs, sameCall, lanes, laneOf, TxSender, Agent, commitmentOf, sameClaim, plain, Operator, Challenger, WorldKeeper;
 var init_agents = __esm({
   "src/agents.js"() {
     init_trace();
@@ -52333,6 +52355,12 @@ var init_agents = __esm({
     init_chain();
     MAX_LEAVES = 2 ** 30;
     TRACE_TIMEOUT_MS = 10 * 6e4;
+    SEND_WAIT_DIVISOR = 3;
+    MIN_SEND_WAIT_MS = 1e4;
+    FEE_BUMP_PCT = 30n;
+    UNDERPRICED_BUMP_PCT = 100n;
+    MAX_UNDERPRICED_TRIES = 5;
+    DEFAULT_SEND_BUDGET_S = 300;
     DEMO_WAIT_MS = 2e4;
     TraceTooBig = class extends Error {
       constructor(jobId, n2, max) {
@@ -52342,7 +52370,173 @@ var init_agents = __esm({
     };
     DEMO_LIAR_MARKER = "6f766572636c6f636b3a6c696172";
     isDemoLiarData = (data4) => typeof data4 === "string" && data4.toLowerCase().endsWith(DEMO_LIAR_MARKER);
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     short = (e) => e?.shortMessage ?? e?.message ?? String(e);
+    replaceWaitMs = (baseMs, leftMs) => Math.max(Math.min(MIN_SEND_WAIT_MS, baseMs), Math.min(baseMs, Math.floor(leftMs / SEND_WAIT_DIVISOR)));
+    sameCall = (a, b2) => String(a.to).toLowerCase() === String(b2.to).toLowerCase() && a.data === b2.data && BigInt(a.value ?? 0) === BigInt(b2.value ?? 0);
+    lanes = /* @__PURE__ */ new WeakMap();
+    laneOf = (signer2) => {
+      if (!lanes.has(signer2)) lanes.set(signer2, { tail: Promise.resolve(), rec: null });
+      return lanes.get(signer2);
+    };
+    TxSender = class {
+      constructor({ oc, signer: signer2, name = "tx", log = () => {
+      }, confirmations = 1, sendWaitMs = null, pollMs = 500 }) {
+        Object.assign(this, { oc, signer: signer2, name, log, confirmations, sendWaitMs, pollMs });
+        this.local = signer2 instanceof BaseWallet;
+      }
+      get provider() {
+        return this.oc.runner?.provider ?? this.signer.provider;
+      }
+      async sendWait(leftMs = Infinity) {
+        const base = this.sendWaitMs ?? Math.max(MIN_SEND_WAIT_MS, Math.floor(await moveTimeOf(this.oc).catch(() => 0) * 1e3 / SEND_WAIT_DIVISOR));
+        return replaceWaitMs(base, leftMs);
+      }
+      // { what, fn, args, over, deadline (chain seconds, or null), log } -> the receipt of the copy that was mined
+      send(opts) {
+        const lane = laneOf(this.signer);
+        const run2 = lane.tail.then(() => this.run(lane, opts));
+        lane.tail = run2.then(() => {
+        }, () => {
+        });
+        return run2;
+      }
+      async run(lane, { what, fn, args = [], over, deadline = null, log = this.log }) {
+        const t0 = Date.now();
+        const chainNow = Number((await this.provider.getBlock("latest")).timestamp);
+        const budgetMs = (deadline != null ? Number(deadline) - chainNow : await moveTimeOf(this.oc).catch(() => DEFAULT_SEND_BUDGET_S)) * 1e3;
+        const left = () => budgetMs - (Date.now() - t0);
+        const call = await this.oc[fn].populateTransaction(...args, ...over ? [over] : []);
+        if (lane.rec) {
+          const done = await this.recover(lane, lane.rec, left, log);
+          if (done && sameCall(done.tx, call) && done.rc?.status === 1) return done.rc;
+        }
+        this.addr ??= await this.signer.getAddress();
+        const nonce = Math.max(await this.signer.getNonce("pending"), lane.mined ?? 0);
+        const tx = this.local ? await this.signer.populateTransaction({ ...call, nonce }) : { ...call, nonce };
+        const rec = lane.rec = { what, fn, tx, sent: [], accepted: false, consumedAt: 0 };
+        return this.land(lane, rec, left, log);
+      }
+      // A transaction an earlier send left unmined: its nonce comes first. { rc, tx } if it was mined (rc may be null if the
+      // copy that was mined is not one whose hash we know), null if there was nothing left to do.
+      async recover(lane, rec, left, log) {
+        const count = await this.provider.getTransactionCount(this.addr ??= await this.signer.getAddress(), "latest");
+        if (count > rec.tx.nonce) {
+          const rc2 = await this.minedCopy(rec);
+          lane.rec = null;
+          lane.mined = Math.max(lane.mined ?? 0, rec.tx.nonce + 1);
+          return { rc: rc2, tx: rec.tx };
+        }
+        log({ who: this.name, level: "error", what: `${rec.what}: nonce ${rec.tx.nonce} was left unmined by an earlier send; sending it again with higher fees before anything else`, fn: rec.fn });
+        if (rec.accepted) rec.tx = { ...rec.tx, ...await this.replacementFees(rec.tx) };
+        const rc = await this.land(lane, rec, left, log);
+        return { rc, tx: rec.tx };
+      }
+      async land(lane, rec, left, log) {
+        for (; ; ) {
+          const state = await this.broadcast(lane, rec, log);
+          const wait2 = state === "retry" ? Math.min(2e3, await this.sendWait(left())) : await this.sendWait(left());
+          const rc = await this.waitMined(lane, rec, wait2);
+          if (rc) {
+            if (lane.rec === rec) lane.rec = null;
+            lane.mined = Math.max(lane.mined ?? 0, rec.tx.nonce + 1);
+            return rc;
+          }
+          if (left() <= 0) throw new Error(`${rec.what}: no copy of the transaction was mined before its deadline: ${rec.sent.length} sent (nonce ${rec.tx.nonce}, last ${rec.sent.at(-1)}); the next send will take that nonce up again`);
+          if (state === "retry") {
+            log({ who: this.name, level: "error", what: `${rec.what}: the node could not be reached, trying again`, fn: rec.fn });
+            continue;
+          }
+          log({ who: this.name, level: "error", what: `${rec.what}: not mined after ${(wait2 / 1e3).toFixed(wait2 < 1e4 ? 1 : 0)} s; sending it again with the same nonce ${rec.tx.nonce} and higher fees (try ${rec.sent.length + 1})`, fn: rec.fn, lastTx: rec.sent.at(-1) });
+          rec.tx = { ...rec.tx, ...await this.replacementFees(rec.tx) };
+        }
+      }
+      // Put rec.tx on the network: 'ok' (accepted, or a copy is already there), 'raced' (a copy was mined), 'retry' (no answer).
+      async broadcast(lane, rec, log) {
+        for (let underpriced = 0; ; underpriced++) {
+          try {
+            await this.push(rec);
+            return "ok";
+          } catch (e) {
+            const kind = kindOf(e);
+            if (kind === "known") {
+              rec.accepted = true;
+              return "ok";
+            }
+            if (kind === "nonce") return "raced";
+            if (kind === "underpriced" && underpriced < MAX_UNDERPRICED_TRIES) {
+              log({ who: this.name, level: "error", what: `${rec.what}: the node refused the copy as underpriced; sending it again with 2x the fees, or the network's current fees if higher`, fn: rec.fn });
+              rec.tx = { ...rec.tx, ...await this.replacementFees(rec.tx, UNDERPRICED_BUMP_PCT) };
+              continue;
+            }
+            if (kind === "network") return "retry";
+            if (!rec.accepted && lane.rec === rec) lane.rec = null;
+            throw e;
+          }
+        }
+      }
+      async push(rec) {
+        if (this.local) {
+          const signed2 = await this.signer.signTransaction({ ...rec.tx });
+          const hash2 = Transaction.from(signed2).hash;
+          if (!rec.sent.includes(hash2)) rec.sent.push(hash2);
+          await this.provider.broadcastTransaction(signed2);
+        } else {
+          const r = await this.signer.sendTransaction({ ...rec.tx });
+          if (!rec.sent.includes(r.hash)) rec.sent.push(r.hash);
+          rec.tx = { ...rec.tx, gasLimit: r.gasLimit, type: r.type, chainId: r.chainId, ...r.maxFeePerGas != null ? { maxFeePerGas: r.maxFeePerGas, maxPriorityFeePerGas: r.maxPriorityFeePerGas } : { gasPrice: r.gasPrice } };
+        }
+        rec.accepted = true;
+      }
+      // The receipt of the first copy of rec that was mined, or null.
+      async minedCopy(rec) {
+        for (const h of [...rec.sent].reverse()) {
+          const rc = await this.provider.getTransactionReceipt(h).catch(() => null);
+          if (rc) return rc;
+        }
+        return null;
+      }
+      // Wait up to waitMs for any copy to be mined (and confirmed); null if none was. Throws if the nonce was used by a
+      // transaction that is not one of ours, or if the copy that was mined reverted.
+      async waitMined(lane, rec, waitMs) {
+        const end = Date.now() + waitMs;
+        let mined = null;
+        for (; ; ) {
+          if (!mined) mined = await this.minedCopy(rec);
+          if (mined) {
+            if (mined.status !== 1) {
+              if (lane.rec === rec) lane.rec = null;
+              throw Object.assign(new Error(`${rec.what}: the transaction reverted (${mined.hash})`), { code: "CALL_EXCEPTION", receipt: mined });
+            }
+            if (this.confirmations <= 1 || await this.provider.getBlockNumber().catch(() => 0) >= mined.blockNumber + this.confirmations - 1) return mined;
+            if (Date.now() > end + 6e4) return mined;
+          } else {
+            const count = await this.provider.getTransactionCount(this.addr, "latest").catch(() => 0);
+            if (count > rec.tx.nonce) {
+              rec.consumedAt ||= Date.now();
+              if (Date.now() - rec.consumedAt > 2e3 + 3 * this.pollMs) {
+                if (lane.rec === rec) lane.rec = null;
+                throw new Error(`${rec.what}: nonce ${rec.tx.nonce} was used by a transaction that is not one of ours (${rec.sent.length} copies sent, last ${rec.sent.at(-1)})`);
+              }
+            } else if (Date.now() >= end) return null;
+          }
+          await sleep(Math.min(this.pollMs, Math.max(10, end - Date.now() + 10)));
+        }
+      }
+      // Fees for a replacement: the old ones plus pct, or what the network wants now if that is more (a stuck move may be
+      // stuck because the base fee jumped, not only because it was cheap).
+      async replacementFees(tx, pct = FEE_BUMP_PCT) {
+        const fees = bumpFees(tx, pct);
+        const now = await this.provider.getFeeData().catch(() => null);
+        const big = (a, b2) => b2 != null && b2 > a ? b2 : a;
+        if (fees.maxFeePerGas !== void 0) {
+          fees.maxFeePerGas = big(fees.maxFeePerGas, now?.maxFeePerGas);
+          fees.maxPriorityFeePerGas = big(fees.maxPriorityFeePerGas, now?.maxPriorityFeePerGas);
+          if (fees.maxPriorityFeePerGas > fees.maxFeePerGas) fees.maxFeePerGas = fees.maxPriorityFeePerGas;
+        } else if (fees.gasPrice !== void 0) fees.gasPrice = big(fees.gasPrice, now?.gasPrice);
+        return fees;
+      }
+    };
     Agent = class {
       // settle(receipt): optional wait after each transaction, for RPCs whose reads can lag a block
       // stream: jobs with more than `above` trace leaves use the streaming engine (src/stream-trace.js)
@@ -52351,7 +52545,10 @@ var init_agents = __esm({
       // traceTimeoutMs: a streamed trace that runs longer is abandoned
       // retry: { baseMs, maxMs }: backoff between attempts on one job after an error
       // gamePollMs: how often open games are played while a trace is being computed
+      // traceGraceMs: how long a move waits for a trace that is being built before it leaves that game for the next poll
       // confirmations: blocks a transaction waits for before it counts (the runner uses 2 on a real chain, review-4 P2-2)
+      // sendWaitMs: how long a transaction may stay unmined before it is replaced with a higher-fee copy (default moveTime / 3, at least 10 s, and never more than a third of the time left to a move deadline)
+      // sendPollMs: how often a sent transaction is looked for on chain
       constructor({
         oc,
         signer: signer2,
@@ -52365,23 +52562,32 @@ var init_agents = __esm({
         traceTimeoutMs = TRACE_TIMEOUT_MS,
         retry: retry2 = {},
         gamePollMs = 1e3,
-        confirmations = 1
+        traceGraceMs = 250,
+        confirmations = 1,
+        sendWaitMs = null,
+        sendPollMs = 500
       }) {
         this.settle = settle;
         this.confirmations = confirmations;
+        this.sendWaitMs = sendWaitMs;
         this.stream = stream;
         this.maxLeaves = maxLeaves;
         this.traceTimeoutMs = traceTimeoutMs;
         this.retry = { baseMs: 2e3, maxMs: 3e4, ...retry2 };
         this.gamePollMs = gamePollMs;
+        this.traceGraceMs = traceGraceMs;
         this.failures = /* @__PURE__ */ new Map();
         this.tooBig = /* @__PURE__ */ new Set();
         this.inflight = /* @__PURE__ */ new Map();
+        this.dropped = /* @__PURE__ */ new Set();
+        this.traceErrors = /* @__PURE__ */ new Map();
+        this.warned = /* @__PURE__ */ new Set();
         this.playing = false;
         this.oc = oc.connect(signer2);
         this.signer = signer2;
         this.name = name;
         this.log = log;
+        this.sender = new TxSender({ oc: this.oc, signer: signer2, name, log: (e) => this.log(e), confirmations, sendWaitMs, pollMs: sendPollMs });
         this.circuits = circuits;
         this.only = null;
         this.traces = /* @__PURE__ */ new Map();
@@ -52398,23 +52604,67 @@ var init_agents = __esm({
         if (this._runner === void 0) this._runner = await this.oc.forcedRunner().then((a) => a.toLowerCase(), () => null);
         return this._runner;
       }
-      // The trace of a job (cached). Refuses a job over maxLeaves, and keeps playing open games while it runs.
-      async trace(job, fault = -1, { deadline } = {}) {
-        const k = `${job.jobId}:${fault}`;
-        if (this.traces.has(k)) return this.traces.get(k);
+      // Start (once) the build of a trace; the promise is shared by everyone who wants the same trace.
+      #start(job, fault, k, deadline) {
         if (!this.inflight.has(k)) {
-          const c = await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits);
-          const { n: n2 } = layout(c, job.beats);
-          if (n2 > this.maxLeaves) throw new TraceTooBig(job.jobId, n2, this.maxLeaves);
-          const p = this.#build(c, job, fault, n2, deadline ?? Date.now() + this.traceTimeoutMs).then((r) => {
-            this.traces.set(k, r);
+          const p = (async () => {
+            const c = await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits);
+            const { n: n2 } = layout(c, job.beats);
+            if (n2 > this.maxLeaves) throw new TraceTooBig(job.jobId, n2, this.maxLeaves);
+            return this.buildTrace(c, job, fault, n2, deadline ?? Date.now() + this.traceTimeoutMs);
+          })().then((r) => {
+            if (this.dropped.delete(k)) r.tree.release?.();
+            else this.traces.set(k, r);
             return r;
           }).finally(() => this.inflight.delete(k));
           this.inflight.set(k, p);
         }
-        return this.whilePlaying(this.inflight.get(k));
+        return this.inflight.get(k);
       }
-      async #build(c, job, fault, n2, deadline) {
+      // The trace of a job (cached). Refuses a job over maxLeaves, and keeps playing open games while it runs.
+      async trace(job, fault = -1, { deadline } = {}) {
+        const k = `${job.jobId}:${fault}`;
+        if (this.traces.has(k)) return this.traces.get(k);
+        return this.whilePlaying(this.#start(job, fault, k, deadline));
+      }
+      // The trace if it is ready, else null, and it is built in the background. For code that runs inside the game loop: a
+      // move must never wait for a trace (a restarted agent can need minutes for one, a move is due in moveTime), because
+      // the other games' moves would wait with it. A failed background build is thrown here on the next call.
+      traceNow(job, fault = -1, { deadline } = {}) {
+        const k = `${job.jobId}:${fault}`;
+        if (this.traces.has(k)) return this.traces.get(k);
+        if (this.traceErrors.has(k)) {
+          const e = this.traceErrors.get(k);
+          this.traceErrors.delete(k);
+          throw e;
+        }
+        this.#start(job, fault, k, deadline).catch((e) => this.traceErrors.set(k, e));
+        return null;
+      }
+      // traceNow, after giving a build that is about to finish a moment (graceMs) to do so: a small trace is ready within
+      // milliseconds, and answering in this very pass beats waiting for the next poll; a long one is simply not waited for.
+      async traceSoon(job, fault = -1, opts) {
+        const ready = this.traceNow(job, fault, opts);
+        if (ready) return ready;
+        let timer;
+        await Promise.race([this.inflight.get(`${job.jobId}:${fault}`)?.catch(() => {
+        }), new Promise((r) => {
+          timer = setTimeout(r, this.traceGraceMs);
+        })]);
+        clearTimeout(timer);
+        return this.traceNow(job, fault, opts);
+      }
+      // A game whose trace is not ready: say so once, and say it loudly once the deadline is close or gone.
+      async lateTrace(game, now, why) {
+        const left = Number(game.deadline) - now;
+        const mt = await moveTimeOf(this.oc).catch(() => null);
+        const risky = left <= 0 || mt !== null && left < mt / 2;
+        const key = `${game.gameId}:${risky ? "risk" : "wait"}`;
+        if (this.warned.has(key)) return;
+        this.warned.add(key);
+        this.log({ who: this.name, level: risky ? "error" : "warn", what: risky ? `${why}: its trace is NOT ready and the move is due in ${Math.max(0, left)} s${left <= 0 ? " (overdue: the bond is at risk)" : ""}` : `${why}: its trace is not ready yet, tracing in the background; other games are answered meanwhile (move due in ${left} s)` });
+      }
+      async buildTrace(c, job, fault, n2, deadline) {
         const started = Date.now();
         if (this.stream && n2 > this.stream.above) {
           const { above, ...opts } = this.stream;
@@ -52473,13 +52723,18 @@ var init_agents = __esm({
           v.tree.release?.();
           this.traces.delete(k);
         }
+        for (const k of this.inflight.keys()) if (k.startsWith(`${jobId}:`)) this.dropped.add(k);
       }
       playGames() {
       }
-      async send(what, fn, ...args) {
-        const value = args.at(-1)?.value !== void 0 ? args.pop() : void 0;
-        const tx = await this.oc[fn](...args, ...value ? [value] : []);
-        const rc = await tx.wait(this.confirmations);
+      // Send a transaction and wait for it (TxSender: replaced with higher fees if not mined in time, until `deadline`, a
+      // game's move deadline in chain seconds; with none, moveTime). Returns the receipt and its events.
+      send(what, fn, ...args) {
+        return this.sendBy(null, what, fn, ...args);
+      }
+      async sendBy(deadline, what, fn, ...args) {
+        const over = args.at(-1)?.value !== void 0 ? args.pop() : void 0;
+        const rc = await this.sender.send({ what, fn, args, over, deadline });
         if (this.settle) await this.settle(rc);
         const events = rc.logs.map((l) => {
           try {
@@ -52735,15 +52990,19 @@ var init_agents = __esm({
         now ??= await this.now();
         const nGames = Number(await this.oc.gameCount());
         const open = [];
+        const live = /* @__PURE__ */ new Set();
+        const ended = /* @__PURE__ */ new Set();
         for (let g = 0; g < nGames; g++) {
           if (this.closed.has(g)) continue;
           try {
             const game = await readGame(this.oc, g);
             if (game.level === CLOSED) {
               this.closed.add(g);
+              ended.add(Number(game.jobId));
               continue;
             }
             const j = Number(game.jobId);
+            live.add(j);
             const due = game.turn === Turn.Claimant || (game.turn === Turn.Challenger || game.turn === Turn.Leaf) && now > game.deadline;
             if (due && (this.mine.has(j) || !this.only || this.only.has(j))) open.push(game);
           } catch (e) {
@@ -52761,20 +53020,39 @@ var init_agents = __esm({
             if (game.turn !== Turn.Claimant) {
               await this.send(`wins game ${g} on time: the challenger stopped playing`, "timeout", g);
               this.closed.add(g);
+              ended.add(j);
               continue;
             }
             if (!this.mine.has(j)) {
-              const { tree: tree2 } = await this.trace(job, -1);
-              if (tree2.root !== job.traceRoot) continue;
+              const own = await this.traceSoon(job, -1);
+              if (!own) {
+                await this.lateTrace(game, now, `cannot answer game ${g} on its claim on job ${j} yet`);
+                continue;
+              }
+              if (own.tree.root !== job.traceRoot) continue;
               this.mine.set(j, -1);
               this.log({ who: this.name, what: `answers game ${g} on its claim on job ${j}, from before a restart` });
             }
-            const { tree } = await this.trace(job, this.mine.get(j));
-            await this.send(`reveals level ${game.level}`, "reveal16", g, revealNodes(tree, game.level, game.index));
+            const ready = await this.traceSoon(job, this.mine.get(j));
+            if (!ready) {
+              await this.lateTrace(game, now, `cannot answer game ${g} on job ${j} yet`);
+              continue;
+            }
+            const { tree } = ready;
+            await this.sendBy(game.deadline, `reveals level ${game.level}`, "reveal16", g, revealNodes(tree, game.level, game.index));
           } catch (e) {
             this.log({ who: this.name, level: "error", what: `could not answer game ${g} (deadline ${game.deadline}): ${short(e)}` });
           }
         }
+        for (const j of ended) if (!live.has(j)) await this.dropTraces(j, me, now).catch(() => {
+        });
+      }
+      // A game on job j closed: its trace is of no use unless our claim still stands and can be challenged again.
+      async dropTraces(j, me, now) {
+        const job = await readJob(this.oc, j);
+        const window2 = this._window ??= Number(await this.oc.window());
+        if (!job.finalized && job.claimant.toLowerCase() === me && now < job.claimedAt + window2) return;
+        this.forget(j);
       }
     };
     Challenger = class extends Agent {
@@ -52782,11 +53060,14 @@ var init_agents = __esm({
         super(opts);
         this.checked = /* @__PURE__ */ new Set();
         this.games = /* @__PURE__ */ new Map();
+        this.unadopted = /* @__PURE__ */ new Map();
+        this.adoptFailed = false;
       }
       async tick() {
         const window2 = this._window ??= Number(await this.oc.window());
         const now = await this.now();
         await this.games$(now);
+        if (this.playing$(-1)) this.log({ who: this.name, level: "error", what: "cannot tell which claims it already plays (a game of its own could not be read): checking no claim this tick, so none is challenged twice" });
         const nJobs = Number(await this.oc.jobCount());
         const claims = [];
         for (let i = 0; i < nJobs; i++) {
@@ -52800,7 +53081,7 @@ var init_agents = __esm({
           }
           if (job.finalized || job.claimant === "0x0000000000000000000000000000000000000000") continue;
           if (now >= job.claimedAt + window2) continue;
-          if ([...this.games.values()].some((b2) => b2.jobId === i)) continue;
+          if (this.playing$(i)) continue;
           const key = `${i}:${job.traceRoot}:${job.claimedAt}`;
           if (this.checked.has(key) || this.tooBig.has(key) || !this.due(key)) continue;
           claims.push({ i, job, key });
@@ -52820,11 +53101,23 @@ var init_agents = __esm({
           }
         }
       }
+      // Whether we already play a game on job i. When a game of ours could not be read (a restarted watcher: it is stored with
+      // job null) or the look for games failed, we cannot tell: answer yes, so no claim is challenged (and its bond paid) a second time.
+      playing$(i) {
+        if (this.adoptFailed || [...this.unadopted.values()].includes(null)) return true;
+        return [...this.games.values()].some((b2) => b2.jobId === i) || [...this.unadopted.values()].includes(i);
+      }
+      // A game of ours is over: drop it, and the traces of its job unless we still play another game on it.
+      endGame(g, jobId) {
+        this.games.delete(g);
+        if (!this.playing$(Number(jobId))) this.forget(Number(jobId));
+      }
       // Re-run one claim; challenge it if it is wrong. Marks it checked only when that is settled.
       async check(i, job, key, now, window2) {
         const left = Math.max(0, job.claimedAt + window2 - now) * 1e3;
         const { t, tree, c } = await this.trace(job, -1, { deadline: Date.now() + Math.min(this.traceTimeoutMs, left) });
         if (tree.root !== job.traceRoot) {
+          if (this.playing$(i)) return;
           this.log({ who: this.name, what: `re-ran job ${i}: trace root differs, challenging` });
           const { events } = await this.send("challenges", "challenge", i, { value: await this.oc.bondFor(i) });
           this.checked.add(key);
@@ -52853,39 +53146,64 @@ var init_agents = __esm({
       // are replayed from Revealed16 so the leaf proof can be built. Scans each game once.
       async adopt(me) {
         const n2 = Number(await this.oc.gameCount());
+        const todo = [...this.unadopted.keys()];
         for (let g = this.scanned ?? 0; g < n2; g++) {
-          if (!this.games.has(g)) {
-            const game = await readGame(this.oc, g);
-            const j = Number(game.jobId);
-            if (game.level !== CLOSED && game.challenger.toLowerCase() === me && (!this.only || this.only.has(j))) {
-              const { tree } = await this.trace(await readJob(this.oc, game.jobId), -1);
-              const bis = new Bisector(tree);
-              bis.jobId = j;
-              const moveTime = await moveTimeOf(this.oc);
-              const provider2 = this.oc.runner?.provider ?? this.oc.runner;
-              const from = await blockAt(provider2, game.deadline - 34 * moveTime);
-              for (const e of await queryLogs(this.oc, this.oc.filters.Revealed16(g), from)) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
-              this.games.set(g, bis);
-              this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });
-            }
-          }
+          todo.push(g);
           this.scanned = g + 1;
         }
+        for (const g of todo) {
+          if (this.games.has(g)) {
+            this.unadopted.delete(g);
+            continue;
+          }
+          try {
+            await this.adoptGame(g, me);
+          } catch (e) {
+            if (!this.unadopted.has(g)) this.unadopted.set(g, null);
+            this.log({ who: this.name, level: "error", what: `could not take over game ${g}: ${short(e)}` });
+          }
+        }
+      }
+      // Take game g over if it is ours: it is in this.games, or (trace not ready) in this.unadopted, or neither (not ours).
+      async adoptGame(g, me) {
+        const game = await readGame(this.oc, g);
+        const j = Number(game.jobId);
+        if (game.level === CLOSED || game.challenger.toLowerCase() !== me || this.only && !this.only.has(j)) {
+          this.unadopted.delete(g);
+          return;
+        }
+        this.unadopted.set(g, j);
+        const ready = await this.traceSoon(await readJob(this.oc, game.jobId), -1);
+        if (!ready) {
+          await this.lateTrace(game, await this.now(), `cannot play its game ${g} on job ${j} yet`);
+          return;
+        }
+        const bis = new Bisector(ready.tree);
+        bis.jobId = j;
+        const moveTime = await moveTimeOf(this.oc);
+        const provider2 = this.oc.runner?.provider ?? this.oc.runner;
+        const from = await blockAt(provider2, game.deadline - 34 * moveTime);
+        for (const e of await queryLogs(this.oc, this.oc.filters.Revealed16(g), from)) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
+        this.games.set(g, bis);
+        this.unadopted.delete(g);
+        this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });
       }
       // Our open games, the soonest deadline first; each on its own, so one failure doesn't stop the rest.
       async playGames(now) {
         const me = await this.address();
+        this.adoptFailed = false;
         try {
           await this.adopt(me);
         } catch (e) {
-          this.log({ who: this.name, level: "error", what: `could not look for games of ours: ${short(e)}` });
+          this.adoptFailed = true;
+          this.log({ who: this.name, level: "error", what: `could not look for games of ours: ${short(e)}; no claim is checked until it works` });
         }
         const open = [];
         for (const [g, bis] of this.games) {
           try {
             const game = await readGame(this.oc, g);
             if (game.level === CLOSED) {
-              this.games.delete(g);
+              this.endGame(g, game.jobId);
               continue;
             }
             if (game.challenger.toLowerCase() !== me) continue;
@@ -52906,25 +53224,30 @@ var init_agents = __esm({
       async move(g, bis, game, now) {
         if (await isStale(this.oc, g, game.jobId)) {
           await this.send("takes its bond back from a game on an overturned claim", "timeout", g);
-          this.games.delete(g);
+          this.endGame(g, game.jobId);
         } else if (game.turn === Turn.Challenger) {
           const nodes = [...await this.oc.pending(g)];
           if (foldNodes(nodes) !== game.node) throw new Error(`the revealed nodes read for game ${g} do not hash to its node (a lagging RPC node?); trying again next tick`);
           const which = bis.choose(game.level, game.index, nodes);
-          await this.send(`picks node ${which} at level ${game.level}`, "pick16", g, which);
+          await this.sendBy(game.deadline, `picks node ${which} at level ${game.level}`, "pick16", g, which);
         } else if (game.turn === Turn.Leaf) {
           const job = await readJob(this.oc, game.jobId);
-          const { t, c } = await this.trace(job);
+          const ready = await this.traceSoon(job);
+          if (!ready) {
+            await this.lateTrace(game, now, `cannot prove the wrong step of game ${g} yet`);
+            return;
+          }
+          const { t, c } = ready;
           const q = game.index;
           const deps = q < t.n ? depsOf(c, q, job.beats).map((pos) => ({ pos, bit: t.leaves[pos], siblings: bis.siblings(pos, q) })) : [];
           this.log({ who: this.name, what: `narrowed the dispute to leaf ${q}`, leaf: q, deps: deps.length });
-          const { events } = await this.send("proves the wrong step", "resolveLeaf", g, deps);
+          const { events } = await this.sendBy(game.deadline, "proves the wrong step", "resolveLeaf", g, deps);
           const fc = events.find((e) => e.name === "ForcedCaught");
           if (fc) this.log({ who: this.name, what: `caught a forced error on job ${fc.args.jobId} and earned a jackpot of ${fc.args.jackpot}`, jackpot: fc.args.jackpot.toString() });
-          this.games.delete(g);
+          this.endGame(g, game.jobId);
         } else if (game.turn === Turn.Claimant && now > game.deadline) {
           await this.send("claims a timeout", "timeout", g);
-          this.games.delete(g);
+          this.endGame(g, game.jobId);
         }
       }
     };
@@ -52964,15 +53287,48 @@ var init__ = __esm({
   "deployments/196.json"() {
     __default = {
       chainId: 196,
-      overclock: "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
-      tx: "0x9233c8513265da20893b49a276dc744fde098ea8525175c3f5c6b2442037ea3a",
-      block: 73578388,
-      gas: 3654075,
-      bond: "1000000000000000",
-      window: 600,
+      overclock: "0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5",
+      tx: "0x91ba84fef3c9f1365d18f4383688addfd77aab404f91cd3b6db18191608fb8fc",
+      block: 77725119,
+      gas: 5176900,
+      bond: "10000000000000000",
+      window: 3600,
+      moveTime: 300,
       factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
       treasury: "0xA9B480C2694aa3F16cd109FCD2C91aCbf3BC689F",
-      feeBps: 200
+      feeBps: 200,
+      bondBps: 1e4,
+      maxLeafGas: 16e6,
+      runner: "0x0000000000000000000000000000000000000000",
+      machines: {
+        life: {
+          processor: "0xb00f10bb4b2f32c561bf90e205e543d0a2395971",
+          circuitId: 5
+        },
+        cpu: {
+          processor: "0xb00f10bb4b2f32c561bf90e205e543d0a2395971",
+          circuitId: 6
+        }
+      },
+      retired: {
+        chainId: 196,
+        overclock: "0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710",
+        tx: "0x9233c8513265da20893b49a276dc744fde098ea8525175c3f5c6b2442037ea3a",
+        block: 73578388,
+        gas: 3654075,
+        bond: "1000000000000000",
+        window: 600,
+        factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
+        treasury: "0xA9B480C2694aa3F16cd109FCD2C91aCbf3BC689F",
+        feeBps: 200
+      },
+      certificates: {
+        address: "0x42861bC46Fa0FD28C551f13027B29038267be276",
+        tx: "0x8572f94e4b4e79c007fbc334b9b8f37cbcd7cd39afb892dee0a493df9d4a7a3b",
+        block: 77725131,
+        gas: 712189,
+        checkNetlist: true
+      }
     };
   }
 });
@@ -53792,7 +54148,7 @@ async function withRetry(fn, tries = 4) {
       return await fn();
     } catch (e) {
       if (i + 1 >= tries || !RETRYABLE.test(`${e?.code} ${e?.message}`)) throw e;
-      await sleep(400 * 2 ** i);
+      await sleep2(400 * 2 ** i);
     }
   }
 }
@@ -53916,7 +54272,7 @@ async function findCircuit(circuits, netlist, { nIn, nOut, nState, gateCount }) 
   }
   return null;
 }
-var MAINNET_RPC, NAND_BYTES, LATCH_BYTES, REF_HEADER_BYTES, sleep, RETRYABLE;
+var MAINNET_RPC, NAND_BYTES, LATCH_BYTES, REF_HEADER_BYTES, sleep2, RETRYABLE;
 var init_mirror = __esm({
   "src/mirror.js"() {
     init_lib2();
@@ -53927,7 +54283,7 @@ var init_mirror = __esm({
     NAND_BYTES = 7;
     LATCH_BYTES = 4;
     REF_HEADER_BYTES = 31;
-    sleep = (ms) => new Promise((ok2) => setTimeout(ok2, ms));
+    sleep2 = (ms) => new Promise((ok2) => setTimeout(ok2, ms));
     RETRYABLE = /missing response|timeout|fetch failed|bad response|network error|ECONNRESET|ETIMEDOUT|rate limit|429|502|503|504|SERVER_ERROR/i;
   }
 });
@@ -54151,7 +54507,7 @@ async function retry(fn, tries = 4) {
       return await fn();
     } catch (e) {
       if (i + 1 >= tries || !RETRYABLE2.test(`${e?.code} ${e?.message}`)) throw e;
-      await sleep2(400 * 2 ** i);
+      await sleep3(400 * 2 ** i);
     }
   }
 }
@@ -54970,7 +55326,7 @@ async function certifyOffchain({
     issuedAt: now()
   };
 }
-var MAINNET_RPC2, MAINNET_CHAIN_ID, OLD_PROCESSOR, MINER_PROCESSOR, REFERENCE_PROCESSOR, MULTICALL32, POD_MINING, TASKS_API, KNOWN_FAILING, CIRCUIT_INFO_ABI, MINING_ABI, AGGREGATE3_ABI2, ZERO, asBytes, inputBits, sleep2, RETRYABLE2, chunks, zeroAddress;
+var MAINNET_RPC2, MAINNET_CHAIN_ID, OLD_PROCESSOR, MINER_PROCESSOR, REFERENCE_PROCESSOR, MULTICALL32, POD_MINING, TASKS_API, KNOWN_FAILING, CIRCUIT_INFO_ABI, MINING_ABI, AGGREGATE3_ABI2, ZERO, asBytes, inputBits, sleep3, RETRYABLE2, chunks, zeroAddress;
 var init_certify = __esm({
   "src/certify.js"() {
     init_lib2();
@@ -55009,7 +55365,7 @@ var init_certify = __esm({
     ZERO = "0x0000000000000000000000000000000000000000";
     asBytes = (v) => v instanceof Uint8Array ? v : hexToBytes2(String(v));
     inputBits = (v, n2) => Array.from({ length: n2 }, (_, i) => Number(v) >> i & 1);
-    sleep2 = (ms) => new Promise((ok2) => setTimeout(ok2, ms));
+    sleep3 = (ms) => new Promise((ok2) => setTimeout(ok2, ms));
     RETRYABLE2 = /missing response|timeout|fetch failed|bad response|network error|ECONNRESET|ETIMEDOUT|rate limit|429|502|503|504|SERVER_ERROR/i;
     chunks = (arr, n2) => {
       const out = [];
@@ -55623,7 +55979,7 @@ function createServer2(ctx2) {
     let stuck = 0;
     while (!run2.done && stuck < patience) {
       const t = Date.now();
-      await Promise.race([run2.promise, sleep3(250)]);
+      await Promise.race([run2.promise, sleep4(250)]);
       const onUser = !ctx2.wallet.address ? 4 : ctx2.wallet.pending.size ? 1 : 0;
       stuck = onUser ? stuck + (Date.now() - t) * onUser : 0;
     }
@@ -55870,7 +56226,7 @@ function createServer2(ctx2) {
   }));
   return server;
 }
-var ZERO3, hex2, address, ok, fail, safe, bitsOf2, bitString, sleep3, SPEND_DEFAULTS, MACHINES;
+var ZERO3, hex2, address, ok, fail, safe, bitsOf2, bitString, sleep4, SPEND_DEFAULTS, MACHINES;
 var init_mcp2 = __esm({
   "src/mcp.js"() {
     init_mcp();
@@ -55902,7 +56258,7 @@ var init_mcp2 = __esm({
     };
     bitsOf2 = (h, n2) => unpack2(hexToBytes2(h), n2);
     bitString = (bits2) => bits2.join("");
-    sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
+    sleep4 = (ms) => new Promise((r) => setTimeout(r, ms));
     SPEND_DEFAULTS = { maxFee: "0.01", maxPerDay: "0.1" };
     MACHINES = {
       life: {
@@ -56178,14 +56534,16 @@ var init_runner = __esm({
         stream = { above: 2 ** 22 },
         settle = null,
         confirmations = 1,
+        sendWaitMs = null,
+        sendPollMs = 500,
         log = () => {
         },
-        sleep: sleep4 = (ms) => new Promise((ok2) => setTimeout(ok2, ms)),
+        sleep: sleep5 = (ms) => new Promise((ok2) => setTimeout(ok2, ms)),
         clock = () => Date.now(),
         limit = Infinity,
         only = null
       }) {
-        Object.assign(this, { oc, signer: signer2, provider: provider2, source, mode: mode2, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, confirmations, sleep: sleep4, clock });
+        Object.assign(this, { oc, signer: signer2, provider: provider2, source, mode: mode2, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, confirmations, sendWaitMs, sendPollMs, sleep: sleep5, clock });
         this.queue = queue.filter((q) => !only || only.has(q.key)).slice(0, limit);
         this.statePath = statePath;
         this.runsPath = runsPath;
@@ -56389,8 +56747,14 @@ var init_runner = __esm({
         return same;
       }
       // ---- phase: post
+      // The same sender as the operators' (they share this key, so they share its nonces): a transaction not mined in time is
+      // sent again with the same nonce and higher fees, and a nonce left unmined is taken up again by the next send.
+      txSender() {
+        return this.sender ??= new TxSender({ oc: this.oc, signer: this.signer, name: "runner", confirmations: this.confirmations, sendWaitMs: this.sendWaitMs, pollMs: this.sendPollMs });
+      }
       async send(it, what, fn, ...args) {
-        const rc = await (await this.oc[fn](...args)).wait(this.confirmations);
+        const over = args.at(-1)?.value !== void 0 ? args.pop() : void 0;
+        const rc = await this.txSender().send({ what, fn, args, over, log: (e) => this.log({ ...e, key: it.key }) });
         if (this.settle) await this.settle(rc);
         this.log({ what, key: it.key, fn, gas: Number(rc.gasUsed), tx: rc.hash });
         return rc;

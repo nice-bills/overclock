@@ -895,7 +895,7 @@ details.fold > summary:hover::after { border-color: var(--ink); }
       <div class="live-bar">
         <span><span class="dot" id="liveDot"></span><span id="liveStatus">Reading X Layer…</span></span>
         <span class="grow"></span>
-        <a id="contractLink" href="https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710">Contract on OKLink</a>
+        <a id="contractLink" href="https://www.oklink.com/x-layer/address/0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5">Contract on OKLink</a>
         <button type="button" id="liveRefresh">Refresh</button>
       </div>
       <div class="specs mini" id="liveSpecs"></div>
@@ -3760,8 +3760,8 @@ window.OC_ZH_RE = [
 // slashed pool). v2's extra getters revert on the old contract, which is how the page tells them apart.
 (function () {
   const $ = (id) => document.getElementById(id);
-  const DEFAULT = '0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710';
-  const DEFAULT_BLOCK = 73578388;
+  const DEFAULT = '0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5';
+  const DEFAULT_BLOCK = 77725119;
   const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com', 'https://xlayer.drpc.org'];
   const EXPLORER = 'https://www.oklink.com/x-layer';
   const SPAN = 100; // blocks per eth_getLogs on public nodes
@@ -4627,7 +4627,7 @@ return { NAND, LATCH, REF, hexToBytes, bytesToHex, decode, load, beat, pack, unp
   fromHash();
 })();
 </script>
-<script id="run-config" type="application/json">{"default":"testnet","cpuState":"0x0000200000000000000044882664aa460466248644a664061c14","networks":{"testnet":{"name":"X Layer testnet","chainId":1952,"rpc":["https://testrpc.xlayer.tech"],"chain":{"chainId":"0x7a0","chainName":"X Layer Testnet","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://testrpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer-testnet"]},"explorer":"https://www.oklink.com/x-layer-testnet","faucet":"https://web3.okx.com/xlayer/faucet","operatorUrl":"https://overclock-mcp-testnet.onrender.com/","overclock":"0x52bD3f18263c4b05cE7550B5c601780F9A495742","processor":"0x08348aec35f3a7a94fd11814f376b955e335d4e5","machines":{"life":2,"cpu":3}},"mainnet":{"name":"X Layer","chainId":196,"rpc":["https://rpc.xlayer.tech"],"chain":{"chainId":"0xc4","chainName":"X Layer","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://rpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer"]},"explorer":"https://www.oklink.com/x-layer","faucet":"","operatorUrl":"","overclock":null,"processor":"0xb00f10bb4b2f32c561bf90e205e543d0a2395971","machines":{"life":5,"cpu":6}}}}</script>
+<script id="run-config" type="application/json">{"default":"testnet","cpuState":"0x0000200000000000000044882664aa460466248644a664061c14","networks":{"testnet":{"name":"X Layer testnet","chainId":1952,"rpc":["https://testrpc.xlayer.tech"],"chain":{"chainId":"0x7a0","chainName":"X Layer Testnet","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://testrpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer-testnet"]},"explorer":"https://www.oklink.com/x-layer-testnet","faucet":"https://web3.okx.com/xlayer/faucet","operatorUrl":"https://overclock-mcp-testnet.onrender.com/","overclock":"0x52bD3f18263c4b05cE7550B5c601780F9A495742","processor":"0x08348aec35f3a7a94fd11814f376b955e335d4e5","machines":{"life":2,"cpu":3}},"mainnet":{"name":"X Layer","chainId":196,"rpc":["https://rpc.xlayer.tech"],"chain":{"chainId":"0xc4","chainName":"X Layer","nativeCurrency":{"name":"OKB","symbol":"OKB","decimals":18},"rpcUrls":["https://rpc.xlayer.tech"],"blockExplorerUrls":["https://www.oklink.com/x-layer"]},"explorer":"https://www.oklink.com/x-layer","faucet":"","operatorUrl":"","overclock":"0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5","processor":"0xb00f10bb4b2f32c561bf90e205e543d0a2395971","machines":{"life":5,"cpu":6}}}}</script>
 <script>
 // One wallet connection for the whole page: the Connect wallet button in the top bar, its chooser, and the state the
 // Run page (web/run.js) and the owner lookup (web/floor.js) read. No libraries: EIP-1193 requests by hand.
