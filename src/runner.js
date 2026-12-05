@@ -19,7 +19,7 @@ import { Contract, JsonRpcProvider, Wallet, formatEther, parseEther, keccak256, 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { artifact, loadCircuit, readJob, queryLogs } from './chain.js';
-import { Operator } from './agents.js';
+import { Operator, TxSender } from './agents.js';
 import { layout } from './trace.js';
 import { beat, bytesToHex, hexToBytes, pack, unpack } from './tap02.js';
 import { fetchCircuit, mirrorCircuit, refKey, MAINNET_RPC } from './mirror.js';
@@ -142,10 +142,10 @@ export class Runner {
   constructor({
     oc, signer, provider, source = null, mode = 'mirror', local = null, queue, statePath, runsPath, refs = {},
     fee = parseEther('0.00001'), floor = parseEther('0.0005'), reserve = parseEther('0.0003'), maxPerDay = parseEther('0.01'),
-    maxSteps = 20_000_000, parallel = 1, attempts = 3, pollMs = 5000, stuckLimit = 30, stream = { above: 2 ** 22 }, settle = null, confirmations = 1,
+    maxSteps = 20_000_000, parallel = 1, attempts = 3, pollMs = 5000, stuckLimit = 30, stream = { above: 2 ** 22 }, settle = null, confirmations = 1, sendWaitMs = null, sendPollMs = 500,
     log = () => {}, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), clock = () => Date.now(), limit = Infinity, only = null,
   }) {
-    Object.assign(this, { oc, signer, provider, source, mode, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, confirmations, sleep, clock });
+    Object.assign(this, { oc, signer, provider, source, mode, local, refs, fee, floor, reserve, maxPerDay, maxSteps, parallel, attempts, pollMs, stuckLimit, stream, settle, confirmations, sendWaitMs, sendPollMs, sleep, clock });
     this.queue = queue.filter((q) => !only || only.has(q.key)).slice(0, limit);
     this.statePath = statePath;
     this.runsPath = runsPath;
@@ -348,8 +348,15 @@ export class Runner {
 
   // ---- phase: post
 
+  // The same sender as the operators' (they share this key, so they share its nonces): a transaction not mined in time is
+  // sent again with the same nonce and higher fees, and a nonce left unmined is taken up again by the next send.
+  txSender() {
+    return (this.sender ??= new TxSender({ oc: this.oc, signer: this.signer, name: 'runner', confirmations: this.confirmations, sendWaitMs: this.sendWaitMs, pollMs: this.sendPollMs }));
+  }
+
   async send(it, what, fn, ...args) {
-    const rc = await (await this.oc[fn](...args)).wait(this.confirmations);
+    const over = args.at(-1)?.value !== undefined ? args.pop() : undefined;
+    const rc = await this.txSender().send({ what, fn, args, over, log: (e) => this.log({ ...e, key: it.key }) });
     if (this.settle) await this.settle(rc);
     this.log({ what, key: it.key, fn, gas: Number(rc.gasUsed), tx: rc.hash });
     return rc;

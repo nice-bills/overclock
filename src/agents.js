@@ -30,13 +30,14 @@
 //     game loop: the trace is built in the background (`traceNow`), the games whose trace is ready are answered
 //     now, and the rest are tried again on the next poll; one that is still not ready as its deadline nears is
 //     logged loudly;
-//   - a transaction not mined within a third of moveTime (floor 20 s) is sent again with the same nonce and
-//     higher fees (a replacement), up to MAX_REPLACEMENTS times.
+//   - a transaction not mined within a third of the time left to its deadline (at most a third of moveTime, at least
+//     10 s) is sent again with the same nonce and higher fees (a replacement), again and again until the deadline;
+//     a nonce still unmined when a send gives up is re-priced by the next send before it takes a new nonce (TxSender).
 
 import { traceJob, Tree, layout } from './trace.js';
 import { depsOf, resultPos, revealNodes, Bisector, foldNodes, latchDPos } from './game.js';
 import { pack, bytesToHex, hexToBytes, unpack } from './tap02.js';
-import { keccak256, AbiCoder, randomBytes, hexlify } from 'ethers';
+import { keccak256, AbiCoder, randomBytes, hexlify, BaseWallet, Transaction } from 'ethers';
 import { loadCircuit, readJob, readGame, isStale, queryLogs, blockAt, moveTimeOf, Turn, CLOSED } from './chain.js';
 import { writeFileSync, readFileSync, mkdirSync, rmSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,12 +47,17 @@ import { tmpdir } from 'node:os';
 // machine streams in well under the testnet's two-minute window (README: 1e9 steps end to end in ~137 s).
 export const MAX_LEAVES = 2 ** 30;
 export const TRACE_TIMEOUT_MS = 10 * 60_000;
-// A move transaction is waited for moveTime / SEND_WAIT_DIVISOR (at least MIN_SEND_WAIT_MS) before it is replaced with a
-// higher-fee copy (same nonce), at most MAX_REPLACEMENTS times; each replacement raises the fees by FEE_BUMP_PCT percent.
+// A transaction is waited for a third of the time left to its deadline (and at most moveTime / SEND_WAIT_DIVISOR, but not
+// less than MIN_SEND_WAIT_MS) before it is replaced with a higher-fee copy (same nonce); this goes on until the deadline.
+// Each replacement raises the fees by FEE_BUMP_PCT percent, a node that calls that underpriced is answered with
+// UNDERPRICED_BUMP_PCT (2x) on top, or what the network wants now if that is more.
 export const SEND_WAIT_DIVISOR = 3;
-export const MIN_SEND_WAIT_MS = 20_000;
-export const MAX_REPLACEMENTS = 3;
+export const MIN_SEND_WAIT_MS = 10_000;
 export const FEE_BUMP_PCT = 30n;
+export const UNDERPRICED_BUMP_PCT = 100n;
+export const MAX_UNDERPRICED_TRIES = 5;
+// A send with no game deadline (a claim, a finalize, a post) is given this long when the contract has no moveTime.
+export const DEFAULT_SEND_BUDGET_S = 300;
 // The longest a demo-liar operator holds back a new job while it looks for the job's posting transaction.
 export const DEMO_WAIT_MS = 20_000;
 
@@ -87,6 +93,201 @@ export function demoFault(c, job) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (e) => e?.shortMessage ?? e?.message ?? String(e);
 
+// How long a transaction stays unmined before it is sent again: baseMs (a third of moveTime, or what the agent was told),
+// but never more than a third of the time left to its deadline, and not less than MIN_SEND_WAIT_MS (or baseMs, if less).
+export const replaceWaitMs = (baseMs, leftMs) => Math.max(Math.min(MIN_SEND_WAIT_MS, baseMs), Math.min(baseMs, Math.floor(leftMs / SEND_WAIT_DIVISOR)));
+
+// What went wrong with a broadcast, by the node's words (they differ from node to node).
+function kindOf(e) {
+  const text = `${e?.code ?? ''} ${e?.shortMessage ?? ''} ${e?.message ?? ''} ${e?.info?.error?.message ?? ''} ${e?.error?.message ?? ''}`.toLowerCase();
+  if (e?.code === 'REPLACEMENT_UNDERPRICED' || /underpriced|fee too low|gas price too low|replacement transaction/.test(text)) return 'underpriced';
+  if (/already known|known transaction|already imported|already in (the )?(mem)?pool/.test(text)) return 'known'; // a copy of it is in the pool
+  if (e?.code === 'NONCE_EXPIRED' || /nonce too low|already been used|correct nonce|nonce is too low/.test(text)) return 'nonce'; // a copy of it was mined
+  if (['INSUFFICIENT_FUNDS', 'CALL_EXCEPTION', 'UNPREDICTABLE_GAS_LIMIT', 'INVALID_ARGUMENT', 'ACTION_REJECTED'].includes(e?.code) || /insufficient funds|exceeds block gas limit|intrinsic gas|execution reverted/.test(text)) return 'fatal';
+  if (['NETWORK_ERROR', 'TIMEOUT', 'SERVER_ERROR', 'UNKNOWN_ERROR'].includes(e?.code) || /network|timeout|timed out|socket|fetch|econn|etimedout|\b(429|502|503|504)\b/.test(text)) return 'network';
+  return 'fatal';
+}
+
+// Fee overrides for a replacement of tx: both fee fields up by pct percent (a node wants at least 10% on each), rounded up.
+function bumpFees(tx, pct = FEE_BUMP_PCT) {
+  const up = (v) => (v * (100n + pct) + 99n) / 100n + 1n;
+  if (tx.maxFeePerGas != null) return { maxFeePerGas: up(tx.maxFeePerGas), maxPriorityFeePerGas: up(tx.maxPriorityFeePerGas ?? 0n) };
+  return tx.gasPrice != null ? { gasPrice: up(tx.gasPrice) } : {};
+}
+
+const sameCall = (a, b) => String(a.to).toLowerCase() === String(b.to).toLowerCase() && a.data === b.data && BigInt(a.value ?? 0) === BigInt(b.value ?? 0);
+
+// One lane per signer: the Runner and every Operator it makes share a key, so they share its sends (one at a time, in
+// order: nonces are a queue) and the one transaction a lane may have left unmined.
+const lanes = new WeakMap(); // signer -> { tail: Promise, mined: first nonce not known to be mined, rec: { what, tx, sent: [hashes], accepted, consumedAt } | null }
+const laneOf = (signer) => { if (!lanes.has(signer)) lanes.set(signer, { tail: Promise.resolve(), rec: null }); return lanes.get(signer); };
+
+// Sends transactions so that none of them can cost a deadline:
+//   - one not mined within replaceWaitMs() is sent again with the same nonce and higher fees, until its deadline;
+//     whichever copy lands counts (every copy's hash is kept, computed from the signed transaction when this process signs);
+//   - a node that refuses a copy as underpriced is answered with 2x the fees, or the network's current fees if higher;
+//   - when a send gives up (replacements refused, a network error, the deadline) with its nonce still unmined, the lane
+//     remembers that transaction, and the next send re-prices and resends it first: it never takes the next nonce and
+//     leaves the stuck one behind (which would block every later transaction for good). If the recovered transaction is
+//     the very call the next send wants, its receipt is the answer (a retried postJob or challenge is not paid twice).
+// `deadline` is chain time (a game's deadline); left to wall-clock from a fresh chain timestamp, as tests warp chain time.
+export class TxSender {
+  constructor({ oc, signer, name = 'tx', log = () => {}, confirmations = 1, sendWaitMs = null, pollMs = 500 }) {
+    Object.assign(this, { oc, signer, name, log, confirmations, sendWaitMs, pollMs });
+    this.local = signer instanceof BaseWallet; // signs here, so a lost reply still leaves us the hash
+  }
+
+  get provider() { return this.oc.runner?.provider ?? this.signer.provider; }
+
+  async sendWait(leftMs = Infinity) {
+    const base = this.sendWaitMs ?? Math.max(MIN_SEND_WAIT_MS, Math.floor((await moveTimeOf(this.oc).catch(() => 0)) * 1000 / SEND_WAIT_DIVISOR));
+    return replaceWaitMs(base, leftMs);
+  }
+
+  // { what, fn, args, over, deadline (chain seconds, or null), log } -> the receipt of the copy that was mined
+  send(opts) {
+    const lane = laneOf(this.signer);
+    const run = lane.tail.then(() => this.run(lane, opts));
+    lane.tail = run.then(() => {}, () => {});
+    return run;
+  }
+
+  async run(lane, { what, fn, args = [], over, deadline = null, log = this.log }) {
+    const t0 = Date.now();
+    const chainNow = Number((await this.provider.getBlock('latest')).timestamp);
+    const budgetMs = (deadline != null ? Number(deadline) - chainNow : await moveTimeOf(this.oc).catch(() => DEFAULT_SEND_BUDGET_S)) * 1000;
+    const left = () => budgetMs - (Date.now() - t0);
+    const call = await this.oc[fn].populateTransaction(...args, ...(over ? [over] : [])); // encoded only: no node is asked yet
+    if (lane.rec) {
+      const done = await this.recover(lane, lane.rec, left, log);
+      if (done && sameCall(done.tx, call)) return done.rc;
+    }
+    this.addr ??= await this.signer.getAddress();
+    // never below a nonce this lane saw mined: a node (or a provider's cache) can answer a count one transaction behind
+    const nonce = Math.max(await this.signer.getNonce('pending'), lane.mined ?? 0);
+    const tx = this.local ? await this.signer.populateTransaction({ ...call, nonce }) : { ...call, nonce }; // fills gas limit, fees, chain id
+    const rec = (lane.rec = { what, fn, tx, sent: [], accepted: false, consumedAt: 0 });
+    return this.land(lane, rec, left, log);
+  }
+
+  // A transaction an earlier send left unmined: its nonce comes first. { rc, tx } if it was mined (rc may be null if the
+  // copy that was mined is not one whose hash we know), null if there was nothing left to do.
+  async recover(lane, rec, left, log) {
+    const count = await this.provider.getTransactionCount(this.addr ??= await this.signer.getAddress(), 'latest');
+    if (count > rec.tx.nonce) {
+      const rc = await this.minedCopy(rec);
+      lane.rec = null;
+      lane.mined = Math.max(lane.mined ?? 0, rec.tx.nonce + 1);
+      return { rc, tx: rec.tx };
+    }
+    log({ who: this.name, level: 'error', what: `${rec.what}: nonce ${rec.tx.nonce} was left unmined by an earlier send; sending it again with higher fees before anything else`, fn: rec.fn });
+    if (rec.accepted) rec.tx = { ...rec.tx, ...(await this.replacementFees(rec.tx)) };
+    const rc = await this.land(lane, rec, left, log);
+    return { rc, tx: rec.tx };
+  }
+
+  async land(lane, rec, left, log) {
+    for (;;) {
+      const state = await this.broadcast(lane, rec, log);
+      const wait = state === 'retry' ? Math.min(2000, await this.sendWait(left())) : await this.sendWait(left());
+      const rc = await this.waitMined(lane, rec, wait);
+      if (rc) { if (lane.rec === rec) lane.rec = null; lane.mined = Math.max(lane.mined ?? 0, rec.tx.nonce + 1); return rc; }
+      if (left() <= 0) throw new Error(`${rec.what}: no copy of the transaction was mined before its deadline: ${rec.sent.length} sent (nonce ${rec.tx.nonce}, last ${rec.sent.at(-1)}); the next send will take that nonce up again`);
+      if (state === 'retry') { log({ who: this.name, level: 'error', what: `${rec.what}: the node could not be reached, trying again`, fn: rec.fn }); continue; }
+      log({ who: this.name, level: 'error', what: `${rec.what}: not mined after ${(wait / 1000).toFixed(wait < 10_000 ? 1 : 0)} s; sending it again with the same nonce ${rec.tx.nonce} and higher fees (try ${rec.sent.length + 1})`, fn: rec.fn, lastTx: rec.sent.at(-1) });
+      rec.tx = { ...rec.tx, ...(await this.replacementFees(rec.tx)) };
+    }
+  }
+
+  // Put rec.tx on the network: 'ok' (accepted, or a copy is already there), 'raced' (a copy was mined), 'retry' (no answer).
+  async broadcast(lane, rec, log) {
+    for (let underpriced = 0; ; underpriced++) {
+      try {
+        await this.push(rec);
+        return 'ok';
+      } catch (e) {
+        const kind = kindOf(e);
+        if (kind === 'known') { rec.accepted = true; return 'ok'; }
+        if (kind === 'nonce') return 'raced'; // waitMined finds which copy it was
+        if (kind === 'underpriced' && underpriced < MAX_UNDERPRICED_TRIES) {
+          log({ who: this.name, level: 'error', what: `${rec.what}: the node refused the copy as underpriced; sending it again with 2x the fees, or the network's current fees if higher`, fn: rec.fn });
+          rec.tx = { ...rec.tx, ...(await this.replacementFees(rec.tx, UNDERPRICED_BUMP_PCT)) };
+          continue;
+        }
+        if (kind === 'network') return 'retry';
+        if (!rec.accepted && lane.rec === rec) lane.rec = null; // never got in: nothing is left stuck (a refused replacement keeps the old copy's record)
+        throw e;
+      }
+    }
+  }
+
+  async push(rec) {
+    if (this.local) {
+      const signed = await this.signer.signTransaction({ ...rec.tx });
+      const hash = Transaction.from(signed).hash;
+      if (!rec.sent.includes(hash)) rec.sent.push(hash); // kept before the node answers: a lost reply must not lose the hash
+      await this.provider.broadcastTransaction(signed);
+    } else {
+      const r = await this.signer.sendTransaction({ ...rec.tx });
+      if (!rec.sent.includes(r.hash)) rec.sent.push(r.hash);
+      rec.tx = { ...rec.tx, gasLimit: r.gasLimit, type: r.type, chainId: r.chainId, ...(r.maxFeePerGas != null ? { maxFeePerGas: r.maxFeePerGas, maxPriorityFeePerGas: r.maxPriorityFeePerGas } : { gasPrice: r.gasPrice }) };
+    }
+    rec.accepted = true;
+  }
+
+  // The receipt of the first copy of rec that was mined, or null.
+  async minedCopy(rec) {
+    for (const h of [...rec.sent].reverse()) {
+      const rc = await this.provider.getTransactionReceipt(h).catch(() => null);
+      if (rc) return rc;
+    }
+    return null;
+  }
+
+  // Wait up to waitMs for any copy to be mined (and confirmed); null if none was. Throws if the nonce was used by a
+  // transaction that is not one of ours, or if the copy that was mined reverted.
+  async waitMined(lane, rec, waitMs) {
+    const end = Date.now() + waitMs;
+    let mined = null;
+    for (;;) {
+      if (!mined) mined = await this.minedCopy(rec);
+      if (mined) {
+        if (mined.status !== 1) {
+          if (lane.rec === rec) lane.rec = null;
+          throw Object.assign(new Error(`${rec.what}: the transaction reverted (${mined.hash})`), { code: 'CALL_EXCEPTION', receipt: mined });
+        }
+        if (this.confirmations <= 1 || (await this.provider.getBlockNumber().catch(() => 0)) >= mined.blockNumber + this.confirmations - 1) return mined;
+        if (Date.now() > end + 60_000) return mined;
+      } else {
+        const count = await this.provider.getTransactionCount(this.addr, 'latest').catch(() => 0);
+        if (count > rec.tx.nonce) {
+          // the nonce is gone: one of our copies was mined (its receipt may take a moment to show on a load-balanced RPC), or someone else's was
+          rec.consumedAt ||= Date.now();
+          if (Date.now() - rec.consumedAt > 2000 + 3 * this.pollMs) {
+            if (lane.rec === rec) lane.rec = null;
+            throw new Error(`${rec.what}: nonce ${rec.tx.nonce} was used by a transaction that is not one of ours (${rec.sent.length} copies sent, last ${rec.sent.at(-1)})`);
+          }
+        } else if (Date.now() >= end) return null;
+      }
+      await sleep(Math.min(this.pollMs, Math.max(10, end - Date.now() + 10)));
+    }
+  }
+
+  // Fees for a replacement: the old ones plus pct, or what the network wants now if that is more (a stuck move may be
+  // stuck because the base fee jumped, not only because it was cheap).
+  async replacementFees(tx, pct = FEE_BUMP_PCT) {
+    const fees = bumpFees(tx, pct);
+    const now = await this.provider.getFeeData().catch(() => null);
+    const big = (a, b) => (b != null && b > a ? b : a);
+    if (fees.maxFeePerGas !== undefined) {
+      fees.maxFeePerGas = big(fees.maxFeePerGas, now?.maxFeePerGas);
+      fees.maxPriorityFeePerGas = big(fees.maxPriorityFeePerGas, now?.maxPriorityFeePerGas);
+      if (fees.maxPriorityFeePerGas > fees.maxFeePerGas) fees.maxFeePerGas = fees.maxPriorityFeePerGas;
+    } else if (fees.gasPrice !== undefined) fees.gasPrice = big(fees.gasPrice, now?.gasPrice);
+    return fees;
+  }
+}
+
 class Agent {
   // settle(receipt): optional wait after each transaction, for RPCs whose reads can lag a block
   // stream: jobs with more than `above` trace leaves use the streaming engine (src/stream-trace.js)
@@ -97,10 +298,11 @@ class Agent {
   // gamePollMs: how often open games are played while a trace is being computed
   // traceGraceMs: how long a move waits for a trace that is being built before it leaves that game for the next poll
   // confirmations: blocks a transaction waits for before it counts (the runner uses 2 on a real chain, review-4 P2-2)
-  // sendWaitMs: how long a transaction may stay unmined before it is replaced with a higher-fee copy (default moveTime / 3, at least 20 s)
+  // sendWaitMs: how long a transaction may stay unmined before it is replaced with a higher-fee copy (default moveTime / 3, at least 10 s, and never more than a third of the time left to a move deadline)
+  // sendPollMs: how often a sent transaction is looked for on chain
   constructor({
     oc, signer, name, log = () => {}, circuits = new Map(), settle = null, stream = { above: 2 ** 22 },
-    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000, traceGraceMs = 250, confirmations = 1, sendWaitMs = null,
+    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000, traceGraceMs = 250, confirmations = 1, sendWaitMs = null, sendPollMs = 500,
   }) {
     this.settle = settle;
     this.confirmations = confirmations;
@@ -114,6 +316,7 @@ class Agent {
     this.failures = new Map(); // job key -> { n, next }: errors so far and when to try again
     this.tooBig = new Set(); // job keys skipped for size (logged once)
     this.inflight = new Map(); // trace key -> promise of a trace being computed
+    this.dropped = new Set(); // trace keys forgotten while still being built: not cached when they finish
     this.traceErrors = new Map(); // trace key -> why a background trace (traceNow) failed, reported on the next traceNow
     this.warned = new Set(); // `${gameId}:...` game deadlines already logged as at risk
     this.playing = false;
@@ -121,6 +324,7 @@ class Agent {
     this.signer = signer;
     this.name = name;
     this.log = log;
+    this.sender = new TxSender({ oc: this.oc, signer, name, log: (e) => this.log(e), confirmations, sendWaitMs, pollMs: sendPollMs });
     this.circuits = circuits;
     this.only = null; // a Set of job ids to restrict this agent to, or null for every job
     this.traces = new Map(); // `${jobId}:${variant}` -> { t, tree, c }
@@ -150,7 +354,7 @@ class Agent {
         if (n > this.maxLeaves) throw new TraceTooBig(job.jobId, n, this.maxLeaves);
         return this.buildTrace(c, job, fault, n, deadline ?? Date.now() + this.traceTimeoutMs);
       })()
-        .then((r) => { this.traces.set(k, r); return r; })
+        .then((r) => { if (this.dropped.delete(k)) r.tree.release?.(); else this.traces.set(k, r); return r; }) // forgotten while it was being built: not kept
         .finally(() => this.inflight.delete(k));
       this.inflight.set(k, p);
     }
@@ -247,79 +451,23 @@ class Agent {
   forget(jobId) {
     this.committed?.delete(Number(jobId));
     for (const [k, v] of this.traces) if (k.startsWith(`${jobId}:`)) { v.tree.release?.(); this.traces.delete(k); }
+    for (const k of this.inflight.keys()) if (k.startsWith(`${jobId}:`)) this.dropped.add(k);
   }
 
   playGames() {}
 
-  // How long a transaction may stay unmined before it is replaced: a third of moveTime, at least 20 s.
-  async sendWait() {
-    if (this.sendWaitMs !== null) return this.sendWaitMs;
-    return Math.max(MIN_SEND_WAIT_MS, Math.floor((await moveTimeOf(this.oc).catch(() => 0)) * 1000 / SEND_WAIT_DIVISOR));
-  }
+  // Send a transaction and wait for it (TxSender: replaced with higher fees if not mined in time, until `deadline`, a
+  // game's move deadline in chain seconds; with none, moveTime). Returns the receipt and its events.
+  send(what, fn, ...args) { return this.sendBy(null, what, fn, ...args); }
 
-  // Send a transaction and wait for it. One not mined within sendWait() is sent again with the same nonce and 30% higher
-  // fees (a replacement, so a stuck or underpriced transaction cannot cost a move deadline); whichever copy lands counts.
-  async send(what, fn, ...args) {
+  async sendBy(deadline, what, fn, ...args) {
     const over = args.at(-1)?.value !== undefined ? args.pop() : undefined;
-    let tx = await this.oc[fn](...args, ...(over ? [over] : []));
-    const wait = await this.sendWait();
-    const sent = [tx];
-    let rc;
-    for (let tries = 0; ; tries++) {
-      try {
-        rc = await tx.wait(this.confirmations, wait);
-        break;
-      } catch (e) {
-        if (e?.code === 'TRANSACTION_REPLACED' && e.receipt && !e.cancelled) { if (e.receipt.status !== 1) throw e; rc = e.receipt; break; } // another copy of it was mined
-        if (e?.code !== 'TIMEOUT') throw e;
-      }
-      const landed = await this.landed(sent);
-      if (landed) { tx = landed; continue; } // mined, but not yet confirmed enough: keep waiting for that copy
-      if (tries >= MAX_REPLACEMENTS) throw new Error(`${what}: no copy of the transaction was mined after ${sent.length} tries of ${(wait / 1000).toFixed(0)} s (nonce ${tx.nonce}, last ${tx.hash})`);
-      this.log({ who: this.name, level: 'error', what: `${what}: not mined after ${(wait / 1000).toFixed(0)} s; sending it again with the same nonce ${tx.nonce} and higher fees (try ${tries + 2})`, fn, tx: tx.hash });
-      try {
-        tx = await this.oc[fn](...args, { ...over, nonce: tx.nonce, gasLimit: tx.gasLimit, ...(await this.replacementFees(tx)) });
-        sent.push(tx);
-      } catch (e) {
-        // the old copy was mined while we were building the new one (nonce too low, already known): use it
-        const landed2 = await this.landed(sent);
-        if (!landed2) throw e;
-        tx = landed2;
-      }
-    }
+    const rc = await this.sender.send({ what, fn, args, over, deadline });
     if (this.settle) await this.settle(rc);
     const events = rc.logs.map((l) => { try { return this.oc.interface.parseLog(l); } catch { return null; } }).filter(Boolean);
     this.log({ who: this.name, what, fn, arg0: String(args[0]), gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });
     return { rc, events };
   }
-
-  // Fees for a replacement: the old ones plus 30%, or what the network wants now if that is more (a stuck move may be
-  // stuck because the base fee jumped, not only because it was cheap).
-  async replacementFees(tx) {
-    const fees = bumpFees(tx);
-    const now = await (this.oc.runner?.provider ?? this.signer.provider).getFeeData().catch(() => null);
-    const big = (a, b) => (b != null && b > a ? b : a);
-    if (fees.maxFeePerGas !== undefined) {
-      fees.maxFeePerGas = big(fees.maxFeePerGas, now?.maxFeePerGas);
-      fees.maxPriorityFeePerGas = big(fees.maxPriorityFeePerGas, now?.maxPriorityFeePerGas);
-      if (fees.maxPriorityFeePerGas > fees.maxFeePerGas) fees.maxFeePerGas = fees.maxPriorityFeePerGas;
-    } else if (fees.gasPrice !== undefined) fees.gasPrice = big(fees.gasPrice, now?.gasPrice);
-    return fees;
-  }
-
-  // The copy among `sent` that has a receipt, or null.
-  async landed(sent) {
-    const provider = this.oc.runner?.provider ?? this.signer.provider;
-    for (const t of sent) if (await provider.getTransactionReceipt(t.hash).catch(() => null)) return t;
-    return null;
-  }
-}
-
-// Fee overrides for a replacement of tx: both fee fields up by FEE_BUMP_PCT (a node wants at least 10% on each), rounded up.
-function bumpFees(tx) {
-  const up = (v) => (v * (100n + FEE_BUMP_PCT) + 99n) / 100n + 1n;
-  if (tx.maxFeePerGas != null) return { maxFeePerGas: up(tx.maxFeePerGas), maxPriorityFeePerGas: up(tx.maxPriorityFeePerGas ?? 0n) };
-  return tx.gasPrice != null ? { gasPrice: up(tx.gasPrice) } : {};
 }
 
 // Overclock.claimCommitment, computed off-chain
@@ -558,12 +706,15 @@ export class Operator extends Agent {
     now ??= await this.now();
     const nGames = Number(await this.oc.gameCount());
     const open = [];
+    const live = new Set(); // jobs with a game still open
+    const ended = new Set(); // jobs a game closed on, whose traces may go
     for (let g = 0; g < nGames; g++) {
       if (this.closed.has(g)) continue;
       try {
         const game = await readGame(this.oc, g);
-        if (game.level === CLOSED) { this.closed.add(g); continue; }
+        if (game.level === CLOSED) { this.closed.add(g); ended.add(Number(game.jobId)); continue; }
         const j = Number(game.jobId);
+        live.add(j);
         const due = game.turn === Turn.Claimant || ((game.turn === Turn.Challenger || game.turn === Turn.Leaf) && now > game.deadline);
         if (due && (this.mine.has(j) || !this.only || this.only.has(j))) open.push(game);
       } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read game ${g}: ${short(e)}` }); }
@@ -580,6 +731,7 @@ export class Operator extends Agent {
         if (game.turn !== Turn.Claimant) {
           await this.send(`wins game ${g} on time: the challenger stopped playing`, 'timeout', g);
           this.closed.add(g);
+          ended.add(j);
           continue;
         }
         if (!this.mine.has(j)) {
@@ -597,11 +749,20 @@ export class Operator extends Agent {
         const ready = await this.traceSoon(job, this.mine.get(j));
         if (!ready) { await this.lateTrace(game, now, `cannot answer game ${g} on job ${j} yet`); continue; }
         const { tree } = ready;
-        await this.send(`reveals level ${game.level}`, 'reveal16', g, revealNodes(tree, game.level, game.index));
+        await this.sendBy(game.deadline, `reveals level ${game.level}`, 'reveal16', g, revealNodes(tree, game.level, game.index));
       } catch (e) {
         this.log({ who: this.name, level: 'error', what: `could not answer game ${g} (deadline ${game.deadline}): ${short(e)}` });
       }
     }
+    for (const j of ended) if (!live.has(j)) await this.dropTraces(j, me, now).catch(() => {});
+  }
+
+  // A game on job j closed: its trace is of no use unless our claim still stands and can be challenged again.
+  async dropTraces(j, me, now) {
+    const job = await readJob(this.oc, j);
+    const window = (this._window ??= Number(await this.oc.window()));
+    if (!job.finalized && job.claimant.toLowerCase() === me && now < job.claimedAt + window) return;
+    this.forget(j);
   }
 }
 
@@ -610,13 +771,15 @@ export class Challenger extends Agent {
     super(opts);
     this.checked = new Set(); // `${jobId}:${traceRoot}:${claimedAt}`: found correct, or our challenge has landed
     this.games = new Map(); // gameId -> Bisector
-    this.unadopted = new Map(); // gameId -> jobId: games of ours found after a restart whose trace is still being built
+    this.unadopted = new Map(); // gameId -> jobId: games of ours found after a restart whose trace is still being built (null: its job is not known)
+    this.adoptFailed = false; // the last look for games of ours failed: we cannot tell which claims we already play
   }
 
   async tick() {
     const window = (this._window ??= Number(await this.oc.window()));
     const now = await this.now();
     await this.games$(now); // open disputes first: they have the nearest deadlines
+    if (this.playing$(-1)) this.log({ who: this.name, level: 'error', what: 'cannot tell which claims it already plays (a game of its own could not be read): checking no claim this tick, so none is challenged twice' });
     const nJobs = Number(await this.oc.jobCount());
     const claims = [];
     for (let i = 0; i < nJobs; i++) {
@@ -627,7 +790,7 @@ export class Challenger extends Agent {
       // accomplice challenging first can't keep this watcher out
       if (job.finalized || job.claimant === '0x0000000000000000000000000000000000000000') continue;
       if (now >= job.claimedAt + window) continue;
-      if (this.playing$(i)) continue; // already playing this claim (or about to: its game's trace is still being built)
+      if (this.playing$(i)) continue; // already playing this claim (or about to: its game's trace is still being built, or we cannot tell)
       const key = `${i}:${job.traceRoot}:${job.claimedAt}`;
       if (this.checked.has(key) || this.tooBig.has(key) || !this.due(key)) continue;
       claims.push({ i, job, key });
@@ -645,7 +808,18 @@ export class Challenger extends Agent {
     }
   }
 
-  playing$(i) { return [...this.games.values()].some((b) => b.jobId === i) || [...this.unadopted.values()].includes(i); }
+  // Whether we already play a game on job i. When a game of ours could not be read (a restarted watcher: it is stored with
+  // job null) or the look for games failed, we cannot tell: answer yes, so no claim is challenged (and its bond paid) a second time.
+  playing$(i) {
+    if (this.adoptFailed || [...this.unadopted.values()].includes(null)) return true;
+    return [...this.games.values()].some((b) => b.jobId === i) || [...this.unadopted.values()].includes(i);
+  }
+
+  // A game of ours is over: drop it, and the traces of its job unless we still play another game on it.
+  endGame(g, jobId) {
+    this.games.delete(g);
+    if (!this.playing$(Number(jobId))) this.forget(Number(jobId));
+  }
 
   // Re-run one claim; challenge it if it is wrong. Marks it checked only when that is settled.
   async check(i, job, key, now, window) {
@@ -719,12 +893,13 @@ export class Challenger extends Agent {
   // Our open games, the soonest deadline first; each on its own, so one failure doesn't stop the rest.
   async playGames(now) {
     const me = await this.address();
-    try { await this.adopt(me); } catch (e) { this.log({ who: this.name, level: 'error', what: `could not look for games of ours: ${short(e)}` }); }
+    this.adoptFailed = false;
+    try { await this.adopt(me); } catch (e) { this.adoptFailed = true; this.log({ who: this.name, level: 'error', what: `could not look for games of ours: ${short(e)}; no claim is checked until it works` }); }
     const open = [];
     for (const [g, bis] of this.games) {
       try {
         const game = await readGame(this.oc, g);
-        if (game.level === CLOSED) { this.games.delete(g); continue; }
+        if (game.level === CLOSED) { this.endGame(g, game.jobId); continue; }
         if (game.challenger.toLowerCase() !== me) continue;
         open.push({ g, bis, game });
       } catch (e) { this.log({ who: this.name, level: 'error', what: `could not read game ${g}: ${short(e)}` }); }
@@ -743,7 +918,7 @@ export class Challenger extends Agent {
     if (await isStale(this.oc, g, game.jobId)) {
       // another watcher already overturned this claim
       await this.send('takes its bond back from a game on an overturned claim', 'timeout', g);
-      this.games.delete(g);
+      this.endGame(g, game.jobId);
     } else if (game.turn === Turn.Challenger) {
       // pending() and games() can come from different nodes of a load-balanced RPC: a lagging one returns
       // the nodes of an earlier reveal (or none), and picking from them sends the game down a branch where
@@ -751,7 +926,7 @@ export class Challenger extends Agent {
       const nodes = [...(await this.oc.pending(g))];
       if (foldNodes(nodes) !== game.node) throw new Error(`the revealed nodes read for game ${g} do not hash to its node (a lagging RPC node?); trying again next tick`);
       const which = bis.choose(game.level, game.index, nodes);
-      await this.send(`picks node ${which} at level ${game.level}`, 'pick16', g, which);
+      await this.sendBy(game.deadline, `picks node ${which} at level ${game.level}`, 'pick16', g, which);
     } else if (game.turn === Turn.Leaf) {
       const job = await readJob(this.oc, game.jobId);
       const ready = await this.traceSoon(job);
@@ -760,13 +935,13 @@ export class Challenger extends Agent {
       const q = game.index;
       const deps = q < t.n ? depsOf(c, q, job.beats).map((pos) => ({ pos, bit: t.leaves[pos], siblings: bis.siblings(pos, q) })) : [];
       this.log({ who: this.name, what: `narrowed the dispute to leaf ${q}`, leaf: q, deps: deps.length });
-      const { events } = await this.send('proves the wrong step', 'resolveLeaf', g, deps);
+      const { events } = await this.sendBy(game.deadline, 'proves the wrong step', 'resolveLeaf', g, deps);
       const fc = events.find((e) => e.name === 'ForcedCaught');
       if (fc) this.log({ who: this.name, what: `caught a forced error on job ${fc.args.jobId} and earned a jackpot of ${fc.args.jackpot}`, jackpot: fc.args.jackpot.toString() });
-      this.games.delete(g);
+      this.endGame(g, game.jobId);
     } else if (game.turn === Turn.Claimant && now > game.deadline) {
       await this.send('claims a timeout', 'timeout', g);
-      this.games.delete(g);
+      this.endGame(g, game.jobId);
     }
   }
 }
