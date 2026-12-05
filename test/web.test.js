@@ -59,7 +59,8 @@ test('web: run network config is deployment-driven and leaves a v2 address slot'
   const t = JSON.parse(readFileSync(new URL('../deployments/1952.json', import.meta.url), 'utf8'));
   assert.equal(net.overclock, t.v2Overclock || (t.bondBps !== undefined ? t.overclock : null));
   assert.equal(cfg.networks.mainnet.chainId, 196);
-  assert.equal(cfg.networks.mainnet.overclock, null);
+  const m196 = JSON.parse(readFileSync(new URL('../deployments/196.json', import.meta.url), 'utf8'));
+  assert.equal(cfg.networks.mainnet.overclock, m196.v2Overclock || (m196.bondBps !== undefined ? m196.overclock : null));
   assert.match(readFileSync(new URL('../deployments/196.json', import.meta.url), 'utf8'), /"overclock"/);
   assert.ok(net.machines.life > 0 && net.machines.cpu > 0);
   assert.match(cfg.cpuState, /^0x[0-9a-f]+$/);
@@ -623,7 +624,8 @@ test('e2e: the job board still decodes the old contract: binary Revealed events,
     }
     throw new Error(`unexpected ${m}`);
   };
-  const page = await open('#board', { rpc: rpcRoute(answer) });
+  // the retired v1 contract: the board reads it with ?contract= (the inlined snapshot is v1's)
+  const page = await open('#board', { rpc: rpcRoute(answer), url: new URL(`file://${out}`).href + `?contract=${snap.contract}` });
   try {
     await liveDone(page);
     assert.equal(await page.textContent('#feedNote'), 'Bond 0.001 OKB · 10m 00s challenge window · 2% protocol fee');

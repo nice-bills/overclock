@@ -216,7 +216,8 @@ function run(script, args, { cwd, env }) {
 test('F-1: after the mainnet deploy, the rebuilt site\'s "Run a job" posts to a real mainnet TapeOut processor, not the testnet stand-in', { timeout: 120000 }, async () => {
   const { key, url } = await chain196();
   const dir = scratch();
-  const v1 = JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8')).overclock;
+  const before = JSON.parse(readFile(join(dir, 'deployments', '196.json'), 'utf8'));
+  const v1 = before.retired?.overclock ?? before.overclock; // once v2 is live, a redeploy keeps the same v1 as retired
   // the fake chain has no TapeOut factory: point --factory at a stand-in that answers isCPU (--other-factory)
   const f = await run('scripts/deploy-stack.js', ['--help'], { cwd: dir, env: { RPC_URL: url, PRIVATE_KEY: key } });
   assert.notEqual(f.code, 0, 'deploy-stack.js refuses chain 196');

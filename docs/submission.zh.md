@@ -16,7 +16,7 @@
 >
 > **Overclock 做什么。** 运营者在链下运行电路，附上保证金提交结果，以及覆盖每根导线取值的 Merkle 根。任何人都可以免费重跑。如果结果有错，争议会把几百万步缩小到双方分歧的那一个门，合约只根据 TapeOut 链上网表重算这一个门。作假者输掉保证金。诚实的结果只需两笔交易：直接运行要 4.41 亿 gas 的任务，只花 18.2 万 gas。同一套引擎还把 FabX 矿机与 FabX 官方参考电路对照检查，并把每个结论记录在链上的公开登记合约里。
 >
-> **证据。** Overclock v2 和证书登记合约已部署在 X Layer 主网（地址见下）。v1 合约在主网跑过三个任务，每个任务里都在链上抓住了作假者。在测试网上，v2 在 164 万步中的第 777,777 步抓住了作假者，并用单门检查证明 3 台 FabX 矿机有错。7,027 台 FabX 矿机中，有 10 台"已验证"矿机在 FabX 自己公布的向量上出错，另有 70 台与 FabX 的参考电路不一致；全部 1,317 个结论已记录在主网上。<!-- VERIFY count --> 我们的求值器与 TapeOut 自己的 eval/step 在主网 11,552 个电路上逐位一致，11,552 比 11,552。
+> **证据。** Overclock v2 和证书登记合约已部署在 X Layer 主网（地址见下）。v1 合约在主网跑过三个任务，每个任务里都在链上抓住了作假者。在测试网上，v2 在 164 万步中的第 777,777 步抓住了作假者，并用单门检查证明 3 台 FabX 矿机有错。7,027 台 FabX 矿机中，有 10 台"已验证"矿机在 FabX 自己公布的向量上出错，另有 70 台与 FabX 的参考电路不一致；全部 1,317 个结论已记录在主网上。我们的求值器与 TapeOut 自己的 eval/step 在主网 11,552 个电路上逐位一致，11,552 比 11,552。
 >
 > **首批用户。** FabX 矿机作者（粘贴钱包地址即可看到自己矿机的证书）、机器已经超出一个区块的 TapeOut 电路作者（普查里每个电路都有"运行"链接）、AI 智能体（MCP 服务器和 Claude Code 插件）、TapeCode 应用（overclock-js 库，五行代码拿到经过检查的结果）。收入：每个最终确认的任务收取 2% 协议费，已写在合约里。
 
@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | Overclock v2 | [`0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5`](https://www.oklink.com/x-layer/address/0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5)（部署[交易](https://www.oklink.com/x-layer/tx/0x91ba84fef3c9f1365d18f4383688addfd77aab404f91cd3b6db18191608fb8fc)，区块 77,725,119；挑战期 1 小时，每步争议 5 分钟，最低保证金 0.01 OKB，费率 2%） |
-| 证书登记合约 | [`0x42861bC46Fa0FD28C551f13027B29038267be276`](https://www.oklink.com/x-layer/address/0x42861bC46Fa0FD28C551f13027B29038267be276)（区块 77,725,131，开启网表校验；已记录 1,317 个 FabX 结论 <!-- VERIFY count -->） |
+| 证书登记合约 | [`0x42861bC46Fa0FD28C551f13027B29038267be276`](https://www.oklink.com/x-layer/address/0x42861bC46Fa0FD28C551f13027B29038267be276)（区块 77,725,131，开启网表校验；已记录 1,317 个 FabX 结论） |
 | Overclock v1（已停用） | [`0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`](https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710)：三次演示运行，仍可查看 |
 | 我们的 TapeOut 处理器 | [`0xb00f10bb4b2f32c561bf90e205e543d0a2395971`](https://www.oklink.com/x-layer/address/0xb00f10bb4b2f32c561bf90e205e543d0a2395971)：#4 生命游戏细胞规则（57 个门），#5 8×8 棋盘（64 个 REF 指向 #4），#6 4 位 CPU（1,437 个门，205 个 LATCH 位） |
 | AlephTape 的处理器 | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54)：#11，他们的手写数字识别网络（161,080 个门），在 v1 上运行 |
@@ -53,7 +53,7 @@
 - **主网 v2：** 12 月 5 日部署，目前 0 个任务。
 - **测试网 v2：** 10 个任务；作假者在第 777,777 步被抓住并罚没（[testnet-run.md](testnet-run.md)）；3 台 FabX 矿机（#4890、#4897、#2346）被单门检查证明有错（[fabx-on-chain.json](fabx-on-chain.json)）。
 - **FabX：** 检查了 7,027 台矿机，分为 1,317 组。10 台"已验证"矿机在 FabX 公布的向量上出错；另有 70 台在未公布的输入上与 FabX 参考电路不一致；606 台矿机所在的 42 个挑战，参考电路输出恒定，"已验证"在那里说明不了任何问题（[fabx-findings.md](fabx-findings.md)）。
-- **链上证书：** 主网 1,317 个 <!-- VERIFY count -->；测试网 1,317 个，读回核对 1,317 比 1,317（[certificates-on-chain.md](certificates-on-chain.md)）。
+- **链上证书：** 主网 1,317 个（66 笔交易，[快照](certificates-on-chain.196.json)）；测试网 1,317 个，读回核对 1,317 比 1,317（[certificates-on-chain.md](certificates-on-chain.md)）。
 - **正确性：** 我们的求值器与 TapeOut 线上的 `eval`/`step` 在 11,552 个电路上逐位一致（[conformance.json](conformance.json)）；415 个测试；TLA+ 模型检查了 242,326 个状态（[verification.md](verification.md)）。
 - **外部用户：** 还没有。我们还没联系任何人；[census.md](census.md) 列出了首先要联系的人。
 

@@ -7,7 +7,6 @@ Replaces the earlier v1 film script. [film-script.md](film-script.md) and [film-
 ## Rules for recording
 
 - **Say only what is true on the day.** Overclock v2 is on X Layer mainnet; jobs posted from the phone and "Catch a cheat" run on X Layer **testnet** (free test OKB, a 2-minute window). Mainnet's window is 1 hour, too long for a video. Say "testnet" out loud whenever it is on screen.
-- Before recording, check the mainnet certificate count on OKLink and replace the number in shot 9 if it differs. <!-- VERIFY count -->
 - Burn a caption onto every number; many judges watch muted. English captions, with a 简体中文 subtitle track.
 - Phone shots: screen recording at 1080×2340, notifications off. Desktop shots: 1920×1080, browser zoom 125%.
 

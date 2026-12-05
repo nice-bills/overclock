@@ -145,6 +145,7 @@ phase = 'deploy';
 const dir = mkdtempSync(join(tmpdir(), 'oc-rehearse-mainnet-'));
 cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
 mkdirSync(join(dir, 'deployments'));
+const V1_BEFORE = JSON.parse(readFileSync(join(ROOT, 'deployments/196.json'), 'utf8')); // once v2 is live, the retired v1 stays the same
 copyFileSync(join(ROOT, 'deployments/196.json'), join(dir, 'deployments/196.json')); // deploy.js writes its file here, never into the repo
 const deployArgs = (extra) => [join(ROOT, 'scripts/deploy.js'), ...extra];
 const planned = ['--bond', MIN_MAINNET_BOND, '--window', String(MIN_MAINNET_WINDOW), '--move-time', String(PLANNED_MOVE_TIME), '--bond-bps', '10000', '--fee-bps', '200', '--no-runner', '--treasury', who.treasury.address, '--yes'];
@@ -176,7 +177,7 @@ const p = { bond: await oc.bond(), window: Number(await oc.window()), moveTime: 
 check('the contract has exactly the planned parameters',
   p.bond === parseEther('0.01') && p.window === 3600 && p.moveTime === PLANNED_MOVE_TIME && p.bondBps === 10000n && p.feeBps === 200n && p.maxLeafGas === 16_000_000n && p.factory.toLowerCase() === XLAYER.factory.toLowerCase() && p.treasury === who.treasury.address && p.runner === ZERO,
   `bond ${formatEther(p.bond)}, window ${p.window}, moveTime ${p.moveTime}, bondBps ${p.bondBps}, feeBps ${p.feeBps}, maxLeafGas ${p.maxLeafGas}, runner none`);
-check('deployments/196.json (scratch copy) names the ready-made machines on the real processor', deployment.machines?.life?.processor === XLAYER.machines.life.processor && deployment.retired?.overclock === XLAYER.overclock, `v1 kept as retired: ${deployment.retired?.overclock}`);
+check('deployments/196.json (scratch copy) names the ready-made machines on the real processor', deployment.machines?.life?.processor === XLAYER.machines.life.processor && deployment.retired?.overclock === (V1_BEFORE.retired?.overclock ?? V1_BEFORE.overclock), `v1 kept as retired: ${deployment.retired?.overclock}`);
 const runtime = (await provider.getCode(ocAddr)).length / 2 - 1;
 const initcode = (artifact('Overclock').bytecode.length - 2) / 2 + 8 * 32;
 check('bytecode guard: the runtime is under EIP-170 (24,576) with a margin, the initcode under EIP-3860 (49,152)', runtime <= 24_576 - 512 && initcode <= 49_152, `runtime ${runtime} bytes (${24_576 - runtime} spare), initcode about ${initcode}`);

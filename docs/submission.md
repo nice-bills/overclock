@@ -17,7 +17,7 @@ Ready to paste into the form, field by field. Every number links to a transactio
 >
 > **What Overclock does.** An operator runs the circuit off-chain, posts the result with a bond and a Merkle root over every wire value. Anyone re-runs it for free. If the result is wrong, a dispute narrows millions of steps down to the single gate where the two sides disagree, and the contract re-computes that one gate from TapeOut's own on-chain netlist. The liar loses its bond. Honest results cost two transactions: 182K gas where running it directly would need 441M. The same engine checks FabX miners against FabX's official reference and files each verdict in an open on-chain registry.
 >
-> **Proof.** Overclock v2 and its Certificates registry are live on X Layer mainnet (addresses below). The v1 contract ran three mainnet jobs and caught a cheat on-chain in each. On testnet, v2 caught a liar at step 777,777 of 1.6M and proved 3 FabX miners wrong with a one-gate check. Of 7,027 FabX miners, 10 marked verified fail a vector FabX itself publishes and 70 more differ from FabX's reference; all 1,317 verdicts are filed on mainnet. <!-- VERIFY count --> Our evaluator matches TapeOut's own eval/step bit for bit on 11,552 of 11,552 mainnet circuits.
+> **Proof.** Overclock v2 and its Certificates registry are live on X Layer mainnet (addresses below). The v1 contract ran three mainnet jobs and caught a cheat on-chain in each. On testnet, v2 caught a liar at step 777,777 of 1.6M and proved 3 FabX miners wrong with a one-gate check. Of 7,027 FabX miners, 10 marked verified fail a vector FabX itself publishes and 70 more differ from FabX's reference; all 1,317 verdicts are filed on mainnet. Our evaluator matches TapeOut's own eval/step bit for bit on 11,552 of 11,552 mainnet circuits.
 >
 > **Who uses it first.** FabX miner makers (a certificate for their miner, found by pasting their wallet), TapeOut authors whose machines outgrew a block (a "run it" link per circuit from the census), AI agents (an MCP server and Claude Code plugin), and TapeCode apps (the overclock-js library, five lines to a checked result). Revenue: a 2% protocol fee on every finalized job, live in the contract.
 
@@ -26,7 +26,7 @@ Ready to paste into the form, field by field. Every number links to a transactio
 | | |
 |---|---|
 | Overclock v2 | [`0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5`](https://www.oklink.com/x-layer/address/0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5) (deploy [tx](https://www.oklink.com/x-layer/tx/0x91ba84fef3c9f1365d18f4383688addfd77aab404f91cd3b6db18191608fb8fc), block 77,725,119; 1 h window, 5 min per move, 0.01 OKB minimum bond, 2% fee) |
-| Certificates registry | [`0x42861bC46Fa0FD28C551f13027B29038267be276`](https://www.oklink.com/x-layer/address/0x42861bC46Fa0FD28C551f13027B29038267be276) (block 77,725,131, netlist guard on; 1,317 FabX verdicts filed <!-- VERIFY count -->) |
+| Certificates registry | [`0x42861bC46Fa0FD28C551f13027B29038267be276`](https://www.oklink.com/x-layer/address/0x42861bC46Fa0FD28C551f13027B29038267be276) (block 77,725,131, netlist guard on; 1,317 FabX verdicts filed) |
 | Overclock v1 (retired) | [`0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710`](https://www.oklink.com/x-layer/address/0xe29FD6E33De7810181BdA3FcAE4A8B5B0824E710): the three demo runs, still readable |
 | Our TapeOut processor | [`0xb00f10bb4b2f32c561bf90e205e543d0a2395971`](https://www.oklink.com/x-layer/address/0xb00f10bb4b2f32c561bf90e205e543d0a2395971): #4 Life cell rule (57 gates), #5 8×8 board (64 REFs to #4), #6 4-bit CPU (1,437 gates, 205 LATCH bits) |
 | AlephTape's processor | [`0xb00e17789f905234f1890c22e6c01015c10d2f54`](https://www.oklink.com/x-layer/address/0xb00e17789f905234f1890c22e6c01015c10d2f54): #11, their digit net (161,080 gates), run on v1 |
@@ -54,7 +54,7 @@ Read 5 Dec 2026; every line can be checked on-chain or re-run from the repo.
 - **Mainnet v2:** deployed 5 Dec; 0 jobs so far.
 - **Testnet v2:** 10 jobs; a liar caught at step 777,777 and slashed ([testnet-run.md](testnet-run.md)); 3 FabX miners (#4890, #4897, #2346) proven wrong by a one-gate check ([fabx-on-chain.json](fabx-on-chain.json)).
 - **FabX:** 7,027 miners checked in 1,317 groups. 10 miners marked verified fail a vector FabX publishes; 70 more differ from FabX's reference on unpublished inputs; 606 miners are on 42 challenges whose reference is a constant, so "verified" proves nothing there ([fabx-findings.md](fabx-findings.md)).
-- **Certificates on-chain:** 1,317 on mainnet <!-- VERIFY count -->; 1,317 on testnet, read back 1,317 of 1,317 ([certificates-on-chain.md](certificates-on-chain.md)).
+- **Certificates on-chain:** 1,317 on mainnet in 66 transactions ([snapshot](certificates-on-chain.196.json)); 1,317 on testnet, read back 1,317 of 1,317 ([certificates-on-chain.md](certificates-on-chain.md)).
 - **Correctness:** our evaluator is bit-exact with TapeOut's live `eval`/`step` on 11,552 of 11,552 circuits ([conformance.json](conformance.json)); 415 tests; a TLA+ model checked over 242,326 states ([verification.md](verification.md)).
 - **Outside users:** none yet. Nobody has been contacted; [census.md](census.md) lists who we reach first.
 
