@@ -43,7 +43,10 @@ test('review-4 P1-4: on mainnet --treasury is mandatory (the default would be th
 });
 
 test('moveTime: mainnet wants an explicit short per-move deadline of at least MIN_MAINNET_MOVE_TIME; any chain wants a positive one', () => {
+  assert.equal(MIN_MAINNET_MOVE_TIME, 300, 'the planned mainnet move time: long enough for an honest agent to land a transaction, with a replacement, inside it');
   const ok = { ...OK, moveTime: 300 };
+  assert.match(deployProblems({ ...ok, moveTime: 120 }).join(), /too short for mainnet: use --move-time 300/, 'the old 120 s minimum is no longer enough');
+  assert.match(deployProblems({ ...ok, moveTime: 299 }).join(), /too short for mainnet/);
   assert.deepEqual(deployProblems(ok), [], 'a 30-minute-class window with 5-minute moves is allowed (moves may be shorter than the window)');
   assert.deepEqual(deployProblems({ ...ok, moveTime: 2 * MIN_MAINNET_WINDOW, MIN_MAINNET_MOVE_TIME }), [], 'and longer than it, it only slows a stalled game');
   assert.match(deployProblems({ ...ok, moveTime: undefined }).join(), /no --move-time/, 'the default of one whole window is refused on mainnet');

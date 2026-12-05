@@ -24,6 +24,14 @@
 //     (`traceTimeoutMs`, and for a watcher no later than the claim's window end);
 //   - each job is tried on its own: an error is logged loudly and retried with backoff (`retry`), and a
 //     claim counts as checked only once it was found correct or the challenge has landed.
+//
+// Move deadlines (the contract's moveTime, planned 300 s on mainnet, shorter than a trace can take):
+//   - a move that needs a trace this process does not have (after a restart) never waits for it inside the
+//     game loop: the trace is built in the background (`traceNow`), the games whose trace is ready are answered
+//     now, and the rest are tried again on the next poll; one that is still not ready as its deadline nears is
+//     logged loudly;
+//   - a transaction not mined within a third of moveTime (floor 20 s) is sent again with the same nonce and
+//     higher fees (a replacement), up to MAX_REPLACEMENTS times.
 
 import { traceJob, Tree, layout } from './trace.js';
 import { depsOf, resultPos, revealNodes, Bisector, foldNodes, latchDPos } from './game.js';
@@ -38,6 +46,12 @@ import { tmpdir } from 'node:os';
 // machine streams in well under the testnet's two-minute window (README: 1e9 steps end to end in ~137 s).
 export const MAX_LEAVES = 2 ** 30;
 export const TRACE_TIMEOUT_MS = 10 * 60_000;
+// A move transaction is waited for moveTime / SEND_WAIT_DIVISOR (at least MIN_SEND_WAIT_MS) before it is replaced with a
+// higher-fee copy (same nonce), at most MAX_REPLACEMENTS times; each replacement raises the fees by FEE_BUMP_PCT percent.
+export const SEND_WAIT_DIVISOR = 3;
+export const MIN_SEND_WAIT_MS = 20_000;
+export const MAX_REPLACEMENTS = 3;
+export const FEE_BUMP_PCT = 30n;
 // The longest a demo-liar operator holds back a new job while it looks for the job's posting transaction.
 export const DEMO_WAIT_MS = 20_000;
 
@@ -81,21 +95,27 @@ class Agent {
   // traceTimeoutMs: a streamed trace that runs longer is abandoned
   // retry: { baseMs, maxMs }: backoff between attempts on one job after an error
   // gamePollMs: how often open games are played while a trace is being computed
+  // traceGraceMs: how long a move waits for a trace that is being built before it leaves that game for the next poll
   // confirmations: blocks a transaction waits for before it counts (the runner uses 2 on a real chain, review-4 P2-2)
+  // sendWaitMs: how long a transaction may stay unmined before it is replaced with a higher-fee copy (default moveTime / 3, at least 20 s)
   constructor({
     oc, signer, name, log = () => {}, circuits = new Map(), settle = null, stream = { above: 2 ** 22 },
-    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000, confirmations = 1,
+    maxLeaves = MAX_LEAVES, traceTimeoutMs = TRACE_TIMEOUT_MS, retry = {}, gamePollMs = 1000, traceGraceMs = 250, confirmations = 1, sendWaitMs = null,
   }) {
     this.settle = settle;
     this.confirmations = confirmations;
+    this.sendWaitMs = sendWaitMs;
     this.stream = stream;
     this.maxLeaves = maxLeaves;
     this.traceTimeoutMs = traceTimeoutMs;
     this.retry = { baseMs: 2000, maxMs: 30_000, ...retry };
     this.gamePollMs = gamePollMs;
+    this.traceGraceMs = traceGraceMs;
     this.failures = new Map(); // job key -> { n, next }: errors so far and when to try again
     this.tooBig = new Set(); // job keys skipped for size (logged once)
     this.inflight = new Map(); // trace key -> promise of a trace being computed
+    this.traceErrors = new Map(); // trace key -> why a background trace (traceNow) failed, reported on the next traceNow
+    this.warned = new Set(); // `${gameId}:...` game deadlines already logged as at risk
     this.playing = false;
     this.oc = oc.connect(signer);
     this.signer = signer;
@@ -121,23 +141,63 @@ class Agent {
     return this._runner;
   }
 
-  // The trace of a job (cached). Refuses a job over maxLeaves, and keeps playing open games while it runs.
-  async trace(job, fault = -1, { deadline } = {}) {
-    const k = `${job.jobId}:${fault}`;
-    if (this.traces.has(k)) return this.traces.get(k);
+  // Start (once) the build of a trace; the promise is shared by everyone who wants the same trace.
+  #start(job, fault, k, deadline) {
     if (!this.inflight.has(k)) {
-      const c = await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits);
-      const { n } = layout(c, job.beats);
-      if (n > this.maxLeaves) throw new TraceTooBig(job.jobId, n, this.maxLeaves);
-      const p = this.#build(c, job, fault, n, deadline ?? Date.now() + this.traceTimeoutMs)
+      const p = (async () => {
+        const c = await loadCircuit(this.oc.runner, job.cpu, job.id, this.circuits);
+        const { n } = layout(c, job.beats);
+        if (n > this.maxLeaves) throw new TraceTooBig(job.jobId, n, this.maxLeaves);
+        return this.buildTrace(c, job, fault, n, deadline ?? Date.now() + this.traceTimeoutMs);
+      })()
         .then((r) => { this.traces.set(k, r); return r; })
         .finally(() => this.inflight.delete(k));
       this.inflight.set(k, p);
     }
-    return this.whilePlaying(this.inflight.get(k));
+    return this.inflight.get(k);
   }
 
-  async #build(c, job, fault, n, deadline) {
+  // The trace of a job (cached). Refuses a job over maxLeaves, and keeps playing open games while it runs.
+  async trace(job, fault = -1, { deadline } = {}) {
+    const k = `${job.jobId}:${fault}`;
+    if (this.traces.has(k)) return this.traces.get(k);
+    return this.whilePlaying(this.#start(job, fault, k, deadline));
+  }
+
+  // The trace if it is ready, else null, and it is built in the background. For code that runs inside the game loop: a
+  // move must never wait for a trace (a restarted agent can need minutes for one, a move is due in moveTime), because
+  // the other games' moves would wait with it. A failed background build is thrown here on the next call.
+  traceNow(job, fault = -1, { deadline } = {}) {
+    const k = `${job.jobId}:${fault}`;
+    if (this.traces.has(k)) return this.traces.get(k);
+    if (this.traceErrors.has(k)) { const e = this.traceErrors.get(k); this.traceErrors.delete(k); throw e; }
+    this.#start(job, fault, k, deadline).catch((e) => this.traceErrors.set(k, e));
+    return null;
+  }
+
+  // traceNow, after giving a build that is about to finish a moment (graceMs) to do so: a small trace is ready within
+  // milliseconds, and answering in this very pass beats waiting for the next poll; a long one is simply not waited for.
+  async traceSoon(job, fault = -1, opts) {
+    const ready = this.traceNow(job, fault, opts);
+    if (ready) return ready;
+    let timer;
+    await Promise.race([this.inflight.get(`${job.jobId}:${fault}`)?.catch(() => {}), new Promise((r) => { timer = setTimeout(r, this.traceGraceMs); })]);
+    clearTimeout(timer);
+    return this.traceNow(job, fault, opts);
+  }
+
+  // A game whose trace is not ready: say so once, and say it loudly once the deadline is close or gone.
+  async lateTrace(game, now, why) {
+    const left = Number(game.deadline) - now;
+    const mt = await moveTimeOf(this.oc).catch(() => null);
+    const risky = left <= 0 || (mt !== null && left < mt / 2);
+    const key = `${game.gameId}:${risky ? 'risk' : 'wait'}`;
+    if (this.warned.has(key)) return;
+    this.warned.add(key);
+    this.log({ who: this.name, level: risky ? 'error' : 'warn', what: risky ? `${why}: its trace is NOT ready and the move is due in ${Math.max(0, left)} s${left <= 0 ? ' (overdue: the bond is at risk)' : ''}` : `${why}: its trace is not ready yet, tracing in the background; other games are answered meanwhile (move due in ${left} s)` });
+  }
+
+  async buildTrace(c, job, fault, n, deadline) {
     const started = Date.now();
     if (this.stream && n > this.stream.above) {
       const { above, ...opts } = this.stream;
@@ -191,15 +251,75 @@ class Agent {
 
   playGames() {}
 
+  // How long a transaction may stay unmined before it is replaced: a third of moveTime, at least 20 s.
+  async sendWait() {
+    if (this.sendWaitMs !== null) return this.sendWaitMs;
+    return Math.max(MIN_SEND_WAIT_MS, Math.floor((await moveTimeOf(this.oc).catch(() => 0)) * 1000 / SEND_WAIT_DIVISOR));
+  }
+
+  // Send a transaction and wait for it. One not mined within sendWait() is sent again with the same nonce and 30% higher
+  // fees (a replacement, so a stuck or underpriced transaction cannot cost a move deadline); whichever copy lands counts.
   async send(what, fn, ...args) {
-    const value = args.at(-1)?.value !== undefined ? args.pop() : undefined;
-    const tx = await this.oc[fn](...args, ...(value ? [value] : []));
-    const rc = await tx.wait(this.confirmations);
+    const over = args.at(-1)?.value !== undefined ? args.pop() : undefined;
+    let tx = await this.oc[fn](...args, ...(over ? [over] : []));
+    const wait = await this.sendWait();
+    const sent = [tx];
+    let rc;
+    for (let tries = 0; ; tries++) {
+      try {
+        rc = await tx.wait(this.confirmations, wait);
+        break;
+      } catch (e) {
+        if (e?.code === 'TRANSACTION_REPLACED' && e.receipt && !e.cancelled) { if (e.receipt.status !== 1) throw e; rc = e.receipt; break; } // another copy of it was mined
+        if (e?.code !== 'TIMEOUT') throw e;
+      }
+      const landed = await this.landed(sent);
+      if (landed) { tx = landed; continue; } // mined, but not yet confirmed enough: keep waiting for that copy
+      if (tries >= MAX_REPLACEMENTS) throw new Error(`${what}: no copy of the transaction was mined after ${sent.length} tries of ${(wait / 1000).toFixed(0)} s (nonce ${tx.nonce}, last ${tx.hash})`);
+      this.log({ who: this.name, level: 'error', what: `${what}: not mined after ${(wait / 1000).toFixed(0)} s; sending it again with the same nonce ${tx.nonce} and higher fees (try ${tries + 2})`, fn, tx: tx.hash });
+      try {
+        tx = await this.oc[fn](...args, { ...over, nonce: tx.nonce, gasLimit: tx.gasLimit, ...(await this.replacementFees(tx)) });
+        sent.push(tx);
+      } catch (e) {
+        // the old copy was mined while we were building the new one (nonce too low, already known): use it
+        const landed2 = await this.landed(sent);
+        if (!landed2) throw e;
+        tx = landed2;
+      }
+    }
     if (this.settle) await this.settle(rc);
     const events = rc.logs.map((l) => { try { return this.oc.interface.parseLog(l); } catch { return null; } }).filter(Boolean);
     this.log({ who: this.name, what, fn, arg0: String(args[0]), gas: Number(rc.gasUsed), tx: rc.hash, events: events.map((e) => ({ name: e.name, args: plain(e.args) })) });
     return { rc, events };
   }
+
+  // Fees for a replacement: the old ones plus 30%, or what the network wants now if that is more (a stuck move may be
+  // stuck because the base fee jumped, not only because it was cheap).
+  async replacementFees(tx) {
+    const fees = bumpFees(tx);
+    const now = await (this.oc.runner?.provider ?? this.signer.provider).getFeeData().catch(() => null);
+    const big = (a, b) => (b != null && b > a ? b : a);
+    if (fees.maxFeePerGas !== undefined) {
+      fees.maxFeePerGas = big(fees.maxFeePerGas, now?.maxFeePerGas);
+      fees.maxPriorityFeePerGas = big(fees.maxPriorityFeePerGas, now?.maxPriorityFeePerGas);
+      if (fees.maxPriorityFeePerGas > fees.maxFeePerGas) fees.maxFeePerGas = fees.maxPriorityFeePerGas;
+    } else if (fees.gasPrice !== undefined) fees.gasPrice = big(fees.gasPrice, now?.gasPrice);
+    return fees;
+  }
+
+  // The copy among `sent` that has a receipt, or null.
+  async landed(sent) {
+    const provider = this.oc.runner?.provider ?? this.signer.provider;
+    for (const t of sent) if (await provider.getTransactionReceipt(t.hash).catch(() => null)) return t;
+    return null;
+  }
+}
+
+// Fee overrides for a replacement of tx: both fee fields up by FEE_BUMP_PCT (a node wants at least 10% on each), rounded up.
+function bumpFees(tx) {
+  const up = (v) => (v * (100n + FEE_BUMP_PCT) + 99n) / 100n + 1n;
+  if (tx.maxFeePerGas != null) return { maxFeePerGas: up(tx.maxFeePerGas), maxPriorityFeePerGas: up(tx.maxPriorityFeePerGas ?? 0n) };
+  return tx.gasPrice != null ? { gasPrice: up(tx.gasPrice) } : {};
 }
 
 // Overclock.claimCommitment, computed off-chain
@@ -466,12 +586,17 @@ export class Operator extends Agent {
           // a claim of ours this process does not remember: it restarted, or the claim's receipt was lost
           // (chaos tests). Answer for it when it is the honest claim, which we can recompute; else the bond
           // would be lost on timeout.
-          const { tree } = await this.trace(job, -1);
-          if (tree.root !== job.traceRoot) continue;
+          // The trace may take minutes and a move is due in moveTime: build it in the background and answer the
+          // games whose trace is ready; this one is tried again on the next poll (traceNow).
+          const own = await this.traceSoon(job, -1);
+          if (!own) { await this.lateTrace(game, now, `cannot answer game ${g} on its claim on job ${j} yet`); continue; }
+          if (own.tree.root !== job.traceRoot) continue;
           this.mine.set(j, -1);
           this.log({ who: this.name, what: `answers game ${g} on its claim on job ${j}, from before a restart` });
         }
-        const { tree } = await this.trace(job, this.mine.get(j));
+        const ready = await this.traceSoon(job, this.mine.get(j));
+        if (!ready) { await this.lateTrace(game, now, `cannot answer game ${g} on job ${j} yet`); continue; }
+        const { tree } = ready;
         await this.send(`reveals level ${game.level}`, 'reveal16', g, revealNodes(tree, game.level, game.index));
       } catch (e) {
         this.log({ who: this.name, level: 'error', what: `could not answer game ${g} (deadline ${game.deadline}): ${short(e)}` });
@@ -485,6 +610,7 @@ export class Challenger extends Agent {
     super(opts);
     this.checked = new Set(); // `${jobId}:${traceRoot}:${claimedAt}`: found correct, or our challenge has landed
     this.games = new Map(); // gameId -> Bisector
+    this.unadopted = new Map(); // gameId -> jobId: games of ours found after a restart whose trace is still being built
   }
 
   async tick() {
@@ -501,7 +627,7 @@ export class Challenger extends Agent {
       // accomplice challenging first can't keep this watcher out
       if (job.finalized || job.claimant === '0x0000000000000000000000000000000000000000') continue;
       if (now >= job.claimedAt + window) continue;
-      if ([...this.games.values()].some((b) => b.jobId === i)) continue; // already playing this claim
+      if (this.playing$(i)) continue; // already playing this claim (or about to: its game's trace is still being built)
       const key = `${i}:${job.traceRoot}:${job.claimedAt}`;
       if (this.checked.has(key) || this.tooBig.has(key) || !this.due(key)) continue;
       claims.push({ i, job, key });
@@ -519,11 +645,14 @@ export class Challenger extends Agent {
     }
   }
 
+  playing$(i) { return [...this.games.values()].some((b) => b.jobId === i) || [...this.unadopted.values()].includes(i); }
+
   // Re-run one claim; challenge it if it is wrong. Marks it checked only when that is settled.
   async check(i, job, key, now, window) {
     const left = Math.max(0, job.claimedAt + window - now) * 1000;
     const { t, tree, c } = await this.trace(job, -1, { deadline: Date.now() + Math.min(this.traceTimeoutMs, left) });
     if (tree.root !== job.traceRoot) {
+      if (this.playing$(i)) return; // a game of ours on this claim was taken over while the trace ran: no second bond
       this.log({ who: this.name, what: `re-ran job ${i}: trace root differs, challenging` });
       const { events } = await this.send('challenges', 'challenge', i, { value: await this.oc.bondFor(i) });
       this.checked.add(key);
@@ -553,26 +682,38 @@ export class Challenger extends Agent {
   // are replayed from Revealed16 so the leaf proof can be built. Scans each game once.
   async adopt(me) {
     const n = Number(await this.oc.gameCount());
-    for (let g = this.scanned ?? 0; g < n; g++) {
-      if (!this.games.has(g)) {
-        const game = await readGame(this.oc, g);
-        const j = Number(game.jobId);
-        if (game.level !== CLOSED && game.challenger.toLowerCase() === me && (!this.only || this.only.has(j))) {
-          const { tree } = await this.trace(await readJob(this.oc, game.jobId), -1);
-          const bis = new Bisector(tree);
-          bis.jobId = j;
-          // a game lasts at most two moves per level plus one (16-way levels of a 2^64-leaf tree are 16), each at
-          // most moveTime long: look no further back
-          const moveTime = await moveTimeOf(this.oc);
-          const provider = this.oc.runner?.provider ?? this.oc.runner;
-          const from = await blockAt(provider, game.deadline - 34 * moveTime);
-          for (const e of await queryLogs(this.oc, this.oc.filters.Revealed16(g), from)) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
-          this.games.set(g, bis);
-          this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });
-        }
+    const todo = [...this.unadopted.keys()];
+    for (let g = this.scanned ?? 0; g < n; g++) { todo.push(g); this.scanned = g + 1; }
+    for (const g of todo) {
+      if (this.games.has(g)) { this.unadopted.delete(g); continue; }
+      try {
+        await this.adoptGame(g, me); // sets this.unadopted when its trace is not ready, so the claim is not challenged again meanwhile
+      } catch (e) {
+        if (!this.unadopted.has(g)) this.unadopted.set(g, null);
+        this.log({ who: this.name, level: 'error', what: `could not take over game ${g}: ${short(e)}` });
       }
-      this.scanned = g + 1;
     }
+  }
+
+  // Take game g over if it is ours: it is in this.games, or (trace not ready) in this.unadopted, or neither (not ours).
+  async adoptGame(g, me) {
+    const game = await readGame(this.oc, g);
+    const j = Number(game.jobId);
+    if (game.level === CLOSED || game.challenger.toLowerCase() !== me || (this.only && !this.only.has(j))) { this.unadopted.delete(g); return; }
+    this.unadopted.set(g, j);
+    const ready = await this.traceSoon(await readJob(this.oc, game.jobId), -1);
+    if (!ready) { await this.lateTrace(game, await this.now(), `cannot play its game ${g} on job ${j} yet`); return; }
+    const bis = new Bisector(ready.tree);
+    bis.jobId = j;
+    // a game lasts at most two moves per level plus one (16-way levels of a 2^64-leaf tree are 16), each at
+    // most moveTime long: look no further back
+    const moveTime = await moveTimeOf(this.oc);
+    const provider = this.oc.runner?.provider ?? this.oc.runner;
+    const from = await blockAt(provider, game.deadline - 34 * moveTime);
+    for (const e of await queryLogs(this.oc, this.oc.filters.Revealed16(g), from)) bis.choose(Number(e.args.level), Number(e.args.index), [...e.args.nodes]);
+    this.games.set(g, bis);
+    this.unadopted.delete(g);
+    this.log({ who: this.name, what: `plays its game ${g} on job ${j}, opened before a restart or with a lost receipt` });
   }
 
   // Our open games, the soonest deadline first; each on its own, so one failure doesn't stop the rest.
@@ -613,7 +754,9 @@ export class Challenger extends Agent {
       await this.send(`picks node ${which} at level ${game.level}`, 'pick16', g, which);
     } else if (game.turn === Turn.Leaf) {
       const job = await readJob(this.oc, game.jobId);
-      const { t, c } = await this.trace(job);
+      const ready = await this.traceSoon(job);
+      if (!ready) { await this.lateTrace(game, now, `cannot prove the wrong step of game ${g} yet`); return; } // the trace is built in the background; the other games go on
+      const { t, c } = ready;
       const q = game.index;
       const deps = q < t.n ? depsOf(c, q, job.beats).map((pos) => ({ pos, bit: t.leaves[pos], siblings: bis.siblings(pos, q) })) : [];
       this.log({ who: this.name, what: `narrowed the dispute to leaf ${q}`, leaf: q, deps: deps.length });

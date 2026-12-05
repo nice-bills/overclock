@@ -15,7 +15,7 @@ export const MAINNET_CHAIN_ID = 196;
 export const MIN_MAINNET_WINDOW = 3600; // seconds; security-audit.md L-2 says hours
 // The per-move deadline inside a dispute (Overclock.moveTime). Short on purpose, so a stalling liar can't
 // drag a game out, but long enough for an honest party to land a transaction: mainnet wants at least this.
-export const MIN_MAINNET_MOVE_TIME = 120; // seconds
+export const MIN_MAINNET_MOVE_TIME = 300; // seconds
 export const MAX_MOVE_TIME = 30 * 24 * 3600; // the contract's cap (a uint64 deadline must not wrap)
 // N-6: the smallest minimum bond on mainnet, in OKB. A watcher who catches a lie on a fee-0 job wins half
 // of it, which must pay for a full game (about 31.5M gas, 0.00063 OKB at 0.02 gwei) many times over;

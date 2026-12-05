@@ -140,8 +140,8 @@ In rough priority order. Steps 1, 2 and 4 spend real OKB from Will's wallet.
 [PLAN.md](PLAN.md) (16 Nov) supersedes this list.
 
 1. **Redeploy the fixed Overclock on mainnet** (needs Will's funded key).
-   `node scripts/deploy.js --bond <≥ 0.01> --window <≥ 3600> --move-time <≥ 120, e.g. 300> --runner 0x...` (or `--no-runner`). `deploy.js` defaults to
-   3,600 s, and on chain 196 it refuses demo parameters: a window under an hour, no `--move-time` or one under 120 s, a bond under 0.01 OKB or none, no
+   `node scripts/deploy.js --bond <≥ 0.01> --window <≥ 3600> --move-time <≥ 300> --runner 0x...` (or `--no-runner`). `deploy.js` defaults to
+   3,600 s, and on chain 196 it refuses demo parameters: a window under an hour, no `--move-time` or one under 300 s, a bond under 0.01 OKB or none, no
    `--runner`/`--no-runner`, `--max-leaf-gas` over 2^24, factory 0 or not TapeOut's, treasury 0. It prints the parameters
    and waits for a typed "deploy" (or `--yes`). R-1 to R-12 ([docs/review-opus.md](docs/review-opus.md)), N-1 to N-6
    ([docs/review-2.md](docs/review-2.md)) and F-1 to F-6 ([docs/review-3.md](docs/review-3.md)) are fixed; read review-2 and
