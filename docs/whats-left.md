@@ -4,14 +4,14 @@
 1. **Agents answer disputes within 5 min**: in progress (Sonnet agent); then Opus review, then merge.
 2. **Phone test of everything new**: the catch-a-cheat demo, decluttered pages, faster MetaMask prompt. The user tests and I read the logs.
 3. **Push v2 to main**: updates the live site (3 Render services). Needs the user's OK. Tag a snapshot first.
-4. **Mainnet v2 deploy**: 1 h window, 5 min moves. Needs the user's OK and a cost quote first (~0.0001 OKB deploy, ~0.0037 OKB certificates, 0.01 OKB claim bond).
+4. **Mainnet v2 deploy**: 1 h window, 5 min moves. Needs the user's OK and a cost quote first (~0.0001 OKB deploy, ~0.0037 OKB certificates, 0.01 OKB claim bond). User approved 5 Dec. Wallet 0xA9B4…689F holds 0.0024 OKB: enough to deploy, not for all certificates (0.0037) plus a bond (0.01).
 5. **Demo video**: the user records it.
 6. **Google Form submission**.
 
 ## Should do
 7. **Get test OKB on the live site**: today it only works on the laptop. A live faucet needs a testnet key on a server. The user decides.
 8. **Catch-a-cheat on the live site**: needs a lying-demo operator running somewhere online (the Render testnet service), not just the laptop.
-9. **Fix the old failing test**: review-4 "default Overclock address comes from deployments/196.json".
+9. ~~Fix the old failing test (review-4)~~ done (9973c6c).
 10. **README refresh**: new screenshots of the cleaner pages, the catch-a-cheat demo and the wallet button.
 11. **Regenerate the rehearsal docs** (docs/mainnet-rehearsal.md, docs/deploy-rehearsal.md) with the new deploy command.
 
