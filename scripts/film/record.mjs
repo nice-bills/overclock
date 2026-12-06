@@ -14,6 +14,9 @@ import { testnetProof, mainnet } from './chain-data.mjs';
 
 const SITE = process.env.FILM_SITE || 'https://overclock-board.onrender.com/';
 const BASE = process.env.FILM_BASE || 'http://localhost:53317/?debug=1';
+// s12/s13 film the front page as built on this branch (`node scripts/debug-server.js`, no key needed): the MCP hero
+// reaches the live site only when it is deployed. Point FILM_FRONT at the live site once it is.
+const FRONT = process.env.FILM_FRONT || 'http://localhost:53317/';
 const TESTRPC = 'https://testrpc.xlayer.tech';
 const ZOOM = 1.25; // the live site at 125%, as a judge would see it on a laptop
 const cap = (s, i) => s.caption(s.row.captions[i]);
@@ -41,7 +44,55 @@ async function site(b, id, path) {
   return s;
 }
 
+// the front page at 150%, so the headline, the agent logos and the connect card fill the frame
+async function front(b, id) {
+  const s = await shot(id, { b, zoom: 1.5 });
+  await s.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(FRONT).origin });
+  await s.page.goto(FRONT, { waitUntil: 'networkidle', timeout: 90_000 }).catch(() => {});
+  await s.page.evaluate(() => document.fonts.ready);
+  // the hero rises in, and the proof row fills from the chain: wait for both, so the first frame is the finished page
+  await s.page.waitForFunction(() => /\d/.test(document.getElementById('cFail')?.textContent || ''), null, { timeout: 60_000 }).catch(() => {});
+  await s.page.waitForTimeout(2500);
+  return s;
+}
+const mid = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
 const RUN = {
+  async s12(b) { // the hero: the headline, then the cursor along the agent logos
+    const s = await front(b, 's12');
+    const logos = s.page.locator('.works .logos li:not(.any)');
+    const first = mid(await logos.first().boundingBox()), last = mid(await logos.nth(3).boundingBox());
+    await s.page.mouse.move(first.x - 40, first.y + 90);
+    await s.start();
+    cap(s, 0);
+    await s.hold(900);
+    await s.move(first, 700);
+    await s.move(last, 1300);
+    await s.hold(Math.max(0, s.row.at[1] - s.t() * 1000));
+    cap(s, 1);
+    await s.move({ x: last.x + 40, y: last.y - 330 }, 1100);
+    await s.hold(Math.max(0, slotMs(s) - s.t() * 1000));
+    return s.finish();
+  },
+
+  async s13(b) { // the connect card: pick Claude Code, copy
+    const s = await front(b, 's13');
+    const last = mid(await s.page.locator('.works .logos li:not(.any)').nth(3).boundingBox());
+    await s.page.mouse.move(last.x + 40, last.y - 330);
+    await s.start();
+    cap(s, 0);
+    await s.hold(500);
+    await s.click('#connect [data-client="claudecode"]', { ms: 900 });
+    await s.hold(1300);
+    await s.click('#connect .copy.wide', { ms: 800 });
+    await s.hold(Math.max(0, s.row.at[1] - s.t() * 1000));
+    cap(s, 1);
+    await s.move({ x: 700, y: 330 }, 1200);
+    await s.hold(Math.max(0, slotMs(s) - s.t() * 1000));
+    return s.finish();
+  },
+
+
   async s01(b) { return card(b, 's01', 'hook', {}); },
   async s02(b) { return card(b, 's02', 'count', {}); },
   async s04(b) { return card(b, 's04', 'gas', {}); },
@@ -56,7 +107,7 @@ const RUN = {
     await s.start();
     cap(s, 0);
     await s.move({ x: 700, y: 300 }, 800);
-    await s.scrollTo(await s.page.evaluate(() => scrollY + innerHeight * 0.4), 3000);
+    await s.scrollTo(await s.page.evaluate(() => scrollY + innerHeight * 0.4), 2000);
     await s.hold(Math.max(0, s.row.at[1] - s.t() * 1000));
     cap(s, 1);
     await s.move({ x: 980, y: 420 }, 900);
@@ -74,7 +125,7 @@ const RUN = {
     await s.page.waitForTimeout(1200);
     cap(s, 0);
     await s.move({ x: 520, y: 330 }, 900);
-    await s.hold(4500);
+    await s.hold(3500);
     cap(s, 1);
     const rec = s.page.locator('#circuit a, #circuit button').filter({ hasText: /On-chain record/ }).first();
     if (await rec.count()) {

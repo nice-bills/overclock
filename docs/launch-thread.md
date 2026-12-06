@@ -6,20 +6,22 @@ Every claim here is checkable: addresses in [deployments/196.json](../deployment
 
 ## YouTube
 
-**Title (57 characters):**
+**Title (48 characters):**
 
 ```
-80 "verified" chips on X Layer are wrong. We caught them.
+Your AI agent can now run any circuit on X Layer
 ```
 
-Backup (50): `Don't trust a big on-chain result. Check one gate.`
+Backup (57): `80 "verified" chips on X Layer are wrong. We caught them.`
 
 **Thumbnail:** [docs/media/thumbnail.png](media/thumbnail.png) (1280×720).
 
 **Description:**
 
 ```
-FabX marks a miner chip "verified" after a few test vectors. We checked all 7,027 FabX miners on X Layer against FabX's own reference: 80 marked verified don't match it. Miner #4890 answers 0 to every input.
+Your AI agent (Claude, Claude Code, Cursor, ChatGPT, Codex, any MCP client) can now run TapeOut circuits on X Layer that are far too big for one block: post jobs, catch cheats, and check chips. Connect with one URL: https://overclock-mcp-mainnet.onrender.com/mcp (free testnet: https://overclock-mcp-testnet.onrender.com/mcp).
+
+Why it matters: FabX marks a miner chip "verified" after a few test vectors. We checked all 7,027 FabX miners on X Layer against FabX's own reference: 80 marked verified don't match it. Miner #4890 answers 0 to every input.
 
 Nobody caught them because the chain can't run big machines: 1,071 of the 1,864 machines on X Layer can't run 1,000 beats in one block. So people just trust whoever posts the answer.
 
@@ -31,16 +33,17 @@ Proof, on chain:
 • v1 ran 3 jobs on mainnet and caught a cheat in each
 • On testnet, a liar hid one wrong step in 1,644,000 and was caught at step 777,777
 
-0:00 A "verified" chip that's wrong
-0:07 Why nobody caught it
-0:19 Overclock: run it off-chain, with a bond
-0:28 A job from a phone (X Layer testnet)
-0:50 Catch a liar, down to one gate (X Layer testnet)
-1:23 Proof on X Layer mainnet
-2:07 Check your miner, try it
+0:00 Connect your AI agent
+0:13 A "verified" chip that's wrong
+0:24 Why nobody caught it
+0:29 Overclock: run it off-chain, with a bond
+0:38 A job from a phone (X Layer testnet)
+1:00 Catch a liar, down to one gate (X Layer testnet)
+1:33 Proof on X Layer mainnet
+2:11 Check your miner, connect your agent
 
 Try it: https://overclock-board.onrender.com
-For AI agents (MCP server): https://overclock-mcp-mainnet.onrender.com/mcp
+Connect your agent (MCP): https://overclock-mcp-mainnet.onrender.com/mcp
 Code (MIT): https://github.com/nice-bills/overclock
 
 Built for X Layer × TapeOut.
@@ -51,13 +54,13 @@ Built for X Layer × TapeOut.
 ## One standalone post
 
 ```
-80 chips on X Layer are marked "verified".
+Your AI agent can now run any circuit on X Layer.
 
-They're wrong. Miner #4890 answers 0 to every input.
+Claude, Claude Code, Cursor, Codex: paste one URL and it posts jobs, catches cheats and checks chips.
 
-We checked all 7,027 FabX miners and filed every verdict on X Layer mainnet: 1,317 of them.
+First catch: 80 FabX miners marked "verified" are wrong.
 
-Check yours: https://overclock-board.onrender.com
+https://overclock-board.onrender.com
 
 <VIDEO>
 ```
@@ -66,17 +69,19 @@ Check yours: https://overclock-board.onrender.com
 
 **1 · Hook**
 ```
-80 chips on X Layer are stamped "verified".
+Your AI agent can now run any circuit on X Layer. Even ones too big for a block.
 
-They're wrong.
+Claude, Claude Code, Cursor, Codex: one URL and it can post jobs, catch cheats and check chips.
 
-Here's how we caught them, and how anyone can catch the next one by checking a single gate 🧵
+Here's what it found first 🧵
 
 <VIDEO>
 ```
 
 **2 · Problem**
 ```
+First catch: 80 FabX chips on X Layer stamped "verified" are wrong.
+
 Why nobody noticed: the chain can't run big machines.
 
 1,071 of the 1,864 machines on X Layer can't run 1,000 beats in one block.
@@ -114,11 +119,13 @@ All 1,317 verdicts are filed in an open registry on X Layer mainnet. Any wallet 
 
 **6 · Call to action**
 ```
-Own a FabX miner? Paste your wallet and see its verdict:
-https://overclock-board.onrender.com
+Connect your agent (free on testnet):
+https://overclock-mcp-testnet.onrender.com/mcp
 
-Use AI? Add the MCP server and ask "is my miner correct?":
-https://overclock-mcp-mainnet.onrender.com/mcp
+Then ask it "is my miner correct?"
+
+Or paste your wallet here:
+https://overclock-board.onrender.com
 
 Code: https://github.com/nice-bills/overclock
 ```
@@ -128,11 +135,11 @@ Code: https://github.com/nice-bills/overclock
 <!-- lengths:start (node scripts/film/post-lengths.mjs) -->
 | Post | Characters as X counts them | Fits 280 |
 |---|---|---|
-| Standalone | 252 | ok |
-| Thread 1 (Hook) | 179 | ok |
-| Thread 2 (Problem) | 183 | ok |
+| Standalone | 260 | ok |
+| Thread 1 (Hook) | 233 | ok |
+| Thread 2 (Problem) | 252 | ok |
 | Thread 3 (Payoff) | 275 | ok |
 | Thread 4 (Proof) | 231 | ok |
 | Thread 5 (Proof) | 264 | ok |
-| Thread 6 (Call to action) | 195 | ok |
+| Thread 6 (Call to action) | 180 | ok |
 <!-- lengths:end -->

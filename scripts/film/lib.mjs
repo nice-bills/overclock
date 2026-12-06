@@ -46,7 +46,8 @@ function pageKit() {
 .__filmRing{position:fixed;z-index:2147483646;pointer-events:none;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #c8ff3a;animation:__filmRing .6s ease-out forwards}
 .__filmTap{position:fixed;z-index:2147483647;pointer-events:none;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(0,0,0,.25);animation:__filmTap .55s ease-out forwards}
 @keyframes __filmRing{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(1.4)}}
-@keyframes __filmTap{0%{opacity:0;transform:scale(.6)}25%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5)}}`;
+@keyframes __filmTap{0%{opacity:0;transform:scale(.6)}25%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5)}}
+#dbgBtn,#dbgPanel{display:none!important}`; /* the debug server's "log" button is for testing, not for the film */
     document.head.appendChild(st);
     if (!window.__filmMobile) {
       const c = document.createElement('div');
@@ -129,13 +130,15 @@ export async function shot(id, { b = null, zoom = 1 } = {}) {
     async move(to, ms = 700) {
       const p = typeof to === 'string' ? await api.box(to) : to;
       const from = await page.evaluate(() => window.__filmAt || [innerWidth * 0.62, innerHeight * 0.7]);
-      const steps = Math.max(8, Math.round(ms / 16)), ease = (k) => 1 - Math.pow(1 - k, 3);
+      const ease = (k) => 1 - Math.pow(1 - k, 3);
       // a slight arc, like a hand
       const mx = (from[0] + p.x) / 2 + (p.y - from[1]) * 0.08, my = (from[1] + p.y) / 2 - (p.x - from[0]) * 0.08;
-      for (let i = 1; i <= steps; i++) {
-        const k = ease(i / steps), u = 1 - k;
+      // paced by the clock, not by a step count: on a busy page each mouse event is slow, and the glide still ends on time
+      const t0 = Date.now();
+      for (let done = false; !done;) {
+        const r = Math.min(1, (Date.now() - t0) / ms), k = ease(r), u = 1 - k;
         await page.mouse.move(u * u * from[0] + 2 * u * k * mx + k * k * p.x, u * u * from[1] + 2 * u * k * my + k * k * p.y);
-        await page.waitForTimeout(ms / steps);
+        if (r >= 1) done = true; else await page.waitForTimeout(16);
       }
       return p;
     },
