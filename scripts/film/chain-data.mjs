@@ -36,13 +36,26 @@ export async function testnetProof() {
   };
 }
 
+// Count the verdicts on the mainnet registry from its Attested events (one per filing; unique by attester, processor, id).
+export async function certCount(p = new JsonRpcProvider(MAIN, 196, { staticNetwork: true, batchMaxCount: 1 })) {
+  const I = new Interface(artifact('Certificates').abi), topic = I.getEvent('Attested').topicHash;
+  const head = await p.getBlockNumber(), ids = new Set();
+  const from = [];
+  for (let a = D196.certificates.block; a <= head; a += 100) from.push(a); // the public RPC serves 100 blocks a call
+  for (let i = 0; i < from.length; i += 12) {
+    const got = await Promise.all(from.slice(i, i + 12).map((a) => p.getLogs({ address: D196.certificates.address, topics: [topic], fromBlock: a, toBlock: Math.min(head, a + 99) })));
+    for (const l of got.flat()) { const e = I.parseLog(l); ids.add(`${e.args[0]}:${e.args[1]}:${e.args[2]}`.toLowerCase()); }
+  }
+  return ids.size;
+}
+
 export async function mainnet() {
-  const p = new JsonRpcProvider(MAIN, 196, { staticNetwork: true });
+  const p = new JsonRpcProvider(MAIN, 196, { staticNetwork: true, batchMaxCount: 1 });
   const head = await p.getBlockNumber();
   const v2 = D196.overclock, v1 = D196.retired.overclock, certs = D196.certificates.address;
   const abi = artifact('Overclock').abi;
-  const [code2, deploy2, jobs1, jobs2, codeC] = await Promise.all([
-    p.getCode(v2), p.getTransactionReceipt(D196.tx), new Contract(v1, abi, p).jobCount(), new Contract(v2, abi, p).jobCount(), p.getCode(certs),
+  const [code2, deploy2, jobs1, jobs2, codeC, filed] = await Promise.all([
+    p.getCode(v2), p.getTransactionReceipt(D196.tx), new Contract(v1, abi, p).jobCount(), new Contract(v2, abi, p).jobCount(), p.getCode(certs), certCount(p),
   ]);
   const C = new Contract(certs, artifact('Certificates').abi, p);
   const attester = D196.certificates.attester || JSON.parse(readFileSync(join(ROOT, 'docs/certificates-on-chain.196.json'), 'utf8')).attester;
@@ -54,11 +67,11 @@ export async function mainnet() {
     stagger: [300, 3000, 6200, 9400],
     rows: [
       { k: 'Overclock v2', ks: `deployed block ${fmt(deploy2.blockNumber)}`, v: v2, vs: `${fmt((code2.length - 2) / 2)} bytes of code · 1 h window · 0.01 OKB min bond` },
-      { k: 'Certificates registry', ks: 'open, no owner, no money', v: certs, vs: `contract code ${fmt((codeC.length - 2) / 2)} bytes · 1,317 verdicts filed` },
+      { k: 'Certificates registry', ks: 'open, no owner, no money', v: certs, vs: `contract code ${fmt((codeC.length - 2) / 2)} bytes · ${fmt(filed)} verdicts filed (Attested events)` },
       { k: 'Miner #4890’s record', ks: 'latest(attester, FabX, 4890)', v: `<span class="${rec.verdict == 2n ? 'bad' : 'ok'}">${verdict}</span> · passed ${rec.passed} of ${rec.total}`, vs: `first failing vector #${rec.failVector} · netlist ${rec.netlistHash.slice(0, 12)}…` },
       { k: 'Overclock v1 (retired)', ks: `${short(v1)} · mainnet`, v: `<span class="ok">jobCount() = ${fmt(jobs1)}</span>`, vs: 'a cheat caught and slashed in each (docs/mainnet-run.md)' },
     ],
-    jobs1: Number(jobs1), jobs2: Number(jobs2), verdict,
+    jobs1: Number(jobs1), jobs2: Number(jobs2), verdict, filed,
   };
 }
 

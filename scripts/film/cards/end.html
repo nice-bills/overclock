@@ -1,22 +1,29 @@
 <!doctype html><html><head><meta charset="utf-8"><title>end</title><link rel="stylesheet" href="card.css">
 <style>
 .wrap { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
-.logo { display: inline-flex; align-items: center; gap: 26px; font: 800 120px/1 Geist; letter-spacing: -.05em; }
-.logo svg { width: 120px; height: 120px; }
-.line { font: 600 54px/1.2 Geist; letter-spacing: -.02em; margin-top: 46px; }
+.logo { display: inline-flex; align-items: center; gap: 26px; font: 800 110px/1 Geist; letter-spacing: -.05em; }
+.logo svg { width: 110px; height: 110px; }
+.line { font: 600 52px/1.2 Geist; letter-spacing: -.02em; margin-top: 36px; }
 .line b { color: var(--accent); }
-.links { margin-top: 64px; display: grid; gap: 14px; font: 500 32px/1.3 "Geist Mono"; color: var(--ink); }
-.links span { color: var(--muted); }
-.with { margin-top: 64px; font: 500 26px/1 Geist; color: var(--muted); letter-spacing: .04em; }
+.ways { margin: 64px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; width: 1500px; text-align: left; }
+.way { padding: 30px 36px; border-radius: 22px; background: var(--sheet); border: 1.5px solid var(--line); }
+.way.hot { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 30px 90px rgba(200,255,58,.08); }
+.way .k { font: 600 24px/1 Geist; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.way .v { margin-top: 16px; font: 600 40px/1.15 "Geist Mono"; color: var(--ink); letter-spacing: -.01em; }
+.way.hot .v { color: var(--accent); }
+.way .s { margin-top: 12px; font: 500 26px/1.3 Geist; color: var(--muted); }
+.links { margin-top: 44px; font: 500 26px/1.5 "Geist Mono"; color: var(--muted); }
+.links b { color: var(--ink); font-weight: 500; }
+.with { margin-top: 26px; font: 500 24px/1 Geist; color: var(--faint); letter-spacing: .04em; }
 </style></head><body><div class="grain"></div>
 <div class="wrap"><div>
   <div class="logo in"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0d0f11"/><rect x="7" y="7" width="18" height="18" rx="3" fill="none" stroke="#f1f2ec" stroke-width="2"/><rect x="12" y="12" width="8" height="8" rx="1.5" fill="#c8ff3a"/></svg>Overclock</div>
-  <div class="line in" style="animation-delay:.5s">Don’t trust a big result. <b>Check one gate.</b></div>
-  <div class="links in" style="animation-delay:1.3s">
-    <div>overclock-board.onrender.com</div>
-    <div>github.com/nice-bills/overclock</div>
-    <div><span>X Layer mainnet ·</span> 0xDC23dc7F…1922b5</div>
+  <div class="line in" style="animation-delay:.4s">Don’t trust a big result. <b>Check one gate.</b></div>
+  <div class="ways">
+    <div class="way hot in" style="animation-delay:1.2s"><div class="k">Try it</div><div class="v">overclock-board.onrender.com</div><div class="s">Check a FabX miner, run a job, catch a cheat</div></div>
+    <div class="way in" style="animation-delay:3.2s"><div class="k">Ask your AI</div><div class="v">overclock-mcp-mainnet<br>.onrender.com/mcp</div><div class="s">MCP server · “Is my FabX miner correct?”</div></div>
   </div>
-  <div class="with in" style="animation-delay:2s">Built on X Layer · TapeOut · checks FabX miners</div>
+  <div class="links in" style="animation-delay:5s"><b>github.com/nice-bills/overclock</b> · X Layer mainnet <b>0xDC23dc7F…1922b5</b></div>
+  <div class="with in" style="animation-delay:5.6s">Built on X Layer · TapeOut · checks FabX miners</div>
 </div></div>
 <script>window.go = () => {};</script></body></html>

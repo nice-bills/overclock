@@ -1,7 +1,8 @@
 // Record the film's shots to docs/media/shots/<id>.mp4 (1920x1080, 30 fps).
 //
-//   node scripts/film/record.mjs              all shots
-//   node scripts/film/record.mjs s05 s06      just these
+//   node scripts/film/record.mjs                       every shot but the live ones
+//   node scripts/film/record.mjs s01 s03               just these
+//   FILM_LIVE=1 node scripts/film/record.mjs s05       a live X Layer testnet shot (s05, s06)
 //
 // s05 and s06 run live on X Layer testnet through the laptop's debug server (FILM_BASE, default
 // http://localhost:53317/?debug=1: the site, plus a faucet for test OKB) and its operator (`oc-operator`, demo liar on).
@@ -19,7 +20,7 @@ const cap = (s, i) => s.caption(s.row.captions[i]);
 const slotMs = (s) => (s.row.end - s.row.start) * 1000;
 
 // a card: start its animation, put each caption up at its time, hold to the end of the slot
-async function card(b, id, name, data, at) {
+async function card(b, id, name, data, at = SHOTS.find((r) => r.id === id).at || []) {
   const s = await shot(id, { b });
   await s.page.goto(cardUrl(name, data));
   await s.page.evaluate(() => document.fonts.ready);
@@ -41,12 +42,12 @@ async function site(b, id, path) {
 }
 
 const RUN = {
-  async s01(b) { return card(b, 's01', 'hook', {}, [0, 2400, 4500]); },
-  async s02(b) { return card(b, 's02', 'count', {}, [0, 2400]); },
-  async s04(b) { return card(b, 's04', 'gas', {}, [0, 5200]); },
-  async s07(b) { return card(b, 's07', 'chain', await testnetProof(), [1800]); },
-  async s08(b) { return card(b, 's08', 'chain', await mainnet(), [0, 9400]); },
-  async s11(b) { return card(b, 's11', 'end', {}, []); },
+  async s01(b) { return card(b, 's01', 'hook', {}); },
+  async s02(b) { return card(b, 's02', 'count', {}); },
+  async s04(b) { return card(b, 's04', 'gas', {}); },
+  async s07(b) { return card(b, 's07', 'chain', await testnetProof()); },
+  async s08(b) { return card(b, 's08', 'chain', await mainnet()); },
+  async s11(b) { return card(b, 's11', 'end', {}); },
 
   async s03(b) { // The Floor: from the legend down through the machines and the miners
     const s = await site(b, 's03', '#floor');
@@ -54,8 +55,10 @@ const RUN = {
     await s.page.waitForTimeout(500);
     await s.start();
     cap(s, 0);
-    await s.move({ x: 700, y: 300 }, 900);
-    await s.scrollTo(await s.page.evaluate(() => scrollY + innerHeight * 0.45), 5200);
+    await s.move({ x: 700, y: 300 }, 800);
+    await s.scrollTo(await s.page.evaluate(() => scrollY + innerHeight * 0.4), 3000);
+    await s.hold(Math.max(0, s.row.at[1] - s.t() * 1000));
+    cap(s, 1);
     await s.move({ x: 980, y: 420 }, 900);
     await s.hold(Math.max(0, slotMs(s) - s.t() * 1000));
     return s.finish();
@@ -105,8 +108,15 @@ const RUN = {
   s06: async (b) => (await import('./live.mjs')).catchCheat(b, { BASE }),
 };
 
+// s05 and s06 spend test OKB and take minutes: they run only with FILM_LIVE=1, so a plain run never overwrites a good live take.
+const LIVE = new Set(['s05', 's06']);
 const want = process.argv.slice(2).filter((a) => /^s\d\d$/.test(a));
-const ids = want.length ? want : SHOTS.map((s) => s.id);
+let ids = want.length ? want : SHOTS.map((s) => s.id);
+if (!process.env.FILM_LIVE) {
+  const skip = ids.filter((id) => LIVE.has(id));
+  if (skip.length) console.log(`skipping live testnet shots ${skip.join(', ')} (set FILM_LIVE=1 to record them)`);
+  ids = ids.filter((id) => !LIVE.has(id));
+}
 const b = await browser();
 const failed = [];
 for (const id of ids) {

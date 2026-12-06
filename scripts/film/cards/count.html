@@ -28,8 +28,8 @@ window.go = () => {
   const t0 = performance.now();
   const tick = (now) => {
     const t = (now - t0) / 1000;
-    shown = Math.min(N, Math.floor(N * Math.min(1, t / 1.6)));
-    const k = Math.max(0, Math.min(80, Math.floor((t - 2.2) / 2.6 * 80)));
+    shown = Math.min(N, Math.floor(N * Math.min(1, t / 1.0)));
+    const k = Math.max(0, Math.min(80, Math.floor((t - 1.2) / 1.8 * 80)));
     for (let i = red.size; i < k; i++) red.add(order[i]);
     document.getElementById('n').textContent = red.size;
     draw();

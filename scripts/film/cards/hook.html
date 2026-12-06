@@ -41,8 +41,9 @@ for (let s = 0; s < 4; s++) for (let k = 0; k < 6; k++) {
   pins.appendChild(i);
 }
 window.go = () => {
-  setTimeout(() => document.getElementById('io').classList.add('on'), 2400);
-  setTimeout(() => { const g = document.getElementById('got'); g.textContent = '0'; g.classList.add('bad'); }, 4500);
-  setTimeout(() => { const b = document.getElementById('badge'); b.classList.add('bad'); document.getElementById('mark').textContent = '✗'; }, 5300);
+  // the whole reveal inside the first 2.3 seconds: the hook has to land before a thumb scrolls on
+  setTimeout(() => document.getElementById('io').classList.add('on'), 900);
+  setTimeout(() => { const g = document.getElementById('got'); g.textContent = '0'; g.classList.add('bad'); }, 1900);
+  setTimeout(() => { const b = document.getElementById('badge'); b.classList.add('bad'); document.getElementById('mark').textContent = '✗'; }, 2300);
 };
 </script></body></html>

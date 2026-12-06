@@ -34,6 +34,9 @@ async function injectBurner(s, TESTRPC) {
     }
   });
   await s.ctx.addInitScript(() => {
+    // the debug server's log button is for testing, not for the film
+    const hide = () => { if (!document.head) return; const st = document.createElement('style'); st.textContent = '#dbgBtn,#dbgPanel{display:none!important}'; document.head.appendChild(st); };
+    document.readyState === 'loading' ? addEventListener('DOMContentLoaded', hide) : hide();
     window.ethereum = {
       isMetaMask: true,
       on() {}, removeListener() {},
