@@ -86,11 +86,12 @@ export async function runJob(b, { BASE, TESTRPC }) {
   await s.scrollTo('#runPost', 1100, 0.55);
   await s.hold(700);
   await s.tap('#runPost');
-  await stageIs(page, /claimed|window|posted|waiting|claim/, 90_000).catch(() => {});
-  await s.scrollTo('#runTrack', 900, 0.08);
-  // waiting for the operator: fast
+  // posting, then the operator running it off-chain and claiming: fast, with the real-time clock on screen
+  // (the page's stages: prep, wallet, mining, running, window, final, checked)
   s.speed(8);
-  await page.waitForFunction(() => /claimed|window/.test(document.getElementById('runStage').dataset.stage), null, { timeout: 180_000, polling: 250 });
+  await stageIs(page, /mining|running|window/, 90_000).catch(() => {});
+  await s.scrollTo('#runTrack', 900, 0.08);
+  await stageIs(page, /window|final|checked/, 240_000);
   s.speed(1);
   cap(s, 1);
   await s.hold(2500);
