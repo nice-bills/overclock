@@ -1,63 +1,138 @@
-# Launch thread draft
+# Launch posts and YouTube copy
 
-For X. Eight posts, each under 280 characters. Attach the film to post 1 and the resolveLeaf OKLink
-screenshot to post 4. Tag @XLayerOfficial and TapeOut's account (check the handle) in the last post only.
+> **DRAFTS ONLY. Nothing here has been posted or uploaded.** You post them, after the video is on YouTube. Swap `<VIDEO>` for the YouTube link.
 
-**1/**
-This Game of Life board is 3,712 NAND gates, taped out on TapeOut.
+Every claim here is checkable: addresses in [deployments/196.json](../deployments/196.json), FabX numbers in [fabx-findings.md](fabx-findings.md), the 1,317 verdicts in [certificates-on-chain.196.json](certificates-on-chain.196.json) (and on-chain as `Attested` events), gas in [mainnet-run.md](mainnet-run.md), the 777,777 catch in [testnet-run.md](testnet-run.md).
 
-Running 40 generations on-chain costs 441M gas. That's more than two X Layer blocks, so it can't run.
+## YouTube
 
-We ran it on X Layer mainnet for 182K gas. Here's how 🧵
+**Title (58 characters):**
 
-**2/**
-Overclock is optimistic execution for TapeOut circuits.
+```
+80 "verified" chips on X Layer are wrong. We caught them.
+```
 
-An operator runs the job off-chain and claims the result with a bond. Anyone can re-run it for free. If it's wrong, they can prove it.
+Backup (55): `Don't trust a big on-chain result. Check one gate.`
 
-**3/**
-To test it, we sent a cheat.
+**Thumbnail:** [docs/media/thumbnail.png](media/thumbnail.png) (1280×720).
 
-It flipped one NAND gate, in generation 25: one step out of 181,840.
+**Description:**
 
-A watcher re-ran the job, saw a different result, and bisected the trace in 18 rounds, down to that single gate.
+```
+FabX marks a miner chip "verified" after a few test vectors. We checked all 7,027 FabX miners on X Layer against FabX's own reference: 80 marked verified don't match it. Miner #4890 answers 0 to every input.
 
-**4/**
-Then the contract checked one gate. It read the netlist from TapeOut, took the inputs from Merkle proofs, and computed one NAND.
+Nobody caught them because the chain can't run big machines: 1,071 of the 1,864 machines on X Layer can't run 1,000 beats in one block. So people just trust whoever posts the answer.
 
-347,509 gas. The cheat lost its bond to the watcher.
+Overclock fixes that. Anyone runs the machine off-chain and posts the answer with a bond. Honest answers cost two transactions (182,000 gas, where running it directly would need 441,000,000). If someone lies, anyone can narrow the dispute down to one gate, the contract re-checks that gate, and the liar loses its bond.
 
-https://www.oklink.com/x-layer/tx/0xa4fbe532791e6220310618304ce7f4f908a80411a887986984e0c7819a2a0bff
+Proof, on chain:
+• Overclock v2 on X Layer mainnet: https://www.oklink.com/x-layer/address/0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5
+• Certificates registry, 1,317 FabX verdicts filed: https://www.oklink.com/x-layer/address/0x42861bC46Fa0FD28C551f13027B29038267be276
+• v1 ran 3 jobs on mainnet and caught a cheat in each
+• On testnet, a liar hid one wrong step in 1,644,000 and was caught at step 777,777
 
-**5/**
-Why only TapeOut makes this possible: a fraud proof needs one step a contract can re-run.
+0:00 A "verified" chip that's wrong
+0:07 Why nobody caught it
+0:19 Overclock: run it off-chain, with a bond
+0:28 A job from a phone (X Layer testnet)
+0:50 Catch a liar, down to one gate (X Layer testnet)
+1:23 Proof on X Layer mainnet
+2:07 Check your miner, try it
 
-For the EVM, that took rollups years. A TapeOut circuit is NAND gates with exact, fixed semantics, so one gate is the step. LATCH state works too, which ZK can't do yet.
+Try it: https://overclock-board.onrender.com
+For AI agents (MCP server): https://overclock-mcp-mainnet.onrender.com/mcp
+Code (MIT): https://github.com/nice-bills/overclock
 
-**6/**
-Then the big ones, also on mainnet:
+Built for X Layer × TapeOut.
+```
 
-A 4-bit CPU ran a Fibonacci program for 10,000 beats. Directly: 34.3B gas, 163 blocks. With Overclock: 816K, 42,000x less.
+**Tags:** X Layer, TapeOut, FabX, OKX, fraud proof, optimistic execution, MCP, onchain circuits
 
-AlephTape's 161K-gate digit net, run as they taped it out, read a 7. The cheat said 9.
+## One standalone post
 
-**7/**
-Every circuit ever taped out can now run at any size, with no ceremony and no recompiling.
+```
+80 chips on X Layer are marked "verified".
 
-Machine builders pay per job, operators and watchers earn fees and bonds, and AI agents get it through an MCP server and a Claude Code plugin.
+They're wrong. Miner #4890 answers 0 to every input.
 
-**8/**
-Live on X Layer mainnet, every transaction public, all open source.
+We checked all 7,027 FabX miners and filed every verdict on X Layer mainnet: 1,317 of them.
 
-Watch the job board: overclock-board.onrender.com/#board
-Code: github.com/nice-bills/overclock
+Check yours: https://overclock-board.onrender.com
 
-Built for TapeOut Accelerate. @XLayerOfficial
+<VIDEO>
+```
 
-## Short version (one post)
+## Thread (6 posts)
 
-A 4-bit CPU taped out on TapeOut ran 10,000 beats on X Layer mainnet: 816K gas, where running it directly takes 34.3B, 163 blocks.
+**1 · Hook**
+```
+80 chips on X Layer are stamped "verified".
 
-A cheat flipped one gate out of 16.4M steps. A watcher caught it and the contract checked that one NAND.
+They're wrong.
 
-overclock-board.onrender.com
+Here's how we caught them, and how anyone can catch the next one by checking a single gate 🧵
+
+<VIDEO>
+```
+
+**2 · Problem**
+```
+Why nobody noticed: the chain can't run big machines.
+
+1,071 of the 1,864 machines on X Layer can't run 1,000 beats in one block.
+
+So when someone posts a result, you just trust them.
+```
+
+**3 · Payoff**
+```
+Overclock fixes that.
+
+Anyone runs the machine off-chain and posts the answer with a bond. Honest: 2 transactions, 182K gas (running it directly: 441M, over two blocks).
+
+Lie, and anyone can narrow millions of steps to 1 gate. The contract checks it. The liar loses its bond.
+```
+
+**4 · Proof**
+```
+It's live on X Layer mainnet:
+Overclock v2: 0xDC23dc7FE5C9756d604BFE6A03bCdE69Bd1922b5
+
+v1 ran 3 mainnet jobs and caught a cheat in every one.
+
+On testnet a liar hid one wrong step in 1,644,000. Caught at step 777,777, and slashed.
+```
+
+**5 · Proof**
+```
+We checked all 7,027 FabX miners against FabX's own reference.
+
+80 marked verified don't match. 10 fail a test vector FabX itself publishes.
+
+All 1,317 verdicts are filed in an open registry on X Layer mainnet. Any wallet or contract can read one in a single call.
+```
+
+**6 · Call to action**
+```
+Own a FabX miner? Paste your wallet and see its verdict:
+https://overclock-board.onrender.com
+
+Use AI? Add the MCP server and ask "is my miner correct?":
+https://overclock-mcp-mainnet.onrender.com/mcp
+
+Code: https://github.com/nice-bills/overclock
+```
+
+## Lengths
+
+<!-- lengths:start (node scripts/film/post-lengths.mjs) -->
+| Post | Characters as X counts them | Fits 280 |
+|---|---|---|
+| Standalone | 252 | ok |
+| Thread 1 (Hook) | 179 | ok |
+| Thread 2 (Problem) | 183 | ok |
+| Thread 3 (Payoff) | 275 | ok |
+| Thread 4 (Proof) | 231 | ok |
+| Thread 5 (Proof) | 264 | ok |
+| Thread 6 (Call to action) | 195 | ok |
+<!-- lengths:end -->
