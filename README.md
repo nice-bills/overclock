@@ -30,7 +30,7 @@ All parameters are in [`deployments/196.json`](deployments/196.json).
 
 **Try it, no wallet needed:** [live site](https://overclock-board.onrender.com) · [watch a cheat get caught](https://overclock-board.onrender.com/#replay) · [FabX certificates](https://overclock-board.onrender.com/#certs) · [run any circuit in your browser](https://overclock-board.onrender.com/#try)
 
-![Overclock home page: "Any machine on X Layer can be run in full. Any wrong gate is provable."](docs/img/hero.png)
+![Overclock home page: "Your AI agent can now run any circuit on X Layer.", the agents that connect over MCP (Claude, Claude Code, Cursor, ChatGPT and Codex) and what to paste for each](docs/img/hero.png)
 
 ## Evidence so far
 

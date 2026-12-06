@@ -7,7 +7,7 @@ About 15 minutes. Tick each box; if something looks wrong, just say the step num
 You should see a small green **log** button in the bottom-left corner. It counts every tap, scroll and error; a ⚠ means an error happened.
 
 ## 1. Home
-- [ ] 1.1 The headline reads "Any machine on X Layer can be run in full. Any wrong gate is provable."
+- [ ] 1.1 The headline reads "Your AI agent can now run any circuit on X Layer.", the connect card (mainnet/testnet URL and a tab per agent) sits under the logos, and the old headline "Any machine on X Layer can be run in full. Any wrong gate is provable." heads the next section
 - [ ] 1.2 Tap a gate on the chip picture ("tap a gate to cheat"). It should show the claim being challenged.
 - [ ] 1.3 Scroll to the bottom. Nothing overlaps, and nothing is cut off on the right.
 - [ ] 1.4 Tap **中文**, then **EN**. All the text switches language and back.
