@@ -336,6 +336,71 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--ink); min-width: 0; }
 .proof span { font: 400 11px/1.35 var(--mono); color: var(--muted); letter-spacing: .02em; }
 .proof a:hover span { color: var(--ink); }
 
+/* the agent hero: what an agent can do, the agents that can connect, and what to paste. The chip moved to the section below. */
+#home .hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-content: center; row-gap: 0; padding: 28px 0 28px; min-height: 0; }
+#home .hero .herotext { grid-column: 1; grid-row: 1; }
+#home .hero .connect { grid-column: 2; grid-row: 1 / span 2; }
+#home .hero .herocta { grid-column: 1; grid-row: 2; align-self: start; }
+#home .hero .proof { margin-top: 40px; }
+#home .hero h1 { font-size: clamp(40px, 4.1vw, 84px); margin-top: 22px; }
+#home .hero .lede { margin-top: 22px; }
+#home .hero .cta { margin-top: 28px; }
+#home .hero .proof { position: static; grid-column: 1 / -1; }
+.works { margin-top: 26px; display: grid; gap: 12px; }
+.works-k { font: 400 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.logos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.logos li { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--sheet) 80%, transparent); font-size: 15px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.logos svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+.logos li.any { border-style: dashed; color: var(--muted); font: 400 13px/1 var(--mono); padding: 0 14px; }
+.works .tm { font-size: 11px; color: var(--faint); }
+.connect { position: relative; align-self: center; display: grid; gap: 14px; min-width: 0; padding: clamp(20px, 2vw, 28px); border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--sheet) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 30px 90px rgba(0, 0, 0, .35), inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent); }
+.connect::before { content: ""; position: absolute; left: 24px; right: 24px; top: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .7; }
+.connect-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+#home .connect h2 { font-size: 20px; line-height: 1.3; letter-spacing: -0.02em; max-width: none; }
+.net { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.net button, .clients button { font: 500 12px/1 var(--sans); color: var(--muted); border: 0; background: transparent; border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+.net button:hover, .clients button:hover { color: var(--ink); }
+.net button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.mcpurl { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 12px; background: var(--bg); }
+.mcpurl code { font-size: 13px; color: var(--accent); overflow-wrap: anywhere; line-height: 1.4; }
+.clients { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.clients button { font-size: 13px; padding: 8px 12px; border-radius: 8px; }
+.clients button[aria-selected="true"] { color: var(--ink); background: var(--bg); box-shadow: inset 0 -2px 0 var(--accent); }
+.howto { display: grid; gap: 10px; min-width: 0; }
+.howto[hidden] { display: none; }
+.howto p { font-size: 14px; color: var(--muted); }
+.howto p b { color: var(--ink); font-weight: 500; }
+.howto pre { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font: 400 13px/1.6 var(--mono); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; }
+.copy { font: 500 12px/1 var(--sans); height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.copy:hover { border-color: var(--accent); }
+.copy.wide { justify-self: start; height: 38px; padding: 0 18px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.copy.done { border-color: var(--accent); }
+.connect-note { font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* the protocol, under the hero: the old headline with the chip that catches the lie */
+.machine { padding-top: 120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 5vw, 96px); align-items: center; }
+.machine h2 .l { display: block; }
+.machine h2 .hl { display: block; color: var(--accent); text-shadow: 0 0 42px var(--glow); }
+.machine .lede { font-size: clamp(17px, 1.35vw, 22px); line-height: 1.55; color: var(--muted); max-width: 28em; margin-top: 28px; }
+@media (max-width: 1100px) {
+  #home .hero { grid-template-columns: minmax(0, 1fr); }
+  #home .hero .herotext, #home .hero .connect, #home .hero .herocta { grid-column: 1; grid-row: auto; }
+  #home .hero .connect { margin-top: 32px; }
+  .connect { max-width: 640px; }
+}
+@media (max-width: 820px) {
+  .machine { grid-template-columns: minmax(0, 1fr); padding-top: 88px; gap: 40px; }
+  #home .hero { row-gap: 40px; }
+}
+@media (max-width: 640px) {
+  #home .hero h1 { font-size: 38px; margin-top: 18px; }
+  .logos { gap: 8px; }
+  .logos li { height: 40px; font-size: 14px; padding: 0 12px 0 10px; }
+  .logos svg { width: 20px; height: 20px; }
+  .connect { padding: 18px 16px; border-radius: 16px; }
+  .clients button { padding: 8px 10px; }
+  .copy.wide { width: 100%; justify-self: stretch; height: 46px; font-size: 14px; }
+}
+
 /* the big number */
 .versus { padding: 120px 0 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px clamp(40px, 5vw, 96px); align-items: end; }
 .versus > .sec-label { grid-column: 1 / -1; }
@@ -820,20 +885,48 @@ details.fold > summary:hover::after { border-color: var(--ink); }
     <header class="hero">
       <div class="field" aria-hidden="true"><canvas id="field"></canvas></div>
       <div class="herotext">
-        <span class="eyebrow rise" id="heroTag"><i></i>v1 live on X Layer mainnet · v2 on testnet</span>
+        <span class="eyebrow rise" id="heroTag"><i></i>MCP server · live on X Layer mainnet and testnet</span>
         <a class="herolive rise" id="heroLive" href="#board" hidden style="--d:.36s"></a>
-        <h1 class="rise" style="--d:.08s"><span class="l">Any machine on X Layer can be run in full.</span><span class="hl">Any wrong gate is provable.</span></h1>
-        <p class="lede rise" style="--d:.16s">Run TapeOut circuits too big for one block. If one gate is wrong, anyone can prove it in one transaction.</p>
-        <div class="cta rise" style="--d:.24s">
+        <h1 class="rise" style="--d:.08s"><span class="l">Your AI agent can now run</span><span class="hl">any circuit on X Layer.</span></h1>
+        <p class="lede rise" style="--d:.16s">Connect Overclock over MCP and your agent can run TapeOut circuits too big for one block, post, claim and challenge jobs, and certify FabX miners. You approve every transaction in your own wallet.</p>
+        <!-- Marks: Claude, Claude Code and Cursor from simple-icons 16.40.0 (CC0); OpenAI from @lobehub/icons-static-svg 1.107.0 (MIT; simple-icons has no OpenAI mark). Monochrome, drawn in currentColor. -->
+        <div class="works rise" style="--d:.22s">
+          <span class="works-k">Works with</span>
+          <ul class="logos">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg><span>Claude</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 10.5h3v3h-3v3h-1.5v3H18v-3h-1.5v3H15v-3H9v3H7.5v-3H6v3H4.5v-3H3v-3H0v-3h3v-6h18Zm-15 0h1.5v-3H6Zm10.5 0H18v-3h-1.5z"/></svg><span>Claude Code</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23"/></svg><span>Cursor</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"/></svg><span>ChatGPT · Codex</span></li>
+            <li class="any"><span>+ any MCP client</span></li>
+          </ul>
+          <p class="tm">Logos are trademarks of their owners. Overclock is not affiliated with them.</p>
+        </div>
+      </div>
+      <section class="connect rise" id="connect" style="--d:.3s" aria-labelledby="connectHead">
+        <div class="connect-top">
+          <h2 id="connectHead">Connect your agent</h2>
+          <div class="net" role="group" aria-label="Network"><button type="button" data-net="mainnet" aria-pressed="true">Mainnet</button><button type="button" data-net="testnet" aria-pressed="false">Testnet · free</button></div>
+        </div>
+        <div class="mcpurl"><code class="u">https://overclock-mcp-mainnet.onrender.com/mcp</code><button type="button" class="copy" data-copy="url" aria-label="Copy the URL">Copy</button></div>
+        <div class="clients" role="tablist" aria-label="Your agent">
+          <button type="button" role="tab" data-client="claude" aria-selected="true">Claude</button><button type="button" role="tab" data-client="claudecode" aria-selected="false" tabindex="-1">Claude Code</button><button type="button" role="tab" data-client="cursor" aria-selected="false" tabindex="-1">Cursor</button><button type="button" role="tab" data-client="codex" aria-selected="false" tabindex="-1">Codex</button><button type="button" role="tab" data-client="chatgpt" aria-selected="false" tabindex="-1">ChatGPT</button>
+        </div>
+        <div class="howto" role="tabpanel" data-for="claude"><p>In Claude on the web, desktop or phone: <b>Settings → Connectors → Add custom connector</b>, name it Overclock, and paste:</p><pre><span class="u">https://overclock-mcp-mainnet.onrender.com/mcp</span></pre></div>
+        <div class="howto" role="tabpanel" data-for="claudecode" hidden><p>In a terminal:</p><pre>claude mcp add --transport http overclock <span class="u">https://overclock-mcp-mainnet.onrender.com/mcp</span></pre></div>
+        <div class="howto" role="tabpanel" data-for="cursor" hidden><p>Add this to <code>~/.cursor/mcp.json</code>:</p><pre>{ "mcpServers": { "overclock": {
+  "url": "<span class="u">https://overclock-mcp-mainnet.onrender.com/mcp</span>" } } }</pre></div>
+        <div class="howto" role="tabpanel" data-for="codex" hidden><p>In a terminal:</p><pre>codex mcp add overclock --url <span class="u">https://overclock-mcp-mainnet.onrender.com/mcp</span></pre></div>
+        <div class="howto" role="tabpanel" data-for="chatgpt" hidden><p>In the ChatGPT desktop app: <b>Settings → MCP servers → Add server</b>, choose <code>Streamable HTTP</code>, and paste:</p><pre><span class="u">https://overclock-mcp-mainnet.onrender.com/mcp</span></pre></div>
+        <button type="button" class="copy wide" data-copy="cmd" aria-label="Copy the command">Copy</button>
+        <p class="connect-note">Mainnet spends real OKB. The testnet is free (test OKB from the <a href="https://www.okx.com/xlayer/faucet">X Layer faucet</a>) and every job settles in about 2.5 minutes. Either way, each transaction opens in your own wallet to approve; the agent never holds a key.</p>
+      </section>
+      <div class="herocta">
+        <div class="cta rise" style="--d:.28s">
           <a class="btn primary" href="#replay?play" id="heroWatch">Watch it work <span class="arr">→</span></a>
           <a class="btn" href="#run" id="heroRun" data-connect>Connect wallet &amp; run a job</a>
         </div>
         <p class="label hint rise" style="--d:.3s" id="heroHint" data-no-wallet>Watching needs no wallet.</p>
       </div>
-      <figure class="chipwrap rise" style="margin:0;--d:.3s">
-        <canvas class="chip" id="chip" role="img" aria-label="Circuit #5, the 8 by 8 Life board taped out on TapeOut, drawn as a chip. A dispute halves the gates until one wrong NAND is left."></canvas>
-        <figcaption class="chipcap"><span>TapeOut circuit #5 · <b>tap a gate to cheat</b></span><span id="chipState">&nbsp;</span></figcaption>
-      </figure>
       <div class="proof rise" style="--d:.45s">
         <a href="#certs"><b class="lie" id="cFail">—</b><span>“verified” FabX miners fail FabX's own tests, of <span id="cCerts">—</span> miners checked</span></a>
         <a href="https://www.oklink.com/x-layer/tx/0xf9e3738e5cc9ce905197526b755579d2da0d416b6ba07d5cdbe0a717bfd2ea6d"><b class="hot">42,003×</b><span>less gas: a 4-bit CPU, 10,000 beats</span></a>
@@ -841,6 +934,17 @@ details.fold > summary:hover::after { border-color: var(--ink); }
         <a href="https://www.oklink.com/x-layer/tx/0xa4fbe532791e6220310618304ce7f4f908a80411a887986984e0c7819a2a0bff"><b>1 gate</b><span>is all a proof needs: 347,509 gas on mainnet</span></a>
       </div>
     </header>
+
+    <section class="machine reveal">
+      <div class="machinetext">
+        <h2><span class="l">Any machine on X Layer can be run in full.</span><span class="hl">Any wrong gate is provable.</span></h2>
+        <p class="lede">Run TapeOut circuits too big for one block. If one gate is wrong, anyone can prove it in one transaction.</p>
+      </div>
+      <figure class="chipwrap" style="margin:0">
+        <canvas class="chip" id="chip" role="img" aria-label="Circuit #5, the 8 by 8 Life board taped out on TapeOut, drawn as a chip. A dispute halves the gates until one wrong NAND is left."></canvas>
+        <figcaption class="chipcap"><span>TapeOut circuit #5 · <b>tap a gate to cheat</b></span><span id="chipState">&nbsp;</span></figcaption>
+      </figure>
+    </section>
 
     <section class="plain reveal">
       <span class="sec-label"><b>01</b>How it works</span>
@@ -1229,6 +1333,46 @@ node bin/overclock.js watch      # re-run every claim, challenge wrong ones</pre
   let last = location.hash.split('?')[0];
   addEventListener('oc:lang', show);
   show();
+})();
+</script>
+<script>
+// The agent hero: pick the MCP server (mainnet, or the free testnet playground) and the agent, then copy what to paste.
+(function () {
+  const box = document.getElementById('connect'); if (!box) return;
+  const URLS = { mainnet: 'https://overclock-mcp-mainnet.onrender.com/mcp', testnet: 'https://overclock-mcp-testnet.onrender.com/mcp' };
+  let net = 'mainnet';
+  const setNet = (n) => {
+    net = n;
+    for (const b of box.querySelectorAll('[data-net]')) b.setAttribute('aria-pressed', String(b.dataset.net === n));
+    for (const u of box.querySelectorAll('.u')) u.textContent = URLS[n];
+  };
+  const tabs = [...box.querySelectorAll('[data-client]')];
+  const setClient = (c, focus) => {
+    for (const t of tabs) { const on = t.dataset.client === c; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); }
+    for (const p of box.querySelectorAll('[data-for]')) p.hidden = p.dataset.for !== c;
+  };
+  for (const b of box.querySelectorAll('[data-net]')) b.addEventListener('click', () => setNet(b.dataset.net));
+  for (const t of tabs) {
+    t.addEventListener('click', () => setClient(t.dataset.client));
+    t.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+      e.preventDefault();
+      setClient(tabs[(tabs.indexOf(t) + d + tabs.length) % tabs.length].dataset.client, true);
+    });
+  }
+  const text = (b) => (b.dataset.copy === 'url' ? URLS[net] : box.querySelector('[data-for]:not([hidden]) pre').textContent);
+  const flash = (b, msg) => { b.textContent = msg; b.classList.add('done'); clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = T('Copy'); b.classList.remove('done'); }, 1600); };
+  for (const b of box.querySelectorAll('.copy')) b.addEventListener('click', async () => {
+    const s = text(b);
+    // a clipboard that never answers (a permission prompt nobody sees) counts as no clipboard after a second
+    try { await Promise.race([navigator.clipboard.writeText(s), new Promise((_, no) => setTimeout(no, 1000))]); flash(b, T('Copied')); } catch (e) {
+      // no clipboard (an old browser, or a page opened from disk): select the text so one more keystroke copies it
+      const el = b.dataset.copy === 'url' ? box.querySelector('.mcpurl code') : box.querySelector('[data-for]:not([hidden]) pre');
+      try { const r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e2) { /* nothing to select */ }
+      flash(b, T('Selected: press Ctrl+C'));
+    }
+  });
+  addEventListener('oc:lang', () => { for (const b of box.querySelectorAll('.copy')) { clearTimeout(b._t); b.textContent = T('Copy'); b.classList.remove('done'); } });
 })();
 </script>
 <script>

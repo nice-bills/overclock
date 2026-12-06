@@ -188,7 +188,8 @@ async function open(hash, { width = 1280, height = 900, wallet = false, url = nu
 
 test('e2e: landing says the new thing and shows live counters', e2e, async () => {
   const page = await open('');
-  assert.match(await page.textContent('#home h1'), /Any machine on X Layer can be run in full\.\s*Any wrong gate is provable\./);
+  assert.match(await page.textContent('#home h1'), /Your AI agent can now run\s*any circuit on X Layer\./);
+  assert.match(await page.textContent('#home .machine h2'), /Any machine on X Layer can be run in full\.\s*Any wrong gate is provable\./);
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '1 in 1.6M', '1 gate']);
   assert.equal(await page.textContent('#cCerts'), n(MINERS));
   assert.doesNotMatch(await page.textContent('.proof'), new RegExp(`0 certificates|of ${n(FLOOR.total)}`));
@@ -326,7 +327,7 @@ test('web: the Chinese dictionary covers every T() call and every static string'
 
 // ---------------------------------------------------------------- Simplified Chinese
 // Latin terms of art that stay as written in the Chinese UI.
-const LATIN_OK = /\b(JSON|UART|LoteGate|NAND|LATCH|REF|REFs|OKB|OKX|Wallet|X Layer|TapeOut|Overclock|FabX|MetaMask|gas|Gas|gwei|Merkle|MCP|GitHub|Telegram|CPU|RAM|EN|EVM|ERC-6551|TAP-02|ID|OKLink|Claude|Code|Fibonacci|Life|AlephTape|step|eval|RPC_URL|PRIVATE_KEY|L\d+|OVC|resolveLeaf|continueJob|result|RAM)\b/g;
+const LATIN_OK = /\b(JSON|UART|LoteGate|NAND|LATCH|REF|REFs|OKB|OKX|Wallet|X Layer|TapeOut|Overclock|FabX|MetaMask|gas|Gas|gwei|Merkle|MCP|GitHub|Telegram|CPU|RAM|EN|EVM|ERC-6551|TAP-02|ID|OKLink|Claude|Code|Cursor|Codex|ChatGPT|Fibonacci|Life|AlephTape|step|eval|RPC_URL|PRIVATE_KEY|L\d+|OVC|resolveLeaf|continueJob|result|RAM)\b/g;
 // English words left in the visible text under `sel`: text nodes and label attributes, minus the Latin terms above,
 // addresses, numbers and the names of circuits and processors (data, not UI).
 const englishLeft = (page, sel) => page.evaluate(([sel, ok]) => {
@@ -355,7 +356,9 @@ test('e2e: 中文 switches the nav, hero, Floor, a circuit page and the owner lo
   assert.equal(await page.getAttribute('.lang [data-lang=zh]', 'aria-pressed'), 'true');
   // nav and hero
   assert.deepEqual(await page.locator('.tabs a').allTextContents(), ['回放', '运行任务', '车间', '证书', '任务看板', '持有者查询', '你的电路']);
-  assert.match(await page.textContent('#home h1'), /X Layer 上的任何机器，都可以完整运行。\s*任何出错的逻辑门，都可以被证明。/);
+  assert.match(await page.textContent('#home h1'), /你的 AI 智能体，现在可以运行\s*X Layer 上的任何电路。/);
+  assert.match(await page.textContent('#home .machine h2'), /X Layer 上的任何机器，都可以完整运行。\s*任何出错的逻辑门，都可以被证明。/);
+  assert.equal(await page.textContent('#connectHead'), '连接你的智能体');
   assert.deepEqual(await page.locator('.proof b').allTextContents(), [n(FAIL_MINERS), '42,003×', '160 万分之 1', '1 个逻辑门']);
   assert.match(await page.textContent('.proof'), new RegExp(`已核查的矿机共\\s*${n(MINERS)}`));
   assert.match(await page.title(), /^Overclock$/);
@@ -1077,10 +1080,45 @@ test('e2e: the landing is short: a headline, one line, two buttons, and bond and
   const text = await page.textContent('#home');
   assert.match(text, /puts down a deposit, called a bond/);
   assert.match(text, /they challenge, and both sides narrow it down to the one gate that differs/);
-  assert.match(await page.textContent('#heroTag'), /v1 live on X Layer mainnet · v2 on testnet/);
+  assert.match(await page.textContent('#heroTag'), /MCP server · live on X Layer mainnet and testnet/);
   assert.deepEqual((await page.locator('#home .hero .cta .btn').allTextContents()).map((t) => t.replace(/\s*→\s*/, '').trim()), ['Watch it work', 'Connect wallet & run a job']);
   for (const h of ['#floor', '#certs', '#board', '#owner', '#try']) assert.equal(await page.locator(`#home .doors a[href="${h}"]`).count(), 1, h);
   await page.close();
+});
+
+test('e2e: the hero puts the MCP server first: the agents that connect, the two URLs and what to paste for each agent', e2e, async () => {
+  const MAIN = 'https://overclock-mcp-mainnet.onrender.com/mcp', TEST = 'https://overclock-mcp-testnet.onrender.com/mcp';
+  const page = await open('');
+  assert.deepEqual((await page.locator('#home .logos li').allTextContents()).map((s) => s.trim()), ['Claude', 'Claude Code', 'Cursor', 'ChatGPT · Codex', '+ any MCP client']);
+  assert.match(await page.textContent('#home .works .tm'), /not affiliated/);
+  assert.equal(await page.textContent('#connect .mcpurl code'), MAIN);
+  // each agent's tab shows its own snippet, with the URL of the chosen network in it
+  const want = { claude: MAIN, claudecode: `claude mcp add --transport http overclock ${MAIN}`, codex: `codex mcp add overclock --url ${MAIN}`, chatgpt: MAIN };
+  for (const [c, s] of Object.entries(want)) {
+    await page.click(`#connect [data-client=${c}]`);
+    assert.equal(await page.locator('#connect .howto:not([hidden])').count(), 1);
+    assert.equal((await page.textContent('#connect .howto:not([hidden]) pre')).trim(), s);
+  }
+  await page.click('#connect [data-client=cursor]');
+  assert.deepEqual(JSON.parse(await page.textContent('#connect .howto:not([hidden]) pre')), { mcpServers: { overclock: { url: MAIN } } });
+  await page.click('#connect [data-net=testnet]');
+  assert.equal(await page.getAttribute('#connect [data-net=testnet]', 'aria-pressed'), 'true');
+  assert.equal(await page.textContent('#connect .mcpurl code'), TEST);
+  assert.deepEqual(JSON.parse(await page.textContent('#connect .howto:not([hidden]) pre')), { mcpServers: { overclock: { url: TEST } } });
+  await page.click('#connect [data-client=claudecode]');
+  assert.equal((await page.textContent('#connect .howto:not([hidden]) pre')).trim(), `claude mcp add --transport http overclock ${TEST}`);
+  // copying either says it worked or selects the text to copy by hand (no clipboard on a page opened from disk)
+  await page.click('#connect .copy.wide');
+  await page.waitForFunction(() => /^(Copied|Selected: press Ctrl\+C)$/.test(document.querySelector('#connect .copy.wide').textContent), null, { timeout: 5000 });
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  // a phone: the connect block fits, the page does not scroll sideways, and it comes before the buttons
+  const ph = await open('', { width: 375, height: 812 });
+  assert.ok(await ph.evaluate(() => document.documentElement.scrollWidth) <= 375, 'home scrolls sideways at 375px');
+  const [c, b] = await Promise.all(['#connect', '#heroWatch'].map((s) => ph.locator(s).boundingBox()));
+  assert.ok(c.x >= 0 && c.x + c.width <= 375 && c.y < b.y);
+  assert.deepEqual(ph.errors, []);
+  await ph.close();
 });
 
 test('e2e: one click on the landing plays the recorded mainnet run, each step linked to its real transaction', e2e, async () => {
