@@ -99,6 +99,7 @@ const RUN = {
   async s07(b) { return card(b, 's07', 'chain', await testnetProof()); },
   async s08(b) { return card(b, 's08', 'chain', await mainnet()); },
   async s11(b) { return card(b, 's11', 'end', {}); },
+  async s14(b) { return card(b, 's14', 'diff', {}); },
 
   async s03(b) { // The Floor: from the legend down through the machines and the miners
     const s = await site(b, 's03', '#floor');

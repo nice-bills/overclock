@@ -41,7 +41,8 @@ Proof, on chain:
 0:25 A job from a phone (X Layer testnet)
 0:47 Catch a liar, down to one gate (X Layer testnet)
 1:20 Proof on X Layer mainnet
-1:58 Check your miner, connect your AI agent
+2:00 How it's different, and what's next
+2:18 Check your miner, connect your AI agent
 
 Try it: https://overclock-board.onrender.com
 Connect your agent (MCP): https://overclock-mcp-mainnet.onrender.com/mcp

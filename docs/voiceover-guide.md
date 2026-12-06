@@ -8,7 +8,7 @@ You only record your voice. Everything on screen is done. Watch `docs/media/over
 2. **Mic:** any phone's voice memo app is fine. Hold it 15–20 cm (a hand's width) from your mouth, a little to the side so "p" and "b" don't pop.
 3. **Level:** say the first line at full energy and check it doesn't clip (no red, no crackle). Then keep that distance.
 4. **Take:** one file, start to end. Play the silent video and read along with it, glancing at the captions. Fluffed a line? Pause two seconds and say the whole line again; cut the bad one later or leave it (see below).
-5. **Make the film:** `scripts/film/assemble.sh path/to/voice.m4a` → `docs/media/overclock-demo.mp4`. It cleans the voice, sets the loudness for YouTube, pads a short take with silence and cuts a long one at 2:30 with a fade (and warns you).
+5. **Make the film:** `scripts/film/assemble.sh path/to/voice.m4a` → `docs/media/overclock-demo.mp4`. It cleans the voice, sets the loudness for YouTube, pads a short take with silence and cuts a long one at 2:50 with a fade (and warns you).
 
 ## Pace and tone
 
@@ -58,19 +58,23 @@ Time codes are where each line starts in the film. Words a minute is how fast th
 
 > Remember the chip from the start? There’s its verdict. We checked all seven thousand and twenty-seven FabX miners, and filed every verdict on X Layer mainnet.
 
-**1:58** · Send · 8 s · 98 words a minute (slow: let it breathe)
+**1:58** · Finish · 20 s · 135 words a minute
+
+> But how is this different? Trusting the poster let eighty slip. Test vectors check only some inputs. Zero-knowledge needs a setup per circuit. Overclock checks any circuit, from day one. Next: agent directories, TapeOut machines too big for a block, and our library on npm.
+
+**2:18** · Send · 8 s · 98 words a minute (slow: let it breathe)
 
 > Own a miner? Paste your wallet. Know someone who does? Send them this.
 
-**2:06** · Send · 6 s · 120 words a minute
+**2:26** · Send · 6 s · 120 words a minute
 
 > And now your AI agent can do all of this for you.
 
-**2:12** · Send · 7 s · 77 words a minute (slow: let it breathe)
+**2:32** · Send · 7 s · 77 words a minute (slow: let it breathe)
 
 > Claude, Cursor, Codex: pick yours, copy one link, done.
 
-**2:19** · Send · 11 s · 98 words a minute (slow: let it breathe)
+**2:39** · Send · 11 s · 98 words a minute (slow: let it breathe)
 
 > Overclock. Don’t trust a big result. Check one gate. Connect your agent at overclock-board dot onrender dot com.
 

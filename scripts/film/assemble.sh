@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Put the film together from the recorded shots (docs/media/shots/s01.mp4 … s11.mp4) and your voice.
 #
-#   scripts/film/assemble.sh voice.m4a        → docs/media/overclock-demo.mp4 (1080p, 2:30, your voice)
+#   scripts/film/assemble.sh voice.m4a        → docs/media/overclock-demo.mp4 (1080p, 2:50, your voice)
 #   scripts/film/assemble.sh --silent         → docs/media/overclock-demo-silent.mp4 (captions only, to rehearse against)
 #
 # The voice can be m4a, mp3, wav (anything ffmpeg reads). It is cleaned lightly (rumble cut, gentle noise reduction,
 # a soft compressor so quiet words still carry, loudness set to -16 LUFS for YouTube), and laid from 0:00. There is no
-# music, so nothing to duck under the voice. A voice longer than the film is cut at 2:30 with a short fade, and the
+# music, so nothing to duck under the voice. A voice longer than the film is cut at the film's end with a short fade, and the
 # script prints a warning. Each shot is cut to its slot in scripts/film/shots.mjs, so the timecodes in
 # docs/demo-script.md hold.
 set -euo pipefail

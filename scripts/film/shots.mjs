@@ -15,6 +15,7 @@
 //   testnet: 54,552 steps → 1 gate ................ the live s06 take (12 generations of the 8×8 board)
 //   v1 mainnet: 3 jobs, 3 cheats caught ........... docs/mainnet-run.md, and jobCount() read live
 //   v2 0xDC23…22b5, block 77,725,119 .............. deployments/196.json (and read live)
+//   s14 different / next .......................... README (ZK: setup per circuit, no stateful machines), docs/submission.md adoption path (16 processors, MCP directories, overclock-js)
 //   s12/s13 front page ............................ web/overclock.html as built from this branch (FILM_FRONT, default a local
 //                                                    server): the MCP hero is not on the live site until it is deployed
 
@@ -88,27 +89,33 @@ export const SHOTS = [
     captions: ['Miner #4890: input 0x00 expects **1**, got !!0!!', '**1,317** verdicts filed on X Layer mainnet'],
   },
   {
-    id: 's10', step: 5, nav: true, start: 118, end: 126, layout: 'desktop', label: 'Live site · owner lookup', labelKind: '',
+    id: 's14', step: 4, start: 118, end: 138, layout: 'desktop', label: '', labelKind: '',
+    what: 'Card, two pages. “How it’s different”: trust whoever posts it (80 wrong chips stayed verified), a few test vectors (misses the rest), zero-knowledge proofs (a setup per circuit, no machines with memory today), Overclock (any circuit the day it’s taped out, stateful too; the chain checks one gate). Then “What’s next”: AI agents (MCP directories, Claude Code plugin marketplace), TapeOut machines that outgrew a block (AlephTape, LoteGate, Covenant and 13 more), apps on X Layer (overclock-js on npm).',
+    vo: 'But how is this different? Trusting the poster let eighty slip. Test vectors check only some inputs. Zero-knowledge needs a setup per circuit. Overclock checks any circuit, from day one. Next: agent directories, TapeOut machines too big for a block, and our library on npm.',
+    captions: [],
+  },
+  {
+    id: 's10', step: 5, nav: true, start: 138, end: 146, layout: 'desktop', label: 'Live site · owner lookup', labelKind: '',
     what: 'Owner lookup (/#owner): paste a holder’s wallet; their miners list with verdicts.',
     vo: 'Own a miner? Paste your wallet. Know someone who does? Send them this.',
     captions: ['Own a FabX miner? Paste your wallet.'],
   },
   {
-    id: 's12', step: 5, nav: true, start: 126, end: 132, layout: 'desktop', label: 'Overclock front page', labelKind: '',
+    id: 's12', step: 5, nav: true, start: 146, end: 152, layout: 'desktop', label: 'Overclock front page', labelKind: '',
     what: 'The front page hero, readable from the first frame: “Your AI agent can now run any circuit on X Layer.”, the Works with row (Claude, Claude Code, Cursor, ChatGPT · Codex) and the Connect your agent card. The cursor glides along the agent logos.',
     vo: 'And now your AI agent can do all of this for you.',
     at: [0, 3000],
     captions: ['Works with **Claude**, **Claude Code**, **Cursor**, **ChatGPT · Codex**', 'Even circuits **too big for one block**'],
   },
   {
-    id: 's13', step: 5, nav: true, start: 132, end: 139, layout: 'desktop', label: 'Overclock front page', labelKind: '',
+    id: 's13', step: 5, nav: true, start: 152, end: 159, layout: 'desktop', label: 'Overclock front page', labelKind: '',
     what: 'The Connect your agent card: click the Claude Code tab (the line to paste becomes `claude mcp add … /mcp`), then Copy: the button flashes Copied.',
     vo: 'Claude, Cursor, Codex: pick yours, copy one link, done.',
     at: [0, 3600],
     captions: ['Pick your agent. **Copy one URL.**', 'Now it posts jobs, catches cheats and **checks chips**'],
   },
   {
-    id: 's11', step: 5, start: 139, end: 150, layout: 'desktop', label: '', labelKind: '',
+    id: 's11', step: 5, start: 159, end: 170, layout: 'desktop', label: '', labelKind: '',
     what: 'End card: Overclock wordmark, “Don’t trust a big result. Check one gate.”, then “Connect your agent”: the MCP URL (and the free testnet one), with overclock-board.onrender.com for what to paste in each agent; repo and mainnet address underneath.',
     vo: 'Overclock. Don’t trust a big result. Check one gate. Connect your agent at overclock-board dot onrender dot com.',
     captions: [],

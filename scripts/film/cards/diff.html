@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>diff</title><link rel="stylesheet" href="card.css">
+<style>
+.wrap { position: absolute; left: 160px; right: 160px; top: 230px; }
+h1 { font: 700 60px/1.1 Geist; letter-spacing: -.03em; margin: 0 0 56px; }
+h1 span { color: var(--muted); font-weight: 500; }
+.row { display: grid; grid-template-columns: 520px 1fr; gap: 40px; align-items: baseline; padding: 26px 0; border-top: 1.5px solid var(--line); opacity: 0; transform: translateY(14px); transition: opacity .5s, transform .5s; }
+.row.on { opacity: 1; transform: none; }
+.row .k { font: 600 36px/1.2 Geist; }
+.row .v { font: 500 34px/1.3 Geist; color: var(--muted); }
+.row.bad .v b { color: var(--lie); font-weight: 600; }
+.row.us { border-top-color: var(--accent); }
+.row.us .k { color: var(--accent); }
+.row.us .v { color: var(--ink); }
+.page { position: absolute; inset: 0; transition: opacity .5s; }
+#p2 { opacity: 0; }
+ol { list-style: none; padding: 0; margin: 0; counter-reset: n; }
+li { counter-increment: n; display: flex; gap: 36px; align-items: baseline; font: 600 44px/1.25 Geist; padding: 26px 0; border-top: 1.5px solid var(--line); opacity: 0; transform: translateY(14px); transition: opacity .5s, transform .5s; }
+li.on { opacity: 1; transform: none; }
+li::before { content: counter(n); font: 600 36px/1 "Geist Mono"; color: var(--accent); min-width: 40px; }
+li span { display: block; color: var(--muted); font-weight: 500; font-size: 32px; margin-top: 10px; }
+li div { flex: 1; }
+</style></head><body><div class="grain"></div>
+<div class="page" id="p1"><div class="wrap">
+  <h1>How it’s different <span>· checking a big result</span></h1>
+  <div class="row bad"><div class="k">Trust whoever posts it</div><div class="v">Nobody checks. <b>80 wrong chips</b> stayed “verified”.</div></div>
+  <div class="row bad"><div class="k">A few test vectors</div><div class="v">Checks some inputs, <b>misses the rest</b>.</div></div>
+  <div class="row bad"><div class="k">Zero-knowledge proofs</div><div class="v">A setup for each circuit, and <b>no machines with memory</b> today.</div></div>
+  <div class="row us"><div class="k">Overclock</div><div class="v">Any circuit, the day it’s taped out, stateful too. The chain checks <b>one gate</b>.</div></div>
+</div></div>
+<div class="page" id="p2"><div class="wrap">
+  <h1>What’s next</h1>
+  <ol>
+    <li><div>AI agents <span>MCP directories and the Claude Code plugin marketplace</span></div></li>
+    <li><div>TapeOut machines that outgrew a block <span>AlephTape, LoteGate, Covenant and 13 more</span></div></li>
+    <li><div>Apps on X Layer <span>overclock-js on npm: post a job in five lines</span></div></li>
+  </ol>
+</div></div>
+<script>
+window.go = () => {
+  const rows = [...document.querySelectorAll('.row')], items = [...document.querySelectorAll('li')];
+  rows.forEach((r, i) => setTimeout(() => r.classList.add('on'), 300 + i * 1700));
+  setTimeout(() => { document.getElementById('p1').style.opacity = 0; document.getElementById('p2').style.opacity = 1; }, 10500);
+  items.forEach((r, i) => setTimeout(() => r.classList.add('on'), 11000 + i * 2000));
+};
+</script></body></html>
