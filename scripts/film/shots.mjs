@@ -5,7 +5,7 @@
 //
 // Every number on screen has a source:
 //   #4890 verdict, 80 / 10 / 70, 7,027 ............ docs/fabx-findings.md
-//   #4890 always answers 0 ........................ docs/certificates/…-4890.json: passes the 240 inputs that expect 0, fails the 16 that expect 1
+//   #4890 always answers 0 ........................ its netlist on mainnet is 0x00000001000001: one NAND of the constant-1 wire with itself; run on all 256 inputs, the output is 0
 //   1,317 verdicts on mainnet ..................... docs/certificates-on-chain.196.json, and counted live from the registry's Attested events (chain-data.mjs)
 //   1,071 of 1,864 (1,000 beats) .................. docs/census.md
 //   441M gas, 182K gas, 210M block ................ docs/mainnet-run.md, README
@@ -55,9 +55,9 @@ export const SHOTS = [
     captions: ['Post a job: fee **0.0001** test OKB', 'An operator claims the answer, with a bond', '2-minute window: anyone can object', 'Final. The phone re-ran it: **matches bit for bit**'],
   },
   {
-    id: 's06', step: 3, nav: true, start: 50, end: 83, layout: 'desktop', label: 'X Layer testnet · live', labelKind: 'testnet',
+    id: 's06', step: 4, nav: true, start: 50, end: 83, layout: 'desktop', label: 'X Layer testnet · live', labelKind: 'testnet',
     what: 'Desktop, live on X Layer testnet: Catch a cheat. A lying operator claims a board with one wrong cell (red). Click Challenge. The dispute narrows 54,552 steps → 4,096 → 256 → 16 → 1 gate; the contract checks that gate; Caught, the liar’s bond is split.',
-    vo: 'But what if the operator lies? This one gets one cell wrong. My browser re-runs the job, sees the red cell, and challenges. Each round, the liar shows sixteen checkpoints and I pick the wrong one. Fifty-four thousand steps, then four thousand, two hundred fifty-six, sixteen, one gate. The contract checks that one gate. The liar loses its bond, and half of it is mine.',
+    vo: 'But what if the operator lies? Still on testnet, this one gets one cell wrong. My browser re-runs the job, sees the red cell, and challenges. Each round, the liar shows sixteen checkpoints and I pick the wrong one. Fifty-four thousand steps, then four thousand, two hundred fifty-six, sixteen, one gate. The contract checks that one gate. The liar loses its bond, and half of it is mine.',
     captions: ['A lying operator: **one cell** is wrong', 'Challenge: each round, 16 checkpoints, pick the wrong one', '**54,552** steps → 4,096 → 256 → 16 → **1 gate**', 'One gate checked on-chain. **Liar’s bond slashed**: half to me'],
   },
   {

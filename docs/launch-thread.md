@@ -6,13 +6,13 @@ Every claim here is checkable: addresses in [deployments/196.json](../deployment
 
 ## YouTube
 
-**Title (58 characters):**
+**Title (57 characters):**
 
 ```
 80 "verified" chips on X Layer are wrong. We caught them.
 ```
 
-Backup (55): `Don't trust a big on-chain result. Check one gate.`
+Backup (50): `Don't trust a big on-chain result. Check one gate.`
 
 **Thumbnail:** [docs/media/thumbnail.png](media/thumbnail.png) (1280×720).
 

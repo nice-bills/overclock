@@ -11,6 +11,8 @@
 # docs/demo-script.md hold.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+command -v node >/dev/null || { echo "node is not on PATH (it reads the shot list from scripts/film/shots.mjs)" >&2; exit 2; }
+command -v ffmpeg >/dev/null || { echo "ffmpeg is not installed" >&2; exit 2; }
 SHOTS=docs/media/shots
 OUT=docs/media
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/oc-film.XXXXXX")

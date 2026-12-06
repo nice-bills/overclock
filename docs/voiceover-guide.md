@@ -42,9 +42,9 @@ Time codes are where each line starts in the film. Words a minute is how fast th
 
 > Here it is on a phone, on X Layer testnet. I post a Game of Life board, for a ten-thousandth of an OKB. An operator claims the answer and locks a bond. Anyone has two minutes to object. Nobody does. It’s final, and my phone re-checked it.
 
-**0:50** · Payoff · 33 s · 118 words a minute (slow: let it breathe)
+**0:50** · Proof · 33 s · 124 words a minute
 
-> But what if the operator lies? This one gets one cell wrong. My browser re-runs the job, sees the red cell, and challenges. Each round, the liar shows sixteen checkpoints and I pick the wrong one. Fifty-four thousand steps, then four thousand, two hundred fifty-six, sixteen, one gate. The contract checks that one gate. The liar loses its bond, and half of it is mine.
+> But what if the operator lies? Still on testnet, this one gets one cell wrong. My browser re-runs the job, sees the red cell, and challenges. Each round, the liar shows sixteen checkpoints and I pick the wrong one. Fifty-four thousand steps, then four thousand, two hundred fifty-six, sixteen, one gate. The contract checks that one gate. The liar loses its bond, and half of it is mine.
 
 **1:23** · Proof · 10 s · 126 words a minute
 
