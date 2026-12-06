@@ -3,3 +3,5 @@ cache/
 .fabx-on-chain.*.state.json
 .attest-certificates.*.state.json
 logs/
+docs/media/shots/.frames/
+docs/media/shots/.probe/

@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hook</title><link rel="stylesheet" href="card.css">
+<style>
+.wrap { position: absolute; inset: 0; display: grid; place-items: center; }
+.card { width: 1180px; padding: 56px 64px; border-radius: 28px; background: var(--sheet); border: 1.5px solid var(--line); display: grid; grid-template-columns: 330px 1fr; gap: 64px; align-items: center; box-shadow: 0 40px 120px rgba(0,0,0,.6); }
+.chip { position: relative; width: 330px; height: 330px; }
+.chip .body { position: absolute; inset: 40px; border-radius: 22px; background: var(--pkg); border: 2px solid var(--pkg-edge); display: grid; place-items: center; }
+.chip .die { width: 120px; height: 120px; border-radius: 10px; background: repeating-linear-gradient(90deg, #1a1d1b 0 6px, #141715 6px 12px); border: 2px solid #2b2f2c; }
+.chip .pins { position: absolute; inset: 0; }
+.chip .pins i { position: absolute; background: var(--pin); border-radius: 3px; }
+.kicker { font: 500 26px/1 Geist; color: var(--muted); letter-spacing: .02em; }
+.name { font: 700 76px/1.05 Geist; letter-spacing: -.03em; margin: 14px 0 6px; }
+.sub { font: 500 28px/1.3 Geist; color: var(--muted); }
+.badge { display: inline-flex; align-items: center; gap: 14px; margin-top: 34px; padding: 14px 26px; border-radius: 14px; font: 800 44px/1 Geist; letter-spacing: .08em; color: var(--accent); background: var(--accent-soft); border: 2px solid var(--accent); position: relative; transition: all .35s; }
+.badge.bad { color: var(--lie); background: var(--lie-soft); border-color: var(--lie); }
+.badge.bad::after { content: ""; position: absolute; left: -12px; right: -12px; top: 50%; height: 5px; background: var(--lie); transform: rotate(-8deg) scaleX(0); transform-origin: left; animation: strike .4s .15s forwards; }
+@keyframes strike { to { transform: rotate(-8deg) scaleX(1); } }
+.io { margin-top: 38px; display: flex; gap: 22px; font: 600 40px/1 "Geist Mono"; opacity: 0; }
+.io.on { opacity: 1; transition: opacity .4s; }
+.io .box { padding: 18px 24px; border-radius: 14px; border: 1.5px solid var(--line); background: #0a0c0d; display: flex; gap: 16px; align-items: baseline; }
+.io .box small { font: 500 22px/1 Geist; color: var(--muted); }
+#want { color: var(--accent); }
+#got { min-width: 1ch; }
+#got.bad { color: var(--lie); animation: shake .45s; }
+@keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+</style></head><body><div class="grain"></div>
+<div class="wrap"><div class="card">
+  <div class="chip"><div class="pins" id="pins"></div><div class="body"><div class="die"></div></div></div>
+  <div>
+    <div class="kicker">FabX miner · X Layer</div>
+    <div class="name">Miner #4890</div>
+    <div class="sub">4-bit comparator · Gate Challenge GC-013</div>
+    <div class="badge" id="badge">VERIFIED <span id="mark">✓</span></div>
+    <div class="io" id="io"><div class="box"><small>input</small>0x00</div><div class="box"><small>should be</small><span id="want">1</span></div><div class="box"><small>it says</small><span id="got">·</span></div></div>
+  </div>
+</div></div>
+<script>
+const pins = document.getElementById('pins');
+for (let s = 0; s < 4; s++) for (let k = 0; k < 6; k++) {
+  const i = document.createElement('i'), p = 70 + k * 38;
+  Object.assign(i.style, s === 0 ? { left: p + 'px', top: '8px', width: '14px', height: '34px' } : s === 1 ? { left: p + 'px', bottom: '8px', width: '14px', height: '34px' } : s === 2 ? { top: p + 'px', left: '8px', width: '34px', height: '14px' } : { top: p + 'px', right: '8px', width: '34px', height: '14px' });
+  pins.appendChild(i);
+}
+window.go = () => {
+  setTimeout(() => document.getElementById('io').classList.add('on'), 2400);
+  setTimeout(() => { const g = document.getElementById('got'); g.textContent = '0'; g.classList.add('bad'); }, 4500);
+  setTimeout(() => { const b = document.getElementById('badge'); b.classList.add('bad'); document.getElementById('mark').textContent = '✗'; }, 5300);
+};
+</script></body></html>

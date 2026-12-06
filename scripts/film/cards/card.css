@@ -1,0 +1,11 @@
+/* Shared look for the film's cards: the live site's palette and type (web/index.html), at 1920x1080. */
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400;500;600&display=block");
+:root { --bg:#07080a; --sheet:#0d0f11; --ink:#f1f2ec; --muted:#8d918a; --faint:#4c504b; --line:#1d201f; --accent:#c8ff3a; --accent-soft:#1b2409; --lie:#ff4d5e; --lie-soft:#2b0e13; --warn:#ffb648; --blue:#5b8cff; --pkg:#0f1110; --pkg-edge:#2b2f2c; --pin:#3a3e3a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { background: radial-gradient(1200px 700px at 50% 38%, #111410 0%, var(--bg) 70%); }
+.mono { font-family: "Geist Mono", monospace; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.in { opacity: 0; animation: in .6s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.grain { position: fixed; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 4px 4px; }

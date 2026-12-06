@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><title>gas</title><link rel="stylesheet" href="card.css">
+<style>
+.wrap { position: absolute; left: 160px; right: 160px; top: 200px; }
+h1 { font: 700 56px/1.1 Geist; letter-spacing: -.03em; margin: 0 0 70px; }
+h1 span { color: var(--muted); font-weight: 500; }
+.row { position: relative; height: 120px; margin-bottom: 120px; }
+.row .t { font: 600 30px/1 Geist; margin-bottom: 18px; display: flex; justify-content: space-between; }
+.row .t b { font-family: "Geist Mono"; font-weight: 600; }
+.track { position: relative; height: 64px; border-radius: 12px; background: #0d0f11; border: 1.5px solid var(--line); }
+.bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 12px; transition: width 2.2s cubic-bezier(.3,.7,.2,1); }
+.direct .bar { background: linear-gradient(90deg, #5a1a22, var(--lie)); }
+.oc .bar { background: var(--accent); box-shadow: 0 0 24px var(--accent); }
+.line { position: absolute; top: -30px; bottom: -30px; width: 4px; background: var(--ink); left: 47.6%; }
+.line span { position: absolute; top: auto; bottom: -40px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 24px/1 Geist; color: var(--ink); }
+.over { position: absolute; right: 0; top: 140px; font: 700 26px/1 Geist; color: var(--lie); opacity: 0; transition: opacity .4s; }
+.zoom { position: absolute; left: 0; top: 140px; font: 600 26px/1 Geist; color: var(--accent); opacity: 0; transition: opacity .4s; }
+</style></head><body><div class="grain"></div>
+<div class="wrap">
+  <h1>Game of Life, 40 generations <span>· 181,840 gate steps</span></h1>
+  <div class="row direct"><div class="t"><span>Run it on-chain, gate by gate</span><b>441,000,000 gas</b></div>
+    <div class="track"><div class="bar" id="b1"></div><div class="line"><span>one block: 210,000,000</span></div></div><div class="over" id="o1">2.1 blocks: it can’t run</div></div>
+  <div class="row oc"><div class="t"><span>Overclock: claim + finalize</span><b>182,000 gas</b></div>
+    <div class="track"><div class="bar" id="b2"></div></div><div class="zoom" id="o2">0.04% of the direct cost · real run on X Layer mainnet</div></div>
+</div>
+<script>
+window.go = () => {
+  setTimeout(() => { document.getElementById('b1').style.width = '100%'; }, 400);
+  setTimeout(() => { document.getElementById('o1').style.opacity = 1; }, 2600);
+  setTimeout(() => { document.getElementById('b2').style.width = '6px'; document.getElementById('o2').style.opacity = 1; }, 5200);
+};
+</script></body></html>
