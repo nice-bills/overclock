@@ -40,7 +40,7 @@
 |---|---|
 | 代码仓库 | https://github.com/nice-bills/overclock（MIT 许可） |
 | 网站 | https://overclock-board.onrender.com（[主网作假被抓的回放](https://overclock-board.onrender.com/#replay)、[在浏览器里运行任意电路](https://overclock-board.onrender.com/#try)、[FabX 证书](https://overclock-board.onrender.com/#certs)、[发布任务](https://overclock-board.onrender.com/#run)） |
-| 演示视频 | 尚未录制（[脚本](demo-script.md)） |
+| 演示视频 | https://youtu.be/iY-TkYT3bCI（2:50） |
 | AI 智能体 | MCP 连接器 `https://overclock-mcp-mainnet.onrender.com/mcp`；Claude Code：`/plugin install overclock --marketplace nice-bills/overclock` |
 | TapeCode 应用的库 | [`packages/overclock-js`](../packages/overclock-js) |
 | 协议规范 | [tap-optimistic-execution.md](tap-optimistic-execution.md)，TAP 草案 |

@@ -41,7 +41,7 @@ Testnet (chain 1952): Overclock v2 [`0x52bD3f18263c4b05cE7550B5c601780F9A495742`
 |---|---|
 | Repository | https://github.com/nice-bills/overclock (MIT) |
 | Live site | https://overclock-board.onrender.com ([replay of a cheat caught on mainnet](https://overclock-board.onrender.com/#replay), [run any circuit in your browser](https://overclock-board.onrender.com/#try), [FabX certificates](https://overclock-board.onrender.com/#certs), [run a job](https://overclock-board.onrender.com/#run)) |
-| Demo video | picture done, voice not recorded yet: [silent cut](media/overclock-demo-silent.mp4), [script](demo-script.md), [voice-over guide](voiceover-guide.md) |
+| Demo video | https://youtu.be/iY-TkYT3bCI (2:50) |
 | AI agents | MCP connector `https://overclock-mcp-mainnet.onrender.com/mcp`; Claude Code: `/plugin install overclock --marketplace nice-bills/overclock` |
 | Library for TapeCode apps | [`packages/overclock-js`](../packages/overclock-js) |
 | Protocol specification | [tap-optimistic-execution.md](tap-optimistic-execution.md), a TAP draft |

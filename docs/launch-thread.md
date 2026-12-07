@@ -1,6 +1,6 @@
 # Launch posts and YouTube copy
 
-> **DRAFTS ONLY. Nothing here has been posted or uploaded.** You post them, after the video is on YouTube. Swap `<VIDEO>` for the YouTube link.
+> **DRAFTS ONLY. Nothing here has been posted.** The video is up: https://youtu.be/iY-TkYT3bCI
 
 Every claim here is checkable: addresses in [deployments/196.json](../deployments/196.json), FabX numbers in [fabx-findings.md](fabx-findings.md), the 1,317 verdicts in [certificates-on-chain.196.json](certificates-on-chain.196.json) (and on-chain as `Attested` events), gas in [mainnet-run.md](mainnet-run.md), the 777,777 catch in [testnet-run.md](testnet-run.md).
 
@@ -76,7 +76,7 @@ We checked all 7,027 FabX miners. Now your AI agent can check yours: paste one U
 
 https://overclock-board.onrender.com
 
-<VIDEO>
+https://youtu.be/iY-TkYT3bCI
 ```
 
 ## Thread (6 posts)
@@ -89,7 +89,7 @@ They're wrong.
 
 Here's how we caught them, and how your AI agent can catch the next one 🧵
 
-<VIDEO>
+https://youtu.be/iY-TkYT3bCI
 ```
 
 **2 · Stay**

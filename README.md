@@ -2,6 +2,8 @@
 
 **Overclock runs TapeOut circuits that are too big for one block on X Layer, and makes the result safe to trust: if anyone lies about it, one gate checked on-chain proves the lie.**
 
+▶ **[Watch the 2:50 demo](https://youtu.be/iY-TkYT3bCI)** · [Try it live](https://overclock-board.onrender.com)
+
 ## The problem
 
 TapeOut puts real circuits on X Layer: CPUs, games, FabX miners, neural nets made of NAND gates. But the chain runs a circuit gate by gate inside one transaction, about 2,500 gas a gate against a 210M-gas block, so it tops out near 80,000 gates, and a machine that has to run for many steps runs out of room much sooner. **Past that size, nobody can get a result on-chain, so nobody can trust one.**
