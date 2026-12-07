@@ -35,13 +35,11 @@ Proof, on chain:
 • v1 ran 3 jobs on mainnet and caught a cheat in each
 • On testnet, a liar hid one wrong step in 1,644,000 and was caught at step 777,777
 
-0:00 A "verified" chip that's wrong
-0:06 Why nobody caught it
-0:16 Overclock: run it off-chain, with a bond
-0:25 A job from a phone (X Layer testnet)
+0:00 A "verified" chip that's wrong, and why nobody caught it
+0:16 Overclock: run it off-chain with a bond, from a phone
 0:47 Catch a liar, down to one gate (X Layer testnet)
 1:20 Proof on X Layer mainnet
-2:00 How it's different, and what's next
+1:58 How it's different, and what's next
 2:18 Check your miner, connect your AI agent
 
 Try it: https://overclock-board.onrender.com
