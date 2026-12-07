@@ -49,6 +49,20 @@ Code (MIT): https://github.com/nice-bills/overclock
 Built for X Layer × TapeOut.
 ```
 
+**Short description (if you want less):**
+
+```
+80 FabX miner chips on X Layer are marked "verified" but are wrong. Nobody caught them because the chain can't run machines that big.
+
+Overclock runs any TapeOut circuit off-chain with a bond. If someone lies, anyone can narrow it to one gate and the chain checks just that gate. Your AI agent can do it all over MCP.
+
+Try it: https://overclock-board.onrender.com
+Connect your agent: https://overclock-mcp-mainnet.onrender.com/mcp
+Code: https://github.com/nice-bills/overclock
+
+Built for X Layer × TapeOut.
+```
+
 **Tags:** X Layer, TapeOut, FabX, OKX, fraud proof, optimistic execution, MCP, onchain circuits
 
 ## One standalone post
